@@ -216,7 +216,7 @@ export function crearCoro(): Coro {
   const sueltas = new Set<Voz>();
   /** El oído pierde graves y agudos: se compensa según la curva de igual sonoridad (ISO 226, a 60 fonios), para que la altura no se adivine por el volumen. */
   const fuerza = (nota: number, i: number) => 0.22 * 10 ** (0.13 * Math.log2(nota / 900) ** 2) * [1, 0.16 * 440 / nota, 0.05 * 440 / nota][i]!;
-  function cantor(c: AudioContext, nota: number, t: number, volumen = 1): Voz {
+  function encender(c: AudioContext, nota: number, t: number, volumen = 1): Voz {
     // Uno solo sube y el otro solo baja: así ninguno pisa lo que el otro tenga a medias, que es lo que chasca.
     const entra = c.createGain(), corte = c.createGain();
     entra.gain.setValueAtTime(0, t);
@@ -242,7 +242,7 @@ export function crearCoro(): Coro {
     sonar(nota) {
       if (!activo || !ctx || ctx.state !== 'running') return;
       const t = ctx.currentTime;
-      voz ??= cantor(ctx, nota, t);
+      voz ??= encender(ctx, nota, t);
       if (voz.nota === nota) return;
       voz.nota = nota;
       voz.ondas.forEach(({ o, g }, i) => { o.frequency.setTargetAtTime(nota * (i + 1), t, 0.012); g.gain.setTargetAtTime(fuerza(nota, i), t, 0.03); });
@@ -252,7 +252,7 @@ export function crearCoro(): Coro {
       if (!activo || !ctx || ctx.state !== 'running') return;
       const t = ctx.currentTime;
       for (const nota of notas) {
-        const una = cantor(ctx, nota, t, notas.length > 1 ? 0.6 : 1);
+        const una = encender(ctx, nota, t, notas.length > 1 ? 0.6 : 1);
         apagar(una, t + dura);
         sueltas.add(una);
       }
