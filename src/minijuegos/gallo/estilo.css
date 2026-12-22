@@ -1,0 +1,13 @@
+/* Lo común a todas las partidas está en nucleo/escena.css. */
+.gallo canvas { cursor: ns-resize; }
+.gallo .botones { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(calc(100% - 24px), 340px); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .25s; }
+.gallo .mandos .botones { opacity: 1; pointer-events: auto; }
+.gallo .botones .boton { width: auto; padding-inline: 8px; white-space: nowrap; }
+.gallo .punteria { bottom: calc(env(safe-area-inset-bottom) + 76px); }
+.gallo .punteria > div { min-width: 118px; }
+.gallo .pista { bottom: calc(env(safe-area-inset-bottom) + 142px); }
+.gallo .datos span:last-child { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.gallo .datos .prisa { color: #a83224; }
+.gallo .dedo { left: calc(50% + 120px); top: 64%; animation-name: subir-dedo; }
+.gallo .ensena:not(.arrastra) .dedo { display: none; }
+@keyframes subir-dedo { 0% { opacity: 0; transform: none; } 15% { opacity: 1; transform: none; } 65% { opacity: 1; transform: translateY(-110px); } 80%, 100% { opacity: 0; transform: translateY(-110px) scale(1.5); } }

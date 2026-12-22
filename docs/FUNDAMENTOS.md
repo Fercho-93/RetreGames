@@ -87,6 +87,7 @@ Un reto guarda la versión con la que se creó: si cambia la dificultad, los ret
 | Puntería | Puntos | Tiro a la diana en la barriga, petanca, tirachinas |
 | Velocidad | Tiempo | Desenrollar el papel sin romperlo |
 | Memoria | Aciertos seguidos | Repetir una canción que crece, al xilófono |
+| Oído | Puntos | Afinar la nota que canta un gallo |
 | Cálculo | Aciertos en 60 segundos | Cuentas rápidas |
 | Lógica | Tiempo y fallos | Un puzle corto |
 
@@ -180,6 +181,21 @@ puede repetir la partida exacta. Si fallas, el vecino te tira un globo a la pant
 La de prueba tiene seis notas. Recordar siempre vale más que el ritmo: el compás desempata. Como suena algo nuevo en cada vuelta,
 una captura de pantalla no sirve. Sin sonido se puede jugar mirando qué lámina se enciende.
 
+**Soltar un Gallo** (versión 1), el de afinar:
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Nota | Una altura cualquiera entre Do4 y Do6, casi nunca una tecla exacta del piano. Cada una, lejos de la anterior |
+| Mando | Se arrastra: arriba, más agudo. El recorrido es el mismo por semitono en toda la escala. Se empieza siempre lejos |
+| Cables | Dibujan la onda del tono propio, más apretada cuanto más aguda. La del gallo no se ve hasta el final |
+| Voz | La misma para los dos y con el volumen compensado: solo cambia la altura |
+| Tiempo | 25 segundos, que se paran mientras canta el gallo. Al acabarse, vale el tono que haya |
+| Repetir | Dos veces por nota, y cada una resta 10 puntos |
+| Puntos | Según el error en semitonos: hasta 0,05 cuenta como clavada, medio semitono son 82, uno son 65 y dos, 37. A seis, nada |
+
+Al acabar suenan la nota del gallo, la tuya y las dos juntas: si no casan, se oye cómo tiemblan. La ficha dice cuánto te has ido y
+hacia dónde. Es el único que no se puede jugar sin sonido: al empezar se pone, y suena aunque el iPhone esté en silencio.
+
 ### Estilo visual
 
 Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo de una película de animación clásica.
@@ -188,7 +204,8 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
 - Pocas cosas en pantalla y ninguna de adorno: el paisaje, el personaje y lo que se maneja.
 - **Cada minijuego, en su lugar.** El barrigón, en la pradera; la petanca, en un parque de barrio español: pista de tierra con
   tablas, plátanos de sombra, bancos verdes, farola de fundición, bloques con toldos y vecinos mirando;
-  el tirachinas, en una azotea con ropa tendida sobre los tejados del pueblo; el xilófono, ante el quiosco de música de la plaza.
+  el tirachinas, en una azotea con ropa tendida sobre los tejados del pueblo; el xilófono, ante el quiosco de música de la plaza;
+  el gallo, en un corral al amanecer.
 - Todo lo que sale en una escena viene de **la misma ilustración**, recortada en láminas (carpeta `arte/` de cada minijuego).
   Mezclar dibujos de distinto origen es lo que hacía que no convenciera.
 - Tinta marrón sobre papel crema, teja para lo principal y dorado para lo que destaca. Los colores están en

@@ -1,6 +1,6 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
 import { CORAL, TINTA, animar, calma, crear, elegir, laminas, limitar, mezclar, montarEscena, montarTablero, papel, poner } from '../../nucleo/escena.ts';
-import { sonidoActivo, sonidos } from '../../nucleo/sonido.ts';
+import { sonarEnSilencio, sonidoActivo, sonidos } from '../../nucleo/sonido.ts';
 import urlCabra from './arte/cabra.webp';
 import urlListon from './arte/liston.webp';
 import urlMaza from './arte/maza.webp';
@@ -54,6 +54,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const tablero = montarTablero(caja, 'xilofono', urlQuiosco, op, CANCIONES_QUE_CUENTAN, ['Notas', 'Compás']);
   const { raiz, columna, datos, punteria, lecturas: [verNotas, verCompas], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
+  sonarEnSilencio(true);
   const c = lienzo.getContext('2d', { alpha: false })!, familia = letra.slice(letra.indexOf('px') + 3);
   crear('', datos, 'span').textContent = 'Canción';
   const titulo = crear('', datos, 'span');
@@ -421,6 +422,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   function cerrar(): void {
     mide.disconnect();
     escuchas.abort();
+    sonarEnSilencio(false);
     raiz.remove();
   }
 

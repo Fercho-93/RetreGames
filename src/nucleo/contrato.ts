@@ -4,7 +4,7 @@ export interface Minijuego {
   /** Sube cuando cambia algo que altera los puntos: los retos abiertos no mezclan versiones. */
   version: number;
   nombre: string;
-  categoria: 'Puntería' | 'Velocidad' | 'Memoria' | 'Cálculo' | 'Lógica';
+  categoria: 'Puntería' | 'Velocidad' | 'Memoria' | 'Oído' | 'Cálculo' | 'Lógica';
   resumen: string;
   instrucciones: string[];
   puntosMaximos: number;

@@ -4,6 +4,7 @@ import urlSonido from './arte/sonido.svg';
 import urlTitulo from './arte/titulo.webp';
 import urlBarrigon from './minijuegos/barrigon/arte/barrigon.webp';
 import urlCaras from './minijuegos/barrigon/arte/caras.webp';
+import urlKikiriki from './minijuegos/gallo/arte/kikiriki.webp';
 import { MINIJUEGOS } from './minijuegos/index.ts';
 import urlCorro from './minijuegos/petanca/arte/corro.webp';
 import urlRemojon from './minijuegos/tirachinas/arte/remojon.webp';
@@ -48,7 +49,7 @@ function pantalla(...hijos: Hijo[]): void {
 /** Todo menos el inicio: una hoja sobre el paisaje. `encima` queda en su borde de arriba. */
 const hoja = (encima: Hijo, ...hijos: Hijo[]) => pantalla(encima, h('div', { className: 'hoja' }, ...hijos));
 
-const LAMINAS: Record<string, string> = { petanca: urlCorro, tirachinas: urlRemojon, xilofono: urlConcierto };
+const LAMINAS: Record<string, string> = { petanca: urlCorro, tirachinas: urlRemojon, xilofono: urlConcierto, gallo: urlKikiriki };
 
 /** Los personajes solo salen al acabar su partida. El barrigón, si te ha ido mal, se ríe de ti. */
 function mascota(juego: Minijuego, parte: number): HTMLElement {
@@ -237,7 +238,8 @@ function previa(juego: Minijuego, modo: Modo): void {
   const conNombre = modo.tipo === 'nuevo' || modo.tipo === 'reto';
   const marca = modo.tipo === 'reto' ? mejorDe(modo.reto.marcas) : undefined;
   const pedirNombre = conNombre && !yo.nombre;
-  const empezar = botonJugar('Empezar', juego, modo);
+  const mudo = juego.categoria === 'Oído' && !sonidoActivo();
+  const empezar = botonJugar(mudo ? 'Poner el sonido y empezar' : 'Empezar', juego, modo);
   empezar.disabled = pedirNombre;
   // Se adelanta la carga mientras se leen las instrucciones. Si falla, se reintenta al empezar.
   juego.preparar?.().catch(() => {});
@@ -246,6 +248,7 @@ function previa(juego: Minijuego, modo: Modo): void {
     marca && h('p', { className: 'marca' }, `A batir: ${marca.puntos} de ${marca.nombre}`),
     h('ul', { className: 'instrucciones' }, ...juego.instrucciones.map(t => h('li', {}, t))),
     h('p', {}, modo.tipo === 'practica' ? 'Es práctica: no cuenta para nada y puedes repetir.' : 'Un solo intento. Si sales a mitad, cuenta lo que lleves.'),
+    mudo && h('p', {}, 'Tienes el sonido quitado y este juego va de oído: al empezar se pone.'),
     pedirNombre && campoNombre(() => { empezar.disabled = !yo.nombre; }),
     empezar,
   );
@@ -265,7 +268,11 @@ function botonJugar(texto: string, juego: Minijuego, modo: Modo): HTMLButtonElem
     }
   };
   // El sonido solo se puede despertar dentro del propio toque.
-  const b = boton(texto, 'principal', () => { despertarSonido(); void empezar(); });
+  const b = boton(texto, 'principal', () => {
+    if (juego.categoria === 'Oído' && !sonidoActivo()) alternarSonido();
+    despertarSonido();
+    void empezar();
+  });
   return b;
 }
 
