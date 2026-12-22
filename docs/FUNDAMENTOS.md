@@ -1,7 +1,6 @@
 # Fundamentos de Retre Games
 
-Qué es el juego, cómo funciona un reto y con qué se construye. El diseño visual y el tono se deciden
-después. Referencia técnica: Continuum (repositorio `Timeline-ES`), ya publicado en la App Store.
+Qué es el juego, cómo funciona un reto, cómo se ve y con qué se construye. Referencia técnica: Continuum (repositorio `Timeline-ES`), ya publicado en la App Store.
 
 Estado: aprobado por el titular el 22 de diciembre de 2026. **De momento no se publica en ninguna tienda:** se desarrolla
 y se prueba en [GitHub Pages](https://fercho-93.github.io/RetreGames/). Lo que falta está en «Por decidir».
@@ -106,25 +105,35 @@ influye en la acción real.
 - **Los tests comprueban la física:** que coincide con la teoría, que cada factor actúa hacia donde debe y que con
   cualquier semilla se puede conseguir la puntuación máxima.
 
-**Tiro al Barrigón:**
+**Tiro al Barrigón** (versión 4):
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 18 m/s |
-| Inclinación y giro | De −10 a 45 grados y hasta 15 a cada lado |
-| Gravedad | 9,81 m/s², también en los saltos del barrigón |
-| Aire | Freno proporcional al cuadrado de la velocidad, con masa y tamaño de un desatascador. De lado frena más |
-| Flecha | Es una varilla que gira: las plumas la enderezan y el viento la orienta como a una veleta |
-| Viento | De lado y a favor o en contra; se suma a la velocidad del aire durante todo el vuelo |
-| Pulso | Tiembla más con la fuerza y a partir de dos segundos y medio aguantando |
-| Choque | Contra la forma real del cuerpo, en movimiento. La ventosa solo pega si llega a 6 m/s o más y a menos de 60 grados de la perpendicular; si no, rebota y vale la mitad |
-| Rebote | La flecha suelta choca por la punta, el palo y la cola: da tumbos, roza y rueda hasta pararse |
-| Salto | El barrigón se agacha para coger impulso, sube y cae con la gravedad, y amortigua |
-| Sala | Paredes, techo y váter también paran la flecha |
+| Gesto | Uno solo: tocar, tirar hacia abajo y soltar. Bajar tensa y levanta el arco; a los lados, gira |
+| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 15 m/s |
+| Inclinación y giro | De −3 a 27 grados y hasta 14 a cada lado |
+| Gravedad | 9,81 m/s² |
+| Aire | Freno proporcional al cuadrado de la velocidad. De lado empuja más, por las plumas |
+| Viento | De lado, durante todo el vuelo. La primera tanda es en calma; las otras, de 1,5 a 3,5 m/s |
+| Flecha | Las plumas la enderezan como a una veleta: cae con la curva y la punta baja con ella |
+| Distancia | De 7,5 a 12 metros: cada tanda, más lejos |
+| Pulso | El brazo deriva despacio y tiembla a partir de dos segundos y medio aguantando |
+| Diana | El ombligo vale 150; alrededor, de 10 a 99 según lo cerca que quede. Fuera de la diana, cero |
 
-Son tres tandas de tres tiros con las mismas condiciones dentro de cada una.
-La forma que se dibuja es la misma contra la que se choca: lo que se ve es lo que se golpea.
-Los instrumentos conservan la marca del tiro anterior para poder corregir.
+Son tres tandas de tres flechas con las mismas condiciones dentro de cada una. Tras cada tiro se ve el vuelo de lado, y la
+barra guarda la marca de la fuerza anterior para poder corregir. La puntería solo enseña el principio del vuelo y sin
+viento: el resto lo calcula quien juega.
+
+### Estilo visual
+
+Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo de una película de animación clásica.
+
+- Pocas cosas en pantalla y ninguna de adorno: el paisaje, el personaje y lo que se maneja.
+- Todo lo que sale en una escena viene de **la misma ilustración**, recortada en láminas (`src/minijuegos/barrigon/arte/`).
+  Mezclar dibujos de distinto origen es lo que hacía que no convenciera.
+- Tinta marrón sobre papel crema, teja para lo principal y dorado para lo que destaca. Los colores están en
+  `src/estilos.css` y los minijuegos usan los mismos.
+- El movimiento lo ponen el viento, la barriga y las caras; la cámara no corta y el tiempo no se frena.
 
 ## Personas
 
@@ -165,7 +174,7 @@ diurno y un máximo de uno al día, como en Continuum.
 | --- | --- | --- |
 | App | Capacitor, con proyecto nativo de iOS | Igual; Android sale después de la misma base |
 | Código | TypeScript con Vite, por módulos | Cambia: allí es JavaScript con scripts globales |
-| Minijuegos | Física propia. Dibujo en 3D con Three.js donde haga falta | Nuevo: las reglas van separadas del dibujo para poder repetir la partida en el servidor |
+| Minijuegos | Física propia. Láminas ilustradas, pintadas con WebGL y lienzo 2D, sin librerías | Nuevo: las reglas van separadas del dibujo para poder repetir la partida en el servidor |
 | Datos | Firestore, en un **proyecto de Firebase propio** | Mismo servicio, datos y límites separados |
 | Reglas de juego | Cloud Functions | Cambia: ver abajo |
 | Acceso | Invitado y Apple | Se reutiliza |
@@ -223,9 +232,6 @@ La prueba que decide si seguir es el final de la fase 2: un grupo de amigos ret�
 ## Por decidir
 
 1. Dominio para los enlaces de invitación.
-2. Muestra jugable en `/prueba/`, aparte del juego, con un solo gesto y el estilo elegido por el titular: cuento pintado,
-   gouache de tonos cálidos. El personaje, el paisaje y el arco son láminas de una misma ilustración (`src/prueba/arte/`).
-   Si el titular la aprueba, sustituye al Barrigón en 3D y su estilo pasa a toda la app; si no, se borra.
 
 Ya decidido: identificador `com.retregames.app`, ranking semanal que vuelve a cero los lunes y unos siete minijuegos para
 lanzar.

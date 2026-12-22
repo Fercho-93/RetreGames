@@ -81,12 +81,9 @@ export const sonidos = {
     tono('sine', 88, 60, 0.3, 0.14, 0.12);
   },
   ventosa: () => { tono('sine', 190, 60, 0.2, 0.4); tono('sine', 700, 240, 0.07, 0.15, 0.02); },
-  rebote: () => { tono('sine', 260, 90, 0.12, 0.35); tono('sine', 200, 70, 0.12, 0.2, 0.22); },
-  /** Golpe seco contra azulejo, loza o suelo. */
+  /** Golpe seco contra el suelo. */
   seco: () => { ruido('bandpass', 1900, 700, 0.06, 0.8, 0, 2); tono('triangle', 340, 160, 0.09, 0.3); },
   fallo: () => tono('sine', 420, 110, 0.4, 0.12, 0.18),
   recargar: () => { ruido('bandpass', 1400, 2600, 0.12, 0.1, 0, 2, 0.05); ruido('bandpass', 2400, 1800, 0.03, 0.35, 0.3, 5); },
-  ruedas: (segundos: number) => ruido('lowpass', 240, 420, segundos, 0.4, 0, 2, segundos * 0.4),
   ombligo: () => [523, 659, 784, 1047].forEach((f, i) => tono('triangle', f, f, 0.16, 0.2, 0.12 + i * 0.07)),
-  pedo: () => { for (let i = 0; i < 7; i++) tono('sawtooth', 95 - i * 5, 62 - i * 3, 0.06, 0.13, i * 0.045); },
 };

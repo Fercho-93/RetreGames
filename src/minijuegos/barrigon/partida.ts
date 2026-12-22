@@ -1,584 +1,541 @@
-import * as THREE from 'three';
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
 import { sonidos } from '../../nucleo/sonido.ts';
-import { normalDe, piel } from './cuerpo.ts';
-import { Escena, V, despejar, entrePoses, mirarA, type Pose } from './escena.ts';
-import { Flecha } from './flecha.ts';
-import { Panel } from './panel.ts';
-import type { Gesto } from './personaje.ts';
+import urlArco from './arte/arco.webp';
+import urlBarrigon from './arte/barrigon.webp';
+import urlCaras from './arte/caras.webp';
+import urlPaisaje from './arte/paisaje.webp';
+import urlPalo from './arte/palo.webp';
+import urlPluma from './arte/pluma.webp';
+import urlVentosa from './arte/ventosa.webp';
+import urlViento from './arte/viento.webp';
+import { Barrigon, type Gesto } from './barrigon.ts';
+import { ATRAS, Pintor, encuadrar, type Vista, type Zoom } from './pintor.ts';
+import './estilo.css';
 import {
-  BARRIGA_ALTO, COLA, DISPAROS, FUERZA_MINIMA, GIRO_MAXIMO, INCLINACION_MAXIMA, INCLINACION_MINIMA, MS_POR_DISPARO, PASO, PUNTA,
-  SEGUNDOS_SUELTA, TANDAS, TIROS_POR_TANDA, VELOCIDAD_MAXIMA, avanzar, caida, crearTandas, enFlecha, lanzar, posicionBarriga, simular, tandaDe, temblor,
-  type Estado, type Impacto, type Jugada, type Punto, type Tipo, type Vuelo,
+  ALZA_MAXIMA, ALZA_MINIMA, ARCO, BARRIGA, CUERDA, DISPAROS, GIRO_MAXIMO, ILUSTRACION, LARGO, PASO, RECORRIDO, SUELTA, TENSION_MINIMA, TIROS_POR_TANDA,
+  anotar, crearTandas, direccion, pulso, simular, tandaDe, volar, type Donde, type Jugada, type Punto, type Vuelo,
 } from './reglas.ts';
 
-/** Tensar cuesta: como mucho, esta parte de la fuerza por segundo. */
-const RITMO_TENSAR = 1.6;
-const MS_MINIMO_TENSO = 200;
-/** Grados por punto de pantalla al apuntar. */
-const GIRO_POR_PUNTO = 0.06;
-const INCLINACION_POR_PUNTO = 0.08;
-const SEGUNDOS_GUIA = 0.16;
+// Un solo gesto: tocar, tirar hacia abajo y soltar. La cámara no corta y el tiempo no se frena.
 
-// Duración de cada fase, en segundos.
-const PRESENTAR = 2.7, RESULTADO = 2.1, VOLVER = 0.95;
-/** Desde que quedan estos segundos para el choque, el tiempo se frena y la cámara va a verlo. */
-const VISPERAS = 0.12;
+/** Puntos de dedo hasta tensar del todo y grados que gira la puntería por punto. */
+const TIRON = 130, GRADOS = 0.055, REPOSO = 2;
+const TINTA = '#4a382c', CORAL = '#d9674c', CREMA = '#fff6e0';
 
-const FRASES: Record<Tipo, string[]> = {
-  ombligo: ['¡El ombligo no!', '¡Me has desatascado!', '¡Por ahí nací yo!'],
-  barriga: ['¡Uf, la lasaña!', '¡Que estoy digiriendo!', '¡Eso es músculo!', '¡Ay, mi flotador!', '¡Je, cosquillas!'],
-  rebote: ['¡Boing! ¿Eso es todo?', '¡Rebota, rebota!', '¡Tira con ganas!'],
-  cara: ['¡La cara no, que como de ella!', '¡Eh, el bigote!'],
-  cuerpo: ['¡Ahí no hay diana!', '¡Apunta a lo gordo!'],
-  pared: ['¡Pero si soy enorme!', '¿A qué apuntas?', '¡Los azulejos no!'],
-  suelo: ['¡Ni con esta barriga!', '¡Mi abuela tira mejor!', '¡Friega, ya que estás!'],
-  tarde: ['¡Que se me enfría la ducha!', '¿Te has dormido?'],
+const FRASES: Record<Donde | 'centro', string[]> = {
+  ombligo: ['¡Mi ombligo!', '¡Hasta el fondo!', '¡Eso no es un timbre!'],
+  centro: ['¡Uf, la cena!', '¡Casi me la desatascas!', '¡Qué puntería, bribón!'],
+  barriga: ['¡Ay, el michelín!', '¡Cosquillas!', '¡Que rebota!'],
+  cuerpo: ['¡Eso no cuenta!', '¡Fuera de la diana!'],
+  cara: ['¡En la cara no!', '¡Mi bigote!'],
+  suelo: ['¡Ja, ja, ja!', '¡Regando el césped!', 'Aquí te espero.'],
 };
-const CONFETI = [0xffc93c, 0xe8492f, 0x3fb6a8, 0xffffff, 0x4f7fe0];
 
-const metros = (n: number) => `${Math.abs(n).toFixed(1).replace('.', ',')} m`;
+type Estado = 'lista' | 'tensa' | 'suelta' | 'vuela' | 'golpe';
+interface Clavada { p: Punto; d: Punto; t: number; enCuerpo: boolean }
 
-/** Qué ha pasado con el tiro, para poder corregir el siguiente. */
-function explicar({ tipo, puntos, dx, dy, corto }: Impacto): string {
-  if (tipo === 'ombligo') return `¡Ombligo! +${puntos}`;
-  if (tipo === 'rebote') return `Rebote +${puntos}`;
-  if (puntos) return `+${puntos}`;
-  if (tipo === 'tarde') return '¡Tarde!';
-  if (tipo === 'cara') return '¡En la cara!';
-  if (corto) return `Corto por ${metros(corto)}`;
-  if (Math.abs(dy) >= Math.abs(dx)) return `${dy > 0 ? 'Alto' : 'Bajo'} por ${metros(dy)}`;
-  return `${metros(dx)} a la ${dx > 0 ? 'derecha' : 'izquierda'}`;
+const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const limitar = (n: number, a = 0, b = 1) => Math.max(a, Math.min(b, n));
+const mezclar = (a: number, b: number, k: number) => a + (b - a) * k;
+const elegir = <T>(l: T[]): T => l[Math.floor(Math.random() * l.length)]!;
+const coma = (n: number) => String(n).replace('.', ',');
+const suma = (p: Punto, d: Punto, k: number): Punto => ({ x: p.x + d.x * k, y: p.y + d.y * k, z: p.z + d.z * k });
+
+function crear(clase: string, padre: HTMLElement, etiqueta = 'div'): HTMLElement {
+  const n = document.createElement(etiqueta);
+  n.className = clase;
+  padre.append(n);
+  return n;
 }
 
-const limitar = THREE.MathUtils.clamp, mezclar = THREE.MathUtils.lerp;
-/** De 0 a 1, sin tirones, mientras `x` va de `a` a `b`. */
-const suave = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b);
-const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+// ---- Lo que pesa se carga una vez y sirve para todas las partidas ----
 
-/** Una flecha ya disparada: recorre su camino y, si se clava en el barrigón, se va con él. */
-interface Disparada {
-  flecha: Flecha;
-  camino: Estado[];
-  /** Segundos desde que dejó la cuerda, y en los que chocó. */
-  t: number;
-  choque: number;
-  fuerza: number;
-  enSala: boolean;
-  clavada: { en: 'tronco' | 'cabeza'; toque: THREE.Vector3; normal: THREE.Vector3; d: THREE.Vector3 } | null;
+/** Abajo, el cuadro, que pinta la tarjeta gráfica; encima irán el arco y las flechas. */
+const cuadro = document.createElement('canvas'), gordo = new Barrigon();
+let arte: Record<'arco' | 'palo' | 'ventosa' | 'pluma' | 'barrigon', HTMLImageElement>, pintor: Pintor | null = null;
+
+export async function montar(): Promise<void> {
+  if (pintor) return;
+  const [paisaje, aire, barrigon, caras, arco, palo, ventosa, pluma] = await Promise.all(
+    [urlPaisaje, urlViento, urlBarrigon, urlCaras, urlArco, urlPalo, urlVentosa, urlPluma].map(async url => {
+      const lamina = new Image();
+      lamina.src = url;
+      await lamina.decode();
+      return lamina;
+    }),
+  ) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
+  arte = { arco, palo, ventosa, pluma, barrigon };
+  pintor = new Pintor(cuadro, gordo, [paisaje, aire, barrigon, caras]);
 }
-
-function estadoEn(camino: Estado[], t: number): { p: THREE.Vector3; d: THREE.Vector3; v: THREE.Vector3 } {
-  const q = limitar(t / PASO, 0, camino.length - 1), i = Math.floor(q);
-  const a = camino[i]!, b = camino[Math.min(i + 1, camino.length - 1)]!;
-  return { p: V(a.p).lerp(V(b.p), q - i), d: V(a.d).lerp(V(b.d), q - i).normalize(), v: V(a.v).lerp(V(b.v), q - i) };
-}
-
-let escena: Escena | null = null;
-export async function montar(): Promise<void> { escena ??= await Escena.crear(); }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
-  const mundo = escena!, { personaje, arquero, lienzo } = mundo;
-  const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  caja.append(lienzo);
-  const panel = new Panel(caja, op.marca);
-  const oyentes = new AbortController();
+  const tandas = crearTandas(op.semilla), jugadas: Jugada[] = [], { marca } = op;
+  const raiz = crear('barrigon', caja), columna = crear('columna', raiz), lienzo = document.createElement('canvas');
+  raiz.style.setProperty('--paisaje', `url(${urlPaisaje})`);
+  columna.append(cuadro, lienzo);
+  const c = lienzo.getContext('2d')!;
 
-  const tandas = crearTandas(op.semilla);
-  const jugadas: Jugada[] = [];
-  const impactos: Impacto[] = [];
-  const disparadas: Disparada[] = [];
+  const arriba = crear('arriba', columna), marcador = crear('marcador', arriba), cuenta = crear('cuenta', arriba), datos = crear('datos', arriba);
+  const bolitas = Array.from({ length: DISPAROS }, () => crear('bolita', cuenta));
+  const metros = crear('', datos, 'span'), veleta = crear('veleta', datos, 'span'), aire = crear('', datos, 'span');
+  const batir = marca ? crear('batir', arriba) : null;
+  const fuerza = crear('fuerza', columna), carril = crear('carril', fuerza), relleno = crear('relleno', carril), previo = crear('previo', carril), grados = crear('grados', fuerza);
+  const globo = crear('globo', columna), premio = crear('premio', columna), pista = crear('pista', columna);
+  crear('dedo', pista);
+  crear('', pista, 'p').textContent = 'Toca, tira hacia abajo y suelta';
 
-  let fase: 'presentar' | 'apuntar' | 'volar' | 'resultado' | 'volver' = 'presentar';
-  /** Segundos que llevamos en la fase. */
-  let t = 0;
-  let turno = 0, puntos = 0, inicio = 0, reloj = 0, antes = performance.now();
-  let vuelo: Vuelo | null = null, disparada: Disparada | null = null;
-  /** Segundos de vuelo; negativos mientras la cuerda empuja. */
-  let tVuelo = 0;
-  let frase = '', prisa = false;
-  // La puntería se conserva entre tiros: así se corrige en vez de empezar de cero.
-  let giro = 0, inclinacion = 2, tension = 0, desdeTenso = 0;
-  let tiembla = { giro: 0, inclinacion: 0 };
-  let enMano: Flecha | null = null, mano = 0, abierta = 0;
-  let punteria: { id: number; x: number; y: number } | null = null;
-  let cuerda: { id: number; y: number; largo: number; pide: number } | null = null;
-  let haApuntado = false;
-  let anterior: { inclinacion: number; tension: number; camino: Estado[] } | null = null;
-  let b = posicionBarriga(tandas[0]!, 0), bAntes = b;
-  let toque: THREE.Vector3 | null = null, golpe = 0;
-  let cuadro = 0, cerrada = false;
+  let vista: Vista, ppp = 1;
 
-  const tanda = () => tandas[tandaDe(turno)]!;
+  function medir(): void {
+    // En pantallas anchas la partida va en una columna, como un móvil.
+    const h = caja.clientHeight, w = Math.min(caja.clientWidth, Math.round(h * 0.6));
+    if (!w) return;
+    columna.style.width = `${w}px`;
+    raiz.classList.toggle('ancha', w < caja.clientWidth);
+    vista = encuadrar(w, h);
+    ppp = Math.min(2.5, devicePixelRatio || 1);
+    for (const l of [cuadro, lienzo]) { l.width = Math.round(w * ppp); l.height = Math.round(h * ppp); }
+  }
 
-  // ---------- Cámara: capas de planos vivos. Cada uno entra encima del que había, sin cortes ----------
+  const P = (p: Punto): [number, number] => vista.P(p);
 
-  let capas: { pose: () => Pose; t: number; dura: number }[] = [];
-  let ultima: Pose = { p: v3(0, 1.6, 2), q: new THREE.Quaternion(), fov: 50 };
-  const plano = (pose: () => Pose, dura: number) => { capas.push({ pose, t: 0, dura: calma ? 0.01 : dura }); };
+  // ---- Estado de la partida ----
 
-  const encuadrar = (dt: number): Pose => {
-    let pose = capas[0]!.pose(), llena = 0;
-    capas.forEach((c, i) => {
-      if (!i) return;
-      c.t += dt;
-      const u = Math.min(1, c.t / c.dura);
-      pose = entrePoses(pose, c.pose(), u);
-      if (u === 1) llena = i;
-    });
-    if (llena) capas = capas.slice(llena);
-    despejar(pose.p, b);
-    ultima = { p: pose.p.clone(), q: pose.q.clone(), fov: pose.fov };
-    if (golpe > 0.001 && !calma) {
-      pose.p.x += golpe * Math.sin(reloj * 71) * 0.022;
-      pose.p.y += golpe * Math.sin(reloj * 93) * 0.022;
-    }
-    return pose;
-  };
+  let estado: Estado = 'lista', t = 0, reloj = 0, puntos = 0, tiro = 0;
+  let tension = 0, giro = 0, alza = REPOSO, aguante = 0, crujido = 0, llega = 0;
+  let vuelo: Vuelo | null = null, estela = 0, clavadas: Clavada[] = [];
+  let lejos = tandas[0]!.distancia, zoom = 0, sacudida = 0, vibra = 9, fuerzaSuelta = 0;
+  let gesto: Gesto = 'normal', dedo: { id: number; x: number; y: number; dx: number; dy: number; k: number } | null = null;
+  let viento = 0, soplo = 0;
 
-  /** Detrás del arquero. Acompaña a la puntería y se acerca al tensar. */
-  const mira = (): Pose => {
-    const g = THREE.MathUtils.degToRad(giro * 0.6), alza = Math.tan(THREE.MathUtils.degToRad(inclinacion * 0.25));
-    const tenso = suave(0, 1, fase === 'apuntar' || fase === 'volar' ? tension : 0), aire = calma ? 0 : 1;
-    const atras = 1.75 - 0.2 * tenso;
-    const p = v3(-0.1 - Math.sin(g) * atras + aire * 0.006 * Math.sin(reloj * 0.9), 1.68 + aire * 0.009 * Math.sin(reloj * 1.6), Math.cos(g) * atras);
-    return mirarA(p, v3(Math.sin(g) * 7, 1.15 + alza * 8.5, -Math.cos(g) * 7), 50 - (tanda().distancia - 6.5) * 1.3 - 7 * tenso);
-  };
+  const tanda = () => tandas[tandaDe(tiro)]!;
 
-  /** Vuela detrás de la flecha y se queda donde estaba al chocar. */
-  const persigue = (): Pose => {
-    const { p, v } = estadoEn(vuelo!.camino, Math.min(tVuelo, vuelo!.impacto.t)), d = v.normalize();
-    const sitio = p.clone().addScaledVector(d, -1.25).add(v3(0.05, 0.26, 0));
-    // Si la flecha pasa de largo, la cámara no: se queda delante del barrigón y la ve irse.
-    sitio.z = Math.max(sitio.z, 1.7 - b.z);
-    return mirarA(sitio, p.clone().addScaledVector(d, 2.4), 58);
-  };
+  function pasar(e: Estado): void { estado = e; t = 0; }
 
-  /** Tres cuartos del barrigón encajando el golpe o, si se ha fallado, él riéndose y la flecha donde haya caído. */
-  const elGolpe = (): (() => Pose) => {
-    const { camino, impacto } = vuelo!, acierta = ['ombligo', 'barriga', 'rebote', 'cuerpo', 'cara'].includes(impacto.tipo);
-    let punta: THREE.Vector3 | null = null;
-    if (camino.length) {
-      const fin = estadoEn(camino, impacto.t);
-      punta = fin.p.addScaledVector(fin.d, PUNTA);
-    }
-    const desde = reloj;
-    if (acierta) {
-      const lado = b.x > 0 ? -1 : 1;
-      const base = V(b).lerp(punta!, 0.45).add(v3(-b.x, 0.2, 0.2));
-      return () => {
-        const centro = base.clone();
-        centro.x += b.x;
-        const a = lado * (0.72 - (reloj - desde) * 0.07);
-        return mirarA(centro.clone().add(v3(Math.sin(a) * 2.6, 0.2, Math.cos(a) * 2.6)), centro, 54);
-      };
-    }
-    // Del lado al que se ha ido la flecha: así él no la tapa.
-    const lado = (punta?.x ?? 1) > b.x ? 1 : -1, z = Math.min(1, Math.max(3.4 - b.z, (punta?.z ?? -99) + 2.2));
-    return () => mirarA(v3(lado * (0.8 - (reloj - desde) * 0.05), 1.5, z), v3(mezclar(b.x, punta?.x ?? b.x, 0.3), 1.5, -b.z), 54);
-  };
+  function rotular(): void {
+    marcador.textContent = String(puntos);
+    const { distancia, viento: v } = tanda();
+    metros.textContent = `${coma(distancia)} m`;
+    aire.textContent = v ? `${coma(Math.abs(v))} m/s` : 'Sin viento';
+    veleta.hidden = !v;
+    veleta.style.transform = v < 0 ? 'scaleX(-1)' : '';
+    bolitas.forEach((b, i) => b.classList.toggle('ahora', i === tiro));
+    if (batir) batir.textContent = puntos > marca!.puntos ? `¡Superas a ${marca!.nombre}!` : `A batir: ${marca!.puntos} de ${marca!.nombre}`;
+  }
 
-  // ---------- Fases ----------
-
-  const pasar = (a: typeof fase) => { fase = a; t = 0; prisa = false; };
-
-  const presentar = () => {
-    pasar('presentar');
-    const n = tandaDe(turno);
-    panel.apuntando(false);
-    panel.ponerTanda(tandas[n]!);
-    panel.ponerCartel(`Tanda ${n + 1} de ${TANDAS}`, ['Quieto y sin viento', 'Más lejos, con viento y se menea', 'Lejos, con viento y a saltos'][n]!);
-    anterior = null;
-    if (n) {
-      const { p, q, fov } = ultima;
-      capas = [{ pose: () => ({ p: p.clone(), q: q.clone(), fov }), t: 0, dura: 1 }];
-      personaje.sacudir();
-      sonidos.ruedas(1.3);
-    } else {
-      const z = -tandas[0]!.distancia;
-      capas = [{ pose: () => mirarA(v3(0.5 - 0.15 * t, 1.6, z + 2.4), v3(0, 1.42, z), 54), t: 0, dura: 1 }];
-    }
-  };
-
-  const apuntar = () => {
-    pasar('apuntar');
-    inicio = performance.now();
+  function cargar(): void {
     tension = 0;
-    panel.apuntando(true);
-    panel.ponerCartel(null);
-  };
+    gesto = 'normal';
+    globo.classList.remove('ver');
+    premio.classList.remove('ver');
+    llega = 0;
+    pasar('lista');
+    rotular();
+  }
 
-  const disparar = (ahora: number, tarde = false) => {
-    const jugada: Jugada = [
-      tarde ? MS_POR_DISPARO : limitar(Math.round(ahora - inicio), 0, MS_POR_DISPARO - 1),
-      Math.round(giro * 100), Math.round(inclinacion * 100), Math.round(tension * 1000), Math.round(ahora - desdeTenso),
-    ];
-    jugadas.push(jugada);
-    vuelo = simular(tanda(), jugada);
-    impactos.push(vuelo.impacto);
-    puntos += vuelo.impacto.puntos;
-    punteria = cuerda = null;
-    tVuelo = tarde ? 0 : -SEGUNDOS_SUELTA;
-    panel.apuntando(false);
-    panel.ponerPista(null);
-    mundo.ponerGuia([]);
-    mundo.ponerRastro([]);
-    // Se apunta al soltar: cerrar la app durante el vuelo no borra el tiro.
-    op.alAvanzar({ puntos, jugadas });
-    if (tarde) {
-      chocar();
-      plano(elGolpe(), 0.9);
-      return;
-    }
-    pasar('volar');
-    sonidos.disparo(tension);
-    sonidos.silbido(Math.min(2, 0.2 + vuelo.impacto.t / 0.45), tension);
-    plano(persigue, 0.5);
-  };
-
-  const chocar = () => {
-    const { impacto, pegado, camino } = vuelo!, { tipo } = impacto;
-    pasar('resultado');
-    const lista = FRASES[tipo];
-    frase = lista[Math.floor(Math.random() * lista.length)]!;
-    toque = null;
-    if (camino.length) {
-      const { p, d, v } = estadoEn(camino, impacto.t), energia = Math.min(1, (v.length() / VELOCIDAD_MAXIMA) ** 2);
-      const enBarrigon = tipo !== 'pared' && tipo !== 'suelo';
-      toque = p.addScaledVector(d, PUNTA);
-      const local = toque.clone().sub(V(b));
-      golpe = enBarrigon ? 0.35 + energia : 0.4 * energia;
-      const suelo = tipo === 'suelo';
-      const normal = enBarrigon ? V(normalDe(piel, local.x, local.y, -local.z)) : v3(0, suelo ? 1 : 0.2, suelo ? 0 : 1);
-      if (enBarrigon) {
-        personaje.golpear(local, d.clone().multiplyScalar(0.4 + 1.1 * energia), (tipo === 'cara' ? 0.35 : 1) * (0.25 + 0.75 * energia), pegado !== null);
-        sonidos.carne(energia);
-        navigator.vibrate?.(tipo === 'ombligo' ? [40, 40, 90] : 35);
-      } else sonidos.seco();
-      if (pegado) sonidos.ventosa();
-      else if (enBarrigon) sonidos.rebote();
-      if (pegado === 'cuerpo') {
-        const en = tipo === 'cara' ? 'cabeza' as const : 'tronco' as const;
-        disparada!.clavada = { en, toque: en === 'cabeza' ? personaje.cabeza.worldToLocal(toque.clone()) : local, normal, d: d.clone() };
-      }
-      if (tipo === 'ombligo') mundo.salpicar(toque, normal, 110, CONFETI, 3.2, 0.032, 1.7);
-      else if (enBarrigon) mundo.salpicar(toque, normal, 18, [0xd9f3ff, 0xffffff], 1.7, 0.011, 0.4);
-      else mundo.salpicar(toque, normal, 22, [0xe9e4d6, 0xbfd6cf], 1.3, 0.013, 1.2);
-    }
-    if (tipo === 'ombligo') sonidos.ombligo();
-    if (tipo === 'tarde') sonidos.pedo();
-    if (tipo === 'pared' || tipo === 'suelo') sonidos.fallo();
-    panel.ponerTiros(turno, impactos, puntos);
-    panel.ponerRotulo(explicar(impacto), tipo === 'ombligo' ? 'pleno' : impacto.puntos ? 'dado' : 'nada');
-  };
-
-  const siguiente = () => {
-    const [, , inc, ten] = jugadas[turno]!, { camino, impacto } = vuelo!;
-    if (camino.length) anterior = { inclinacion: inc / 100, tension: ten / 1000, camino: camino.slice(0, Math.round(impacto.t / PASO)) };
-    panel.ponerRotulo(null);
-    panel.ponerGlobo(null);
-    turno++;
-    if (turno >= DISPAROS) {
+  function siguiente(): void {
+    if (tiro === DISPAROS - 1) {
       cerrar();
       op.alTerminar({ puntos, jugadas });
       return;
     }
-    vuelo = disparada = null;
-    bAntes = b;
-    panel.ponerTiros(turno, impactos, puntos);
-    if (turno % TIROS_POR_TANDA === 0) presentar();
-    else { pasar('volver'); plano(mira, 0.9); }
-  };
+    tiro++;
+    if (tiro % TIROS_POR_TANDA === 0) { clavadas = []; vuelo = null; }
+    sonidos.recargar();
+    cargar();
+  }
 
-  /** Entre tandas se sacude lo que lleva pegado, que cae al suelo. */
-  const despegar = () => {
-    const quieto = { ...b };
-    for (const x of disparadas) {
-      if (!x.clavada) continue;
-      const { p, d } = donde(x);
-      const e: Estado = {
-        p: { x: p.x, y: p.y, z: -p.z - 0.05 }, d: { x: d.x, y: d.y, z: -d.z },
-        v: { x: (Math.random() - 0.5) * 1.4, y: 0.9 + Math.random() * 0.6, z: -1.1 - Math.random() * 0.8 },
-        w: { x: 2 + Math.random() * 4, y: (Math.random() - 0.5) * 3, z: 0 },
-      };
-      x.camino = [e, ...caida(e, { x: 0, y: 0, z: 0 }, () => quieto)];
-      x.clavada = null;
-      x.t = x.choque = x.fuerza = 0;
-      x.flecha.aplastar(0);
-    }
-  };
+  function soltar(): void {
+    dedo = null;
+    if (estado !== 'tensa') return;
+    if (tension < TENSION_MINIMA) { pasar('lista'); return; }
+    // Se tira con la jugada ya redondeada: así el recálculo da exactamente lo mismo.
+    const jugada = anotar(giro, alza, tension, aguante), p = pulso(jugada[3] / 1000, jugada[2] / 1000);
+    giro = jugada[0] / 100 + p.giro;
+    alza = jugada[1] / 100 + p.alza;
+    vuelo = simular(tanda(), jugada);
+    jugadas.push(jugada);
+    op.alAvanzar({ puntos: puntos + vuelo.puntos, jugadas: [...jugadas] });
+    estela = 1;
+    fuerzaSuelta = tension;
+    previo.style.opacity = '1';
+    previo.style.bottom = `${tension * 100}%`;
+    sonidos.disparo(tension);
+    sonidos.silbido(vuelo.camino.length * PASO, tension);
+    gesto = 'susto';
+    gordo.asustar();
+    pasar('suelta');
+  }
 
-  // ---------- Flechas ----------
-
-  const donde = (x: Disparada): { p: THREE.Vector3; d: THREE.Vector3 } => {
-    if (!x.clavada) return estadoEn(x.camino, x.t);
-    const { en, toque: sitio, normal, d } = x.clavada, hueso = personaje[en];
-    const punta = hueso.localToWorld(en === 'tronco' ? personaje.puntoDePiel(sitio, normal).clone() : sitio.clone());
-    const hacia = d.clone().applyQuaternion(hueso.quaternion).normalize();
-    return { p: punta.addScaledVector(hacia, -PUNTA), d: hacia };
-  };
-
-  const colocar = (x: Disparada, dt: number) => {
-    x.t += dt;
-    const { p, d } = donde(x), desde = x.t - x.choque;
-    if (desde >= 0 && (x.clavada || x.enSala)) x.flecha.aplastar(mezclar(1, 0.55, suave(0, 0.18, desde)) * suave(0, 0.006, desde));
-    x.flecha.poner(p, d, 24 * Math.min(x.t, x.choque));
-    if (desde < 0) {
-      // El palo sale doblado por el tirón de la cuerda y va culebreando cada vez menos.
-      const onda = 0.02 * x.fuerza * Math.exp(-x.t * 6) * Math.cos(x.t * 180);
-      x.flecha.doblar(onda, onda * 0.3, false);
-    } else if (x.clavada || x.enSala) {
-      const onda = 0.05 * x.fuerza * Math.exp(-desde * 4.5) * Math.sin(desde * 58);
-      x.flecha.doblar(onda * 0.35, onda, true);
-    } else x.flecha.doblar(0, 0.02 * x.fuerza * Math.exp(-desde * 9) * Math.sin(desde * 150), false);
-  };
-
-  const estela = () => {
-    const x = disparada, apaga = x ? 1 - Math.max(0, x.t - x.choque) / 0.12 : 0;
-    if (!x || x.t < 0.02 || apaga <= 0.05) { mundo.ponerEstela(null); return; }
-    const hasta = Math.min(x.t, x.choque), paso = Math.min(0.009, hasta / 17) * apaga;
-    mundo.ponerEstela(Array.from({ length: 17 }, (_, i) => {
-      const { p, d } = estadoEn(x.camino, hasta - (16 - i) * paso);
-      return p.addScaledVector(d, -COLA);
-    }));
-  };
-
-  // ---------- Mandos: un dedo apunta por la escena y otro (o el mismo, después) tira de la barra ----------
-
-  const escuchar = { signal: oyentes.signal };
-  lienzo.addEventListener('pointerdown', e => {
-    if (fase === 'presentar' || (fase === 'resultado' && t > 0.6)) prisa = true;
-    if (fase !== 'apuntar') return;
-    const zona = panel.fuerza.getBoundingClientRect(), largo = panel.fuerza.querySelector('.carril')!.clientHeight;
-    if (e.clientX > zona.left - 14 && e.clientY > zona.top - 14) {
-      if (cuerda) return;
-      // Si se toca muy abajo, se sube el origen para que siempre quepa el recorrido entero.
-      cuerda = { id: e.pointerId, y: Math.min(e.clientY, caja.getBoundingClientRect().bottom - largo - 24), largo, pide: 0 };
-      desdeTenso = performance.now();
+  function impactar(): void {
+    const { camino, donde, puntos: gana, dx, dy } = vuelo!, fin = camino.at(-1)!, enCuerpo = donde !== 'suelo';
+    clavadas.push({ p: enCuerpo ? { x: dx, y: dy + BARRIGA.y, z: 0 } : fin.p, d: fin.d, t: 0, enCuerpo });
+    puntos += gana;
+    bolitas[tiro]!.classList.add(gana ? 'dio' : 'nada');
+    rotular();
+    const centro = donde === 'barriga' && gana >= 60;
+    globo.textContent = elegir(FRASES[centro ? 'centro' : donde]);
+    globo.classList.add('ver');
+    if (enCuerpo) {
+      premio.textContent = gana ? `+${gana}` : '0';
+      premio.classList.toggle('oro', donde === 'ombligo');
+      premio.classList.add('ver');
+      gordo.golpear(dx, dy + BARRIGA.y, mezclar(0.6, 1.2, fuerzaSuelta));
+      sonidos.carne(fuerzaSuelta);
+      sonidos.ventosa();
+      if (donde === 'ombligo') sonidos.ombligo();
+      sacudida = calma ? 0 : 1;
+      gesto = 'dolor';
     } else {
-      if (punteria) return;
-      punteria = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      sonidos.seco();
+      sonidos.fallo();
+      gesto = 'risa';
     }
-    lienzo.setPointerCapture(e.pointerId);
-  }, escuchar);
-  lienzo.addEventListener('pointermove', e => {
-    if (fase !== 'apuntar') return;
-    if (cuerda?.id === e.pointerId) cuerda.pide = limitar((e.clientY - cuerda.y) / cuerda.largo, 0, 1);
-    else if (punteria?.id === e.pointerId) {
-      giro = limitar(giro + (e.clientX - punteria.x) * GIRO_POR_PUNTO, -GIRO_MAXIMO, GIRO_MAXIMO);
-      inclinacion = limitar(inclinacion - (e.clientY - punteria.y) * INCLINACION_POR_PUNTO, INCLINACION_MINIMA, INCLINACION_MAXIMA);
-      punteria.x = e.clientX;
-      punteria.y = e.clientY;
-      haApuntado = true;
-    }
-  }, escuchar);
-  const soltar = (e: PointerEvent) => {
-    if (punteria?.id === e.pointerId) punteria = null;
-    if (cuerda?.id !== e.pointerId) return;
-    const ahora = performance.now();
-    const listo = e.type === 'pointerup' && tension >= FUERZA_MINIMA && cuerda.pide >= FUERZA_MINIMA && ahora - desdeTenso >= MS_MINIMO_TENSO;
-    cuerda = null;
-    if (listo && fase === 'apuntar') disparar(ahora);
-  };
-  lienzo.addEventListener('pointerup', soltar, escuchar);
-  lienzo.addEventListener('pointercancel', soltar, escuchar);
+    pasar('golpe');
+  }
 
-  // ---------- Cada cuadro ----------
+  // ---- Dedo ----
 
-  /** A cámara lenta: la suelta, el choque y un poco después. */
-  const ritmo = (): number => {
-    if (fase === 'volar') return tVuelo < 0 ? 0.3 : mezclar(0.1, 0.6, limitar((vuelo!.impacto.t - tVuelo - 0.02) / (VISPERAS - 0.02), 0, 1));
-    if (fase === 'resultado' && vuelo!.camino.length) return mezclar(0.1, 1, suave(0.22, 0.95, t));
-    return 1;
-  };
+  const escuchar = new AbortController(), { signal } = escuchar;
+  lienzo.addEventListener('pointerdown', ev => {
+    if (dedo) return;
+    if (estado === 'golpe' && t > 0.7 && tiro < DISPAROS - 1) siguiente();
+    if (estado !== 'lista') return;
+    lienzo.setPointerCapture(ev.pointerId);
+    // Si empieza abajo queda poco sitio: el mismo gesto en menos recorrido.
+    dedo = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, dx: 0, dy: 0, k: limitar((vista.h - 20 - ev.clientY) / 280, 0.4, 1) };
+    aguante = crujido = 0;
+    pasar('tensa');
+  }, { signal });
+  lienzo.addEventListener('pointermove', ev => {
+    if (dedo?.id !== ev.pointerId) return;
+    dedo.dx = (ev.clientX - dedo.x) / dedo.k;
+    dedo.dy = (ev.clientY - dedo.y) / dedo.k;
+  }, { signal });
+  lienzo.addEventListener('pointerup', ev => { if (dedo?.id === ev.pointerId) soltar(); }, { signal });
+  lienzo.addEventListener('pointercancel', () => { dedo = null; if (estado === 'tensa') pasar('lista'); }, { signal });
 
-  const tensar = (ahora: number, dt: number) => {
-    const era = tension;
-    tension += limitar((cuerda?.pide ?? 0) - tension, -dt * 6, dt * RITMO_TENSAR);
-    if (Math.floor(tension * 9) > Math.floor(era * 9)) sonidos.crujido(tension);
-    if (cuerda) tiembla = temblor(tanda(), tension, ahora - desdeTenso);
-    else amainar(dt);
-    panel.ponerTiempo(1 - Math.min(1, (ahora - inicio) / MS_POR_DISPARO));
-    panel.ponerFuerza(tension, anterior?.tension ?? null);
-    panel.ponerAngulo(inclinacion + tiembla.inclinacion, giro + tiembla.giro, anterior?.inclinacion ?? null);
-    let pista: string | null = null;
-    if (!cuerda && turno === 0) pista = haApuntado ? 'Tira de la barra y suelta' : 'Arrastra para apuntar';
-    else if (!cuerda && turno === TIROS_POR_TANDA) pista = 'Hay viento: mira la cinta del arco';
-    panel.ponerPista(pista, turno === 0 && haApuntado && !cuerda && !punteria);
-    // Guía corta y sin viento: calcular el resto es la gracia.
-    const guia: Punto[] = [];
-    if (tension >= FUERZA_MINIMA) {
-      let e = lanzar(giro + tiembla.giro, inclinacion + tiembla.inclinacion, tension);
-      for (let i = 1; i * PASO <= SEGUNDOS_GUIA; i++) {
-        e = avanzar(e, { x: 0, y: 0, z: 0 });
-        if (i % 4 === 0) guia.push(enFlecha(e, PUNTA));
-      }
-    }
-    mundo.ponerGuia(guia);
-    mundo.ponerRastro(anterior ? anterior.camino.filter((_, i) => i > 30 && i % 5 === 0).map(e => enFlecha(e, PUNTA)) : []);
-  };
+  // ---- Avance ----
 
-  const amainar = (dt: number) => {
-    const queda = Math.exp(-dt * 6);
-    tiembla = { giro: tiembla.giro * queda, inclinacion: tiembla.inclinacion * queda };
-  };
-
-  /** La mano trae otra flecha. `u` va de 0 a 1. */
-  const recargar = (u: number) => {
-    if (!enMano) {
-      enMano = new Flecha();
-      mundo.mundo.add(enMano.grupo);
-      mano = 0;
-      sonidos.recargar();
-    }
-    mano = Math.max(mano, suave(0, 1, u));
-  };
-
-  const moverBarrigon = (ahora: number) => {
-    const quieto = posicionBarriga(tanda(), 0);
-    if (fase === 'apuntar') b = posicionBarriga(tanda(), ahora - inicio);
-    else if (fase === 'volar' || fase === 'resultado') b = posicionBarriga(tanda(), jugadas[turno]![0] + (SEGUNDOS_SUELTA + tVuelo) * 1000);
-    else if (fase === 'volver' || !turno) {
-      const u = suave(0, 0.6, t);
-      b = { x: mezclar(bAntes.x, quieto.x, u), y: mezclar(bAntes.y, quieto.y, u), z: quieto.z };
-    } else {
-      // Se sacude y se va rodando a su nuevo sitio.
-      const u = suave(0.55, 1.7, t), meneo = 0.035 * Math.sin(t * 38) * suave(0, 0.08, t) * (1 - suave(0.3, 0.5, t));
-      b = { x: mezclar(bAntes.x, quieto.x, u) + meneo, y: mezclar(bAntes.y, BARRIGA_ALTO, suave(0, 0.2, t)), z: mezclar(bAntes.z, quieto.z, u) };
-    }
-  };
-
-  const leDuele = () => ['ombligo', 'barriga', 'cara', 'cuerpo'].includes(vuelo!.impacto.tipo);
-  const gestoAhora = (): Gesto => {
-    if (fase === 'presentar') return t < 1.9 ? 'orgullo' : 'normal';
-    if (fase === 'volar') return tVuelo > 0 ? 'susto' : 'normal';
-    if (fase === 'resultado') return leDuele() ? 'dolor' : 'risa';
-    return 'normal';
-  };
-  const aDondeMira = (): THREE.Vector3 => {
-    if (fase === 'volar' && disparada) return disparada.flecha.grupo.position;
-    if (fase === 'resultado') return toque && leDuele() ? toque : ultima.p;
-    return v3(0, 1.6, 0);
-  };
-
-  const avanzarFase = (ahora: number, eraT: number) => {
-    const pasa = (s: number) => eraT < s && t >= s;
-    if (fase === 'presentar') {
-      if (turno && pasa(0.22)) despegar();
-      if (pasa(0.75)) plano(mira, PRESENTAR - 0.85);
-      if (t > PRESENTAR - 0.8) recargar((t - PRESENTAR + 0.8) / 0.7);
-      if (pasa(1.9)) panel.ponerCartel(null);
-      if (t >= PRESENTAR) apuntar();
-    } else if (fase === 'volver') {
-      if (t > 0.2) recargar((t - 0.2) / 0.65);
-      if (t >= VOLVER) apuntar();
-    } else if (fase === 'resultado' && (t >= RESULTADO || prisa)) siguiente();
-    else if (fase === 'apuntar' && ahora - inicio >= MS_POR_DISPARO) disparar(ahora, true);
-  };
-
-  const volar = (dtLento: number) => {
-    const era = tVuelo, choque = vuelo!.impacto.t, fuerza = jugadas[turno]![3] / 1000;
-    tVuelo += dtLento;
-    if (fase !== 'volar') return;
-    const sale = era < 0 && tVuelo >= 0;
-    if (sale) {
-      arquero.soltar(fuerza);
-      disparada = { flecha: enMano!, camino: vuelo!.camino, t: 0, choque, fuerza, enSala: vuelo!.pegado === 'sala', clavada: null };
-      disparadas.push(disparada);
-      enMano = null;
-    }
-    const vispera = Math.max(0, choque - VISPERAS);
-    if (era < vispera && tVuelo >= vispera || sale && !vispera) plano(elGolpe(), 0.85);
-  };
-
-  const pintar = () => {
-    cuadro = requestAnimationFrame(pintar);
-    const ahora = performance.now(), dtReal = Math.min(0.05, (ahora - antes) / 1000);
-    antes = ahora;
-    const dt = fase === 'presentar' && prisa ? dtReal * 3.5 : dtReal, eraT = t;
-    t += dt;
-    avanzarFase(ahora, eraT);
-    if (cerrada) return;
-
-    const dtLento = dt * ritmo();
+  function mover(dt: number): void {
     reloj += dt;
-    golpe *= Math.exp(-dt * 7);
-    if (fase === 'volar' || fase === 'resultado') volar(dtLento);
-    moverBarrigon(ahora);
-    if (fase === 'volar' && tVuelo >= vuelo!.impacto.t) chocar();
-    if (fase === 'apuntar') tensar(ahora, dt);
-    else if (fase !== 'volar') amainar(dt);
+    t += dt;
+    vibra += dt;
+    llega = Math.min(1, llega + dt * 4);
+    viento += (tanda().viento - viento) * (1 - Math.exp(-dt * 2));
+    soplo += dt * (viento < 0 ? -1 : 1) * (0.6 + Math.abs(viento) * 0.35);
+    const meta = tanda().distancia, paso = 2.6 * dt;
+    lejos += limitar(meta - lejos, -paso * 4, paso);
+    gordo.anda = Math.abs(meta - lejos) > 0.05;
 
-    // Tras un tiro la cuerda queda suelta y la mano se abre; si no, la mano la sujeta.
-    let tirada = fase === 'apuntar' ? tension : 0;
-    if (vuelo?.camino.length) {
-      if (tVuelo < 0) tirada = tension * Math.cos((Math.PI / 2) * (1 + tVuelo / SEGUNDOS_SUELTA));
-      abierta = 0.12 * suave(-SEGUNDOS_SUELTA * 0.6, 0.05, tVuelo);
-      mano = 1 - suave(0.1, 0.5, tVuelo);
-    } else {
-      abierta = 0;
-      if (vuelo) {
-        // Se ha pasado el tiempo: baja la flecha sin tirar.
-        tirada = tension *= Math.exp(-dt * 6);
-        mano = 1 - suave(0, 0.3, t);
+    if (estado === 'tensa' && dedo) {
+      const quiere = limitar(dedo.dy / TIRON);
+      // La cuerda se queda donde llega: subir el dedo solo baja la puntería. Volver al inicio la destensa.
+      if (dedo.dy < 14) tension = Math.max(0, tension - dt * 4);
+      else if (quiere > tension) tension = Math.min(quiere, tension + dt * 2.6);
+      const k = 1 - Math.exp(-dt * 24);
+      giro = mezclar(giro, limitar(-dedo.dx * GRADOS, -GIRO_MAXIMO, GIRO_MAXIMO), k);
+      alza = mezclar(alza, limitar(REPOSO + dedo.dy * GRADOS, ALZA_MINIMA, ALZA_MAXIMA), k);
+      if (tension >= TENSION_MINIMA) aguante += dt;
+      if (tension - crujido > 0.09) { crujido = tension; sonidos.crujido(tension); }
+    } else if (estado === 'lista') {
+      tension = Math.max(0, tension - dt * 5);
+      const k = 1 - Math.exp(-dt * 6);
+      giro = mezclar(giro, Math.sin(reloj * 0.8) * 0.4, k);
+      alza = mezclar(alza, REPOSO + Math.sin(reloj * 1.3) * 0.4, k);
+    } else if (estado === 'suelta' && t >= SUELTA) {
+      tension = 0;
+      vibra = 0;
+      pasar('vuela');
+    } else if (estado === 'vuela' && t >= (vuelo!.camino.length - 1) * PASO) impactar();
+    else if (estado === 'golpe' && t > 1.7) siguiente();
+
+    // Un parón brevísimo al dar, para que se note el golpe.
+    const quieto = estado === 'golpe' && t < 0.05;
+    if (!quieto) {
+      gordo.mover(dt, gesto);
+      for (const f of clavadas) f.t += dt;
+    }
+    if (estado === 'golpe' || estado === 'lista') estela = Math.max(0, estela - dt / 1.3);
+    if (gesto === 'dolor' && estado === 'golpe' && t > 0.95) gesto = 'risa';
+    sacudida = Math.max(0, sacudida - dt * 3.5);
+    const cerca = calma ? 0 : estado === 'vuela' || (estado === 'golpe' && t < 1.25) ? 1 : estado === 'tensa' ? 0.12 * tension : 0;
+    zoom += (cerca - zoom) * (1 - Math.exp(-dt * (cerca === 1 ? 5.5 : 7)));
+  }
+
+  // ---- Dibujo ----
+
+  /** Derecha y arriba de algo que apunta hacia `d`. */
+  function ejes(d: Punto): [Punto, Punto] {
+    const n = Math.hypot(d.z, d.x) || 1, r = { x: d.z / n, y: 0, z: -d.x / n };
+    return [r, { x: d.y * r.z, y: d.z * r.x - d.x * r.z, z: -d.y * r.x }];
+  }
+
+  /** De lejos se dibuja algo mayor, para no perderla de vista. `aplasta`: la ventosa contra la piel. */
+  function flecha(punta: Punto, d: Punto, { flexion = 0, aplasta = 0 } = {}): void {
+    const agranda = 1 + limitar(punta.z, 0, 8) * 0.075, largo = LARGO * Math.min(agranda, 1.25), cola = suma(punta, d, -largo);
+    const [ax, ay] = P(cola), [bx, by] = P(punta), tramo = Math.hypot(bx - ax, by - ay), giro = Math.atan2(bx - ax, ay - by);
+    const e = vista.escala(punta.z) * agranda;
+
+    // Ventosa. La lámina la enseña algo de lado: de frente, el cuello se va al centro.
+    const [cx, cy] = P(suma(punta, d, 0.06)), sesgo = limitar(Math.hypot(cx - bx, cy - by) / (0.06 * vista.escala(punta.z)) / 0.25, 0, 1.15);
+    c.save();
+    c.translate(bx, by);
+    c.rotate(giro);
+    c.scale((e * 0.0923 / 130) * (1 + aplasta * 0.22), (e * 0.0923 / 130) * (1 - aplasta * 0.12));
+    c.drawImage(arte.ventosa, -72.5, -61 - 33 * sesgo, 144, 122);
+    c.restore();
+
+    const [r, u] = ejes(d), pluma = (angulo: number, fila: number) => {
+      const o = suma(suma(cola, d, 0.035 * largo), r, flexion), lado = suma({ x: 0, y: 0, z: 0 }, r, Math.cos(angulo)), hacia = suma(lado, u, Math.sin(angulo));
+      const [ox, oy] = P(o), [fx, fy] = P(suma(o, d, 0.2 * largo)), [px, py] = P(suma(o, hacia, 0.037 * agranda));
+      c.save();
+      c.beginPath(); c.moveTo(ox, oy); c.lineTo(px, py);
+      c.lineWidth = Math.max(1, vista.escala(cola.z) * 0.0035);
+      c.strokeStyle = fila ? '#e4d6b8' : '#b54f3a'; c.stroke();
+      c.transform((fx - ox) / 192, (fy - oy) / 192, (px - ox) / 96, (py - oy) / 96, ox, oy);
+      c.drawImage(arte.pluma, 0, fila * 96, 192, 96, 0, 0, 192, 96);
+      c.restore();
+    };
+    pluma(Math.PI * 7 / 6, 0);
+    pluma(-Math.PI / 6, 0);
+
+    // Palo a rebanadas: más ancho cuanto más cerca.
+    const n = Math.ceil(limitar(tramo / 4, 2, 80)), za = cola.z + ATRAS, zb = punta.z + ATRAS;
+    for (let i = 0; i < n; i++) {
+      const en = (s: number) => {
+        const z = 1 / ((1 - s) / za + s / zb), f = Math.abs(zb - za) < 0.01 ? s : (z - za) / (zb - za), dobla = flexion * Math.cos(f * Math.PI * 2);
+        const [x, y] = P(suma(suma(cola, d, largo * f), r, dobla));
+        return { f, x, y, g: Math.max(2.2, vista.escala(z - ATRAS) * 0.027 * agranda) };
+      };
+      const a = en(i / n), b = en((i + 1) / n), g = (a.g + b.g) / 2;
+      if (Math.min(a.y, b.y) > vista.h + 20) continue;
+      c.save();
+      c.translate(b.x, b.y);
+      c.rotate(giro);
+      c.drawImage(arte.palo, 5, (1 - b.f) * 511, 52, Math.max(1, (b.f - a.f) * 511), -g / 2, -0.4, g, Math.hypot(a.x - b.x, a.y - b.y) + 0.9);
+      c.restore();
+    }
+    // Culatín, con su muesca.
+    const g = Math.max(1.1, vista.escala(cola.z) * 0.0135 * agranda);
+    c.beginPath(); c.arc(...P(suma(cola, r, flexion)), g, 0, 7); c.fillStyle = '#c99c63'; c.fill();
+    c.lineWidth = g * 0.35; c.strokeStyle = '#7b5433';
+    c.beginPath(); c.moveTo(ax - g * 0.8, ay); c.lineTo(ax + g * 0.8, ay); c.stroke();
+    pluma(Math.PI / 2, 1);
+  }
+
+  /** Empuñadura quieta y dos palas que se doblan hacia el jugador cuanto más se tira. */
+  function arco(d: Punto): void {
+    // Al soltar, la cuerda pasa de largo y zumba hasta pararse.
+    const zumba = Math.exp(-vibra * 7) * Math.sin(vibra * Math.PI * 2 * 24) * fuerzaSuelta;
+    const tira = estado === 'suelta' ? tension * Math.cos(limitar(t / SUELTA) * Math.PI / 2) : tension;
+    const empuje = Math.exp(-vibra * 9) * Math.sin(Math.min(vibra, 0.35) * 9) * 0.06 * fuerzaSuelta;
+    const centro = suma(ARCO, d, empuje), [r] = ejes(d), dobla = 0.035 + 0.085 * tira - zumba * 0.018;
+    const punto = (m: number): Punto => { const s = Math.abs(m) / 0.16; return suma(suma(centro, r, m), d, -dobla * (s < 1 ? s * s : 1.6 * s - 0.6)); };
+
+    // La lámina llega hasta 18 cm por lado; de ahí a la punta se repite la madera en espejo.
+    const N = 34, PALA = 0.27;
+    for (let i = -N; i < N; i++) {
+      const m0 = (i / N) * PALA, m1 = ((i + 1) / N) * PALA, medio = (m0 + m1) / 2, a = punto(m0), b = punto(m1), [ax, ay] = P(a), [bx, by] = P(b);
+      if (Math.max(ax, bx) < -20 || Math.min(ax, bx) > vista.w + 20) continue;
+      const g = vista.escala((a.z + b.z) / 2) * 0.052 * (1 - Math.max(0, Math.abs(medio) - 0.15) * 1.2);
+      const px = (m: number) => { const q = Math.abs(m) * 1960; return 360 + Math.sign(m) * (q > 350 ? 700 - q : q); }, x0 = px(m0), x1 = px(m1);
+      c.save();
+      c.translate(ax, ay);
+      c.rotate(Math.atan2(by - ay, bx - ax));
+      c.drawImage(arte.arco, Math.min(x0, x1) * 2, 3, Math.abs(x1 - x0) * 2, 122, -0.4, -g / 2, Math.hypot(bx - ax, by - ay) + 1, g);
+      c.restore();
+    }
+
+    const nudo = suma(centro, d, -(CUERDA + RECORRIDO * tira) + zumba * 0.04), [nx, ny] = P(nudo), gordura = Math.max(1.8, vista.w * 0.0065);
+    for (const [ancho, color] of [[gordura * 1.9, 'rgb(60 42 28 / .4)'], [gordura, '#efe2c4']] as const) {
+      c.lineWidth = ancho; c.strokeStyle = color; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(...P(punto(-0.42))); c.lineTo(nx, ny); c.lineTo(...P(punto(0.42))); c.stroke();
+    }
+
+    if (estado === 'lista' || estado === 'tensa' || estado === 'suelta') {
+      const entra = 1 - (1 - llega) ** 3;
+      c.globalAlpha = entra;
+      flecha(suma(nudo, d, LARGO - (1 - entra) * 0.25), d);
+      c.globalAlpha = 1;
+    }
+  }
+
+  const petalos = Array.from({ length: 11 }, (_, i) => ({ x: i / 11, y: (i * 0.618) % 1, f: i * 2.4, r: 2 + (i % 4) * 0.7 }));
+  function volarPetalos(dt: number): void {
+    const { w, h } = vista;
+    for (const p of petalos) {
+      p.x = (p.x + (viento * 0.045 + Math.sin(reloj * 0.7 + p.f) * 0.01) * dt * 1.6 + 1.1) % 1.1;
+      p.y = (p.y + (0.018 + Math.sin(reloj + p.f) * 0.012) * dt * 1.6 + 1) % 1;
+      c.save();
+      c.translate((p.x - 0.05) * w, h * (0.14 + p.y * 0.6));
+      c.rotate(reloj * (0.6 + Math.abs(viento) * 0.4) + p.f);
+      c.scale(1, 0.45 + 0.35 * Math.sin(reloj * 2.2 + p.f));
+      c.beginPath(); c.ellipse(0, 0, p.r * 1.35, p.r, 0, 0, 7);
+      c.fillStyle = p.f % 3 < 1.5 ? 'rgb(255 248 232 / .9)' : 'rgb(240 176 160 / .9)'; c.fill();
+      c.restore();
+    }
+  }
+
+  function pintarEstela(hasta: number): void {
+    const { camino } = vuelo!, tope = Math.min(hasta, camino.length - 1);
+    c.lineCap = 'butt';
+    for (let i = 3; i <= tope; i += 3) {
+      const p = camino[i]!.p, viejo = (tope - i) / camino.length;
+      c.strokeStyle = `rgb(255 250 232 / ${estela * 0.6 * Math.max(0, 1 - viejo * 1.3)})`;
+      c.lineWidth = limitar(vista.escala(p.z) * 0.02, 1.5, 4.5) * (1 - viejo * 0.6);
+      c.beginPath(); c.moveTo(...P(camino[i - 3]!.p)); c.lineTo(...P(p)); c.stroke();
+    }
+    c.lineCap = 'round';
+  }
+
+  /** Rayitas de golpe alrededor de la ventosa. */
+  function estallido([x, y]: [number, number], e: number, s: number): void {
+    if (s > 0.3) return;
+    const f = s / 0.3, sale = 1 - (1 - f) ** 3;
+    c.lineCap = 'round';
+    c.strokeStyle = `rgb(255 246 224 / ${1 - f * f})`;
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.698 + 0.3, r0 = e * (0.12 + 0.2 * sale), r1 = r0 + e * (i % 2 ? 0.13 : 0.08) * (1 - f);
+      c.lineWidth = e * 0.024 * (1 - f * 0.6);
+      c.beginPath(); c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); c.stroke();
+    }
+  }
+
+  /** Rectángulo que ocupa el recorte del barrigón, a `e` puntos por metro y con los pies en `x`, `y`. */
+  function silueta(x: number, y: number, e: number): void {
+    const k = e / ILUSTRACION.metro;
+    c.drawImage(arte.barrigon, x + (168 - ILUSTRACION.x) * k, y - (ILUSTRACION.pies - 308) * k, 369 * k, 569 * k);
+  }
+
+  /** El mismo vuelo visto de lado y a escala: aquí se aprecia toda la parábola. */
+  function perfil(hasta: number): void {
+    const { w, h } = vista, ancho = 236, alto = 76, m = (ancho - 44) / (tanda().distancia + 1), { camino } = vuelo!;
+    const X = (z: number) => 16 + z * m, Y = (y: number) => alto - 10 - y * m;
+    c.save();
+    c.setTransform(ppp, 0, 0, ppp, 0, 0);
+    c.translate((w - ancho) / 2, h - alto - 34);
+    c.globalAlpha = Math.min(1, estela * 2.5) * 0.95;
+    c.beginPath(); c.roundRect(0, 0, ancho, alto, 18);
+    c.fillStyle = CREMA; c.fill();
+    c.clip();
+    c.fillStyle = '#a9be6c'; c.fillRect(0, Y(0), ancho, alto);
+    silueta(X(tanda().distancia) + 0.45 * m, Y(0), m);
+    c.lineWidth = 2.4; c.strokeStyle = '#8a5a34'; c.lineCap = c.lineJoin = 'round';
+    c.beginPath(); c.arc(X(0) - 7, Y(ARCO.y), 9, -1, 1); c.stroke();
+    c.strokeStyle = CORAL;
+    c.beginPath();
+    for (let i = 0; i <= hasta; i += 3) c.lineTo(X(camino[i]!.p.z), Y(camino[i]!.p.y));
+    c.stroke();
+    const { p } = camino[hasta]!;
+    c.fillStyle = TINTA;
+    c.beginPath(); c.arc(X(p.z), Y(p.y), 3.2, 0, 7); c.fill();
+    c.restore();
+  }
+
+  function pintar(dt: number): void {
+    const { w, h } = vista, temblor = sacudida ** 2 * 5;
+    // De lejos se acerca más, para ver igual de bien el golpe.
+    const de = P({ x: 0, y: BARRIGA.y, z: lejos }), k = 1 + zoom * (0.42 + (lejos - 8) * 0.11);
+    // El ombligo, algo por encima del centro, pero sin meter la cabeza debajo del marcador.
+    const alto = Math.max(h * 0.45, (marca ? 160 : 126) + 1.43 * vista.escala(lejos) * k);
+    const foco: Zoom = { de, a: [mezclar(de[0], w / 2, zoom) + Math.sin(reloj * 71) * temblor, mezclar(de[1], alto, zoom) + Math.cos(reloj * 83) * temblor], k };
+    const enPantalla = ([x, y]: [number, number]): [number, number] => [foco.a[0] + (x - de[0]) * k, foco.a[1] + (y - de[1]) * k];
+
+    pintor!.pintar(vista, foco, lejos, { t: reloj, soplo, fuerza: calma ? 0.25 : 0.8 + Math.abs(viento) * 0.3 });
+
+    c.setTransform(ppp, 0, 0, ppp, 0, 0);
+    c.clearRect(0, 0, w, h);
+    c.translate(...foco.a);
+    c.scale(k, k);
+    c.translate(-de[0], -de[1]);
+
+    const i = estado === 'vuela' ? Math.min(vuelo!.camino.length - 1, Math.floor(t / PASO)) : vuelo ? vuelo.camino.length - 1 : 0;
+    const enVuelo = estado === 'vuela' ? vuelo!.camino[i]! : null, detras = (z: number) => z > lejos + 0.3;
+    const suelta = () => {
+      if (!enVuelo) return;
+      // Su sombra en la hierba dice por dónde va.
+      const [x, y] = P({ ...enVuelo.p, y: 0 }), e = vista.escala(enVuelo.p.z);
+      c.beginPath(); c.ellipse(x, y, e * 0.1, e * 0.035, 0, 0, 7); c.fillStyle = 'rgb(38 58 40 / .32)'; c.fill();
+      flecha(enVuelo.p, enVuelo.d, { flexion: 0.022 * fuerzaSuelta * Math.exp(-t * 6) * Math.sin(t * Math.PI * 2 * 16) });
+    };
+    const clavar = (f: Clavada) => {
+      // Al frenar en seco, la cola cabecea; la ventosa cede después y la flecha queda colgando.
+      const cabeceo = Math.exp(-f.t * 4.5) * Math.sin(f.t * 40) * 0.24, posa = 1 - Math.exp(-f.t * 5);
+      const y = mezclar(f.d.y, f.enCuerpo ? 0.24 : -0.42, posa) + cabeceo, x = f.d.x + cabeceo * 0.35;
+      const d = { x, y, z: Math.sqrt(Math.max(0.1, 1 - x * x - y * y)) };
+      if (!f.enCuerpo) { flecha(f.p, d); return; }
+      const [px, py] = gordo.situar(f.p.x, f.p.y);
+      flecha({ x: px, y: py, z: lejos - 0.03 }, d, { aplasta: 0.5 + Math.exp(-f.t * 9) * Math.cos(f.t * 30) });
+    };
+
+    for (const f of clavadas) if (!f.enCuerpo && detras(f.p.z)) clavar(f);
+    if (enVuelo && detras(enVuelo.p.z)) suelta();
+    // Lo que cae detrás de él lo tapa su silueta.
+    c.globalCompositeOperation = 'destination-out';
+    silueta(...P({ x: 0, y: 0, z: lejos }), vista.escala(lejos));
+    c.globalCompositeOperation = 'source-over';
+    for (const f of clavadas) if (f.enCuerpo || !detras(f.p.z)) clavar(f);
+    const ultima = clavadas.at(-1);
+    if (estado === 'golpe' && ultima?.enCuerpo) estallido(P({ ...ultima.p, z: lejos }), vista.escala(lejos), t);
+    volarPetalos(dt);
+    if (vuelo && estela > 0 && estado !== 'suelta') pintarEstela(i);
+    if (enVuelo && !detras(enVuelo.p.z)) suelta();
+
+    // Con la cuerda tensa, el principio del vuelo en puntos. El resto y el viento los pone el jugador.
+    const p = estado === 'tensa' ? pulso(aguante, tension) : { giro: 0, alza: 0 }, d = direccion(giro + p.giro, alza + p.alza);
+    if (estado === 'tensa' && tension >= TENSION_MINIMA) {
+      const tope = tanda().distancia * 0.42, { camino } = volar(giro + p.giro, alza + p.alza, tension, { distancia: tanda().distancia, viento: 0 });
+      let toca = 0.95;
+      for (const { p: q } of camino) {
+        if (q.z > tope) break;
+        if (q.z < toca) continue;
+        const [x, y] = P(q);
+        c.beginPath(); c.arc(x, y, Math.max(1.8, vista.escala(q.z) * 0.011), 0, 7);
+        c.fillStyle = `rgb(255 250 232 / ${0.95 * (1 - q.z / (tope * 1.15))})`; c.fill();
+        toca *= 1.22;
       }
     }
-    arquero.poner(giro + tiembla.giro, inclinacion + tiembla.inclinacion, tirada, mano, abierta, tanda().viento, dtLento);
+    arco(d);
 
-    personaje.mover(b, dtLento, gestoAhora(), aDondeMira());
-    personaje.grupo.updateMatrixWorld(true);
-    personaje.tronco.updateWorldMatrix(true, true);
+    if (vuelo && estela > 0 && estado !== 'suelta') perfil(i);
 
-    if (enMano) {
-      const { p, d } = arquero.flecha(tirada), lejos = 1 - mano;
-      p.add(v3(lejos * 0.22, -lejos * 0.75, lejos * 0.35).applyQuaternion(arquero.grupo.quaternion));
-      enMano.grupo.visible = mano > 0.01;
-      enMano.poner(p, d);
-      enMano.doblar(fase === 'volar' ? 0.02 * tension * (1 + tVuelo / SEGUNDOS_SUELTA) : 0, 0, false);
+    // Rótulos que siguen al dibujo.
+    relleno.style.transform = `scaleY(${estado === 'suelta' || estado === 'vuela' ? 0 : tension})`;
+    fuerza.classList.toggle('ver', estado === 'tensa');
+    pista.classList.toggle('fuera', tiro > 0 || estado !== 'lista');
+    if (estado === 'tensa') grados.textContent = `${Math.round(alza)}°`;
+    const [gx, gy] = enPantalla(P({ x: 0.27, y: 2.72, z: lejos }));
+    globo.style.left = `${Math.min(gx, w - 142)}px`;
+    globo.style.top = `${Math.max(gy, marca ? 214 : 178)}px`;
+    if (ultima?.enCuerpo) {
+      const [x, y] = enPantalla(P({ x: ultima.p.x, y: ultima.p.y, z: lejos }));
+      premio.style.left = `${x}px`;
+      premio.style.top = `${y}px`;
     }
-    // La recién disparada ya va por `tVuelo`: así no se adelanta en su primer cuadro.
-    for (const x of disparadas) {
-      if (x === disparada) x.t = tVuelo;
-      colocar(x, x === disparada ? 0 : dtLento);
-    }
-    estela();
-    mundo.pintar(encuadrar(dt), tanda().viento, dtReal, dtLento, reloj);
+  }
 
-    if (fase === 'resultado' && t > 0.25) {
-      const cabeza = personaje.cabeza.getWorldPosition(v3(0, 0, 0));
-      cabeza.y += 0.5;
-      panel.ponerGlobo(frase, mundo.enPantalla(cabeza));
-    }
-  };
+  let antes = performance.now(), cita = 0;
+  function latir(ahora: number): void {
+    const dt = limitar((ahora - antes) / 1000, 0, 0.05);
+    antes = ahora;
+    cita = requestAnimationFrame(latir);
+    mover(dt);
+    // Tras la última flecha ya no queda nada que pintar.
+    if (!signal.aborted) pintar(dt);
+  }
 
-  const medir = () => { const { width, height } = caja.getBoundingClientRect(); mundo.medir(width, height); };
-  const observador = new ResizeObserver(medir);
+  const talla = new ResizeObserver(medir);
+  function cerrar(): void {
+    cancelAnimationFrame(cita);
+    talla.disconnect();
+    escuchar.abort();
+    raiz.remove();
+  }
 
-  // La escena se queda montada para la siguiente partida: hay que dejarla limpia.
-  const cerrar = () => {
-    if (cerrada) return;
-    cerrada = true;
-    cancelAnimationFrame(cuadro);
-    observador.disconnect();
-    oyentes.abort();
-    for (const x of disparadas) x.flecha.soltar();
-    enMano?.soltar();
-    personaje.sacudir();
-    mundo.quitarTrozos();
-    mundo.ponerGuia([]);
-    mundo.ponerRastro([]);
-    mundo.ponerEstela(null);
-    lienzo.remove();
-    panel.raiz.remove();
-  };
-
-  observador.observe(caja);
   medir();
-  panel.ponerTiros(0, impactos, 0);
-  panel.ponerTiempo(1);
-  panel.ponerFuerza(0, null);
-  panel.ponerAngulo(inclinacion, giro, null);
-  presentar();
-  cuadro = requestAnimationFrame(pintar);
+  talla.observe(caja);
+  cargar();
+  cita = requestAnimationFrame(latir);
   return { cerrar };
 }

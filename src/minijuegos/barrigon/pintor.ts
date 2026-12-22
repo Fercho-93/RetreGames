@@ -1,5 +1,5 @@
 import type { Barrigon } from './barrigon.ts';
-import { ILUSTRACION } from './tiro.ts';
+import { ILUSTRACION } from './reglas.ts';
 
 // Pinta el cuadro (paisaje y barrigón) con WebGL para poder moverlo como si estuviera vivo.
 

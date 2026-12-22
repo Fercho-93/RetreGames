@@ -1,4 +1,4 @@
-import { BARRIGA, ILUSTRACION } from './tiro.ts';
+import { BARRIGA, ILUSTRACION } from './reglas.ts';
 
 // El barrigón es la ilustración pegada a una malla: aquí se mueve la malla. Metros, con los pies en el origen.
 

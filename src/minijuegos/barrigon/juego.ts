@@ -1,7 +1,7 @@
 import type { Minijuego } from '../../nucleo/contrato.ts';
 import { PUNTOS_MAXIMOS } from './reglas.ts';
 
-// El 3D pesa: se descarga y se monta aparte, y se guarda para que «Otra vez» sea inmediato.
+// Las láminas pesan: se descargan y se montan aparte, y se guardan para que «Otra vez» sea inmediato.
 let modulo: typeof import('./partida.ts') | null = null;
 let cargando: Promise<void> | null = null;
 
@@ -13,15 +13,16 @@ async function cargar(): Promise<void> {
 
 export const barrigonJuego: Minijuego = {
   id: 'barrigon',
-  version: 3,
+  version: 4,
   nombre: 'Tiro al Barrigón',
   categoria: 'Puntería',
   resumen: 'Clávale un desatascador en el ombligo.',
   instrucciones: [
-    'Arrastra para apuntar. Luego tira de la barra de fuerza y suelta; para anular, vuelve a subirla.',
-    'La flecha pesa y cae: más lejos o más flojo pide más inclinación. El viento la arrastra: mira la cinta del arco.',
-    'Con mucha fuerza o si aguantas demasiado, tiembla el brazo. Si llega floja o muy torcida, rebota y vale la mitad.',
-    'Son 3 tandas de 3 tiros. En cada una no cambian ni la distancia ni el viento: corrige. El ombligo vale 150.',
+    'Toca, tira hacia abajo y suelta. Cuanto más bajas, más fuerza y más alto apuntas.',
+    'La flecha pesa y cae: de lejos hay que apuntar más arriba.',
+    'El viento la arrastra. Mueve el dedo a los lados para compensarlo.',
+    'No te lo pienses mucho: si aguantas, te tiembla el pulso.',
+    'Son 3 tandas de 3 flechas, cada una más lejos. El ombligo vale 150.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,
   preparar: () => (cargando ??= cargar().catch(e => { cargando = null; throw e; })),

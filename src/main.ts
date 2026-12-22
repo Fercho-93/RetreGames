@@ -1,4 +1,6 @@
 import './estilos.css';
+import urlBarrigon from './minijuegos/barrigon/arte/barrigon.webp';
+import urlCaras from './minijuegos/barrigon/arte/caras.webp';
 import { MINIJUEGOS } from './minijuegos/index.ts';
 import { guardar, leer } from './nucleo/almacen.ts';
 import { idNuevo, semillaDe, semillaNueva } from './nucleo/azar.ts';
@@ -35,6 +37,20 @@ const boton = (texto: string, clase: string, onclick: () => void) =>
 function pantalla(...hijos: Hijo[]): void {
   app.replaceChildren(h('div', { className: 'pantalla' }, ...hijos));
   scrollTo(0, 0);
+}
+
+/** Todo menos el inicio: una hoja sobre el paisaje. `encima` queda en su borde de arriba. */
+const hoja = (encima: Hijo, ...hijos: Hijo[]) => pantalla(encima, h('div', { className: 'hoja' }, ...hijos));
+
+/** El barrigón, con una de las caras del juego si se pide. */
+function barrigon(cara?: 'dolor' | 'risa'): HTMLElement {
+  const figura = h('div', { className: 'mascota' }, h('img', { src: urlBarrigon, alt: '', width: 369, height: 569 }));
+  if (cara) {
+    const gesto = h('i', { className: cara });
+    gesto.style.backgroundImage = `url(${urlCaras})`;
+    figura.append(gesto);
+  }
+  return figura;
 }
 
 const volver = () => h('button', { type: 'button', className: 'volver', onclick: inicio }, '‹ Inicio');
@@ -111,15 +127,13 @@ function inicio(): void {
   enlace.setAttribute('aria-label', 'Enlace de un reto');
 
   pantalla(
-    h('header', { className: 'cabecera' }, h('h1', {}, 'Retre', h('br'), 'Games'), sonido),
+    h('header', { className: 'cabecera' }, h('h1', {}, 'Retre', h('br'), 'Games'), barrigon(), sonido),
     avisoInstalar(),
     h('section', { className: 'tarjeta dia' },
-      h('img', { src: './iconos/icono-512.png', alt: '', width: 96, height: 96 }),
-      h('div', {},
-        h('h2', {}, 'Reto del día'),
-        h('p', {}, `${delDia.nombre}. ${hecho === null ? 'El mismo para todos y un solo intento.' : `Hoy has hecho ${hecho} puntos. Mañana, otro.`}`)),
+      h('h2', {}, 'Reto del día'),
+      h('p', {}, `${delDia.nombre}. ${hecho === null ? 'El mismo para todos y un solo intento.' : `Hoy has hecho ${hecho} puntos. Mañana, otro.`}`),
       hecho === null && boton('Jugar el reto del día', 'principal', () => previa(delDia, { tipo: 'dia', dia }))),
-    h('section', {},
+    h('section', { className: 'tarjeta' },
       h('h2', {}, 'Reta a tu gente'),
       h('p', {}, `Juegas tú primero, mandas el enlace y tienen ${HORAS_DE_RETO} horas para superarte.`),
       ...MINIJUEGOS.map(j => h('div', { className: 'juego' },
@@ -127,7 +141,7 @@ function inicio(): void {
         h('div', { className: 'fila' },
           boton('Retar', 'amarillo', () => previa(j, { tipo: 'nuevo' })),
           boton('Practicar', 'suave', () => previa(j, { tipo: 'practica' })))))),
-    h('section', {},
+    h('section', { className: 'tarjeta' },
       h('h2', {}, 'Tus retos'),
       retos.length
         ? h('ul', { className: 'lista' }, ...retos.map(filaReto))
@@ -139,7 +153,7 @@ function inicio(): void {
           if (!abrirEnlace(enlace.value)) avisar('Ese enlace no es de un reto. Cópialo entero y prueba otra vez.');
         },
       }, enlace, h('button', { className: 'boton suave' }, 'Abrir'))),
-    h('section', {}, campoNombre()),
+    h('section', { className: 'tarjeta' }, campoNombre()),
     h('footer', {}, `Versión de pruebas ${__VERSION__}`),
   );
 }
@@ -178,8 +192,7 @@ function verReto(r: Reto): void {
   } else if (!jugado && r.marcas.length >= MAX_PERSONAS) texto = `Este reto ya está completo: caben ${MAX_PERSONAS} personas.`;
   else if (!jugado && r.version !== juego.version) texto = 'El juego ha cambiado desde que se creó este reto. Pide que te manden uno nuevo.';
 
-  pantalla(
-    volver(),
+  hoja(volver(),
     h('h1', { className: 'titulo' }, titulo),
     h('p', {}, texto),
     tabla(r),
@@ -221,8 +234,7 @@ function previa(juego: Minijuego, modo: Modo): void {
   empezar.disabled = pedirNombre;
   // Se adelanta la carga mientras se leen las instrucciones. Si falla, se reintenta al empezar.
   juego.preparar?.().catch(() => {});
-  pantalla(
-    volver(),
+  hoja(volver(),
     h('h1', { className: 'titulo' }, juego.nombre),
     marca && h('p', { className: 'marca' }, `A batir: ${marca.puntos} de ${marca.nombre}`),
     h('ul', { className: 'instrucciones' }, ...juego.instrucciones.map(t => h('li', {}, t))),
@@ -277,7 +289,7 @@ function jugar(juego: Minijuego, modo: Modo): void {
   };
   const caja = h('div', { className: 'caja' });
   app.replaceChildren(h('div', { className: 'partida' },
-    h('div', { className: 'barra' }, h('button', {
+    h('div', { className: 'salir' }, h('button', {
       type: 'button', className: 'volver', onclick: () => {
         if (clave && !confirm(`Si sales ahora, tu resultado se queda en ${llevo} puntos. ¿Salir?`)) return;
         partida.cerrar();
@@ -311,10 +323,12 @@ function resultado(juego: Minijuego, modo: Modo, puntos: number, reto: Reto | nu
   const rival = modo.tipo === 'reto' ? mejorDe(modo.reto.marcas) : undefined;
   let titulo = juego.nombre;
   if (rival) titulo = puntos > rival.puntos ? `¡Superas a ${rival.nombre}!` : puntos === rival.puntos ? 'Empate' : `${rival.nombre} sigue por delante`;
-  pantalla(
+  const parte = puntos / juego.puntosMaximos;
+  // Si te ha ido mal, se ríe de ti.
+  hoja(barrigon(parte >= 0.4 ? 'dolor' : 'risa'),
     h('h1', { className: 'titulo' }, titulo),
     h('p', { className: 'puntos' }, String(puntos), h('small', {}, puntos === 1 ? 'punto' : 'puntos')),
-    h('p', {}, comentario(puntos / juego.puntosMaximos)),
+    h('p', {}, comentario(parte)),
     modo.tipo === 'dia' && h('p', { className: 'nota' }, 'El ranking general llegará cuando conectemos el servidor. Tu resultado de hoy queda guardado en este móvil.'),
     modo.tipo === 'practica' && h('p', {}, `Tu mejor marca: ${mejor}`),
     reto && reto.marcas.length > 1 && tabla(reto),
