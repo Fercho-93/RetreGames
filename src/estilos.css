@@ -81,6 +81,14 @@ h2, .titulo { position: relative; justify-self: start; max-width: 100%; margin: 
 .redondo { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 50px; height: 50px; padding: 0 0 2px; border: 0; background: url(./arte/rodaja.webp) center / 100% no-repeat; }
 .redondo:active { transform: scale(.95); }
 
+.mascota { position: relative; flex: none; align-self: center; width: 200px; margin-bottom: -170px; }
+.mascota img { display: block; width: 100%; height: auto; }
+.mascota i { position: absolute; left: 38.5%; top: 4.75%; width: 27.1%; height: 17.6%; background-size: 400% 100%; }
+.mascota .dolor { background-position: 66.67% 0; }
+.mascota .risa { background-position: 100% 0; }
+.mascota + .hoja { position: relative; }
+.mascota + .hoja > p { text-align: center; }
+
 .boton {
   display: block;
   width: 100%;

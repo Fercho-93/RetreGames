@@ -85,7 +85,7 @@ La portada se actualiza sola al publicar; en el resto de pantallas sale un botó
 
 | Categoría | Qué mide | Ejemplo |
 | --- | --- | --- |
-| Puntería | Puntos | Tiro con arco, petanca, tirachinas |
+| Puntería | Puntos | Tiro a la diana en la barriga, tiro con arco, petanca, tirachinas |
 | Velocidad | Tiempo | Desenrollar el papel sin romperlo |
 | Memoria | Aciertos seguidos | Repetir una canción que crece, al xilófono |
 | Oído | Puntos | Encontrar de memoria una nota que acaba de sonar |
@@ -109,6 +109,27 @@ influye en la acción real.
 - **Cada ventaja tiene su coste.** Por ejemplo, más fuerza da un tiro más tenso, pero tiembla más el brazo.
 - **Los tests comprueban la física:** que coincide con la teoría, que cada factor actúa hacia donde debe y que con
   cualquier semilla se puede llegar a la puntuación máxima o rozarla.
+
+**Tiro al Barrigón (versión 7)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Mandos | Tres, independientes: arrastrar por la escena apunta, la barra izquierda cambia la altura y la derecha tensa. Al soltarla, dispara |
+| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 15 m/s. Va de medio en medio por ciento y vale la que marca el dedo al soltar. Volver arriba la cancela |
+| Inclinación y giro | De −3 a 35 grados y hasta 14 a cada lado, de décima en décima |
+| Altura del arco | De 1,3 m, agachado, a 1,9 m, de pie. El tiro sube o baja lo mismo que el arco |
+| Gravedad | 9,81 m/s² |
+| Aire | Freno proporcional al cuadrado de la velocidad. De lado empuja más, por las plumas |
+| Viento | De lado, durante todo el vuelo. De 1 a 4 m/s. Sopla más arriba que a ras de suelo, y una flecha lenta lo sufre más |
+| Flecha | Las plumas la enderezan como a una veleta: cae con la curva y la punta baja con ella |
+| Distancia | De 7,5 a 12 metros |
+| Pulso | El brazo deriva despacio y tiembla si se aguanta: a tope, desde los dos segundos. Con menos fuerza o agachado, menos |
+| Diana | El ombligo vale de 100, en el borde, a 150, en el mismo centro; alrededor, de 10 a 99 según lo cerca que quede. Fuera de la diana, cero. Se mide en el punto exacto donde toca la ventosa |
+
+Cada reto sortea una distancia y un viento, iguales para todos y para sus cuatro flechas: la de prueba y las tres que
+cuentan. Con condiciones distintas, la mejor tirada sería casi siempre la más fácil. Tras cada tiro se ve el vuelo de lado y
+cuántos centímetros se ha desviado y hacia dónde, y los mandos guardan la marca del tiro anterior para poder corregir. La
+puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula quien juega.
 
 **Tiro con Arco (versión 2)**
 
@@ -228,12 +249,13 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
 **Es el estilo de todos los minijuegos**, los de ahora y los que vengan.
 
 - **Fondos bucólicos y casi vacíos:** cielo, montes lejanos, campo y solo lo que el juego necesita. Sin edificios, personas,
-  animales ni adornos.
+  animales ni adornos. La única excepción es el barrigón, por decisión del titular (23 de diciembre de 2026).
 - **Cada minijuego, en un paisaje de España.**
 
 | Dónde | Paisaje |
 | --- | --- |
 | Portada y Tiro con Arco | Picos de Europa: prado y caliza, con el Naranjo de Bulnes a la derecha |
+| Tiro al Barrigón | La pradera de la ilustración original |
 | Petanca | Dehesa extremeña, con encinas lejanas |
 | Tirachinas | Claro junto a un trigal de Castilla, con seis postes |
 | Xilófono | Lagos de Covadonga a mediodía |
@@ -250,7 +272,7 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
   color para los botones. Son láminas de `src/arte/`, sacadas de la madera y el grano de la misma ilustración, con la
   sombra ya pintada: nada de rectángulos lisos ni sombras de sistema. Un minijuego nuevo usa las clases `retal` y `etiqueta`.
 - **Las partidas comparten tablero** (`src/nucleo/escena.ts`): marcador, tiradas, barras, lecturas, globo y ayuda.
-- **En la portada, solo el paisaje y el título.**
+- **En la portada, solo el paisaje y el título.** El barrigón sale en su juego y en el resultado de su partida.
 - Una sola letra, Playpen Sans (licencia libre, en `src/arte/letra/`), también dentro de los juegos.
 - Las preguntas y avisos son de la app, en papel o madera; nunca las ventanas del navegador.
 - El movimiento lo ponen el viento, la flecha y la cuerda; la cámara no corta y el tiempo solo se frena un
@@ -338,7 +360,7 @@ es una garantía total.
 
 ## Orden de trabajo
 
-1. **Base:** proyecto, navegación, contrato de minijuegos y Tiro con Arco, en Pages. El reto viaja entero en el
+1. **Base:** proyecto, navegación, contrato de minijuegos y Tiro al Barrigón, en Pages. El reto viaja entero en el
    enlace: sirve para probar, pero se puede falsificar y cada uno tiene que devolver su resultado.
 2. **Reto completo:** Firebase, invitado, crear, jugar y resultado, de 2 a 10 personas.
 3. **Amigos:** solicitudes, lista, retar desde la app, bloquear y denunciar.

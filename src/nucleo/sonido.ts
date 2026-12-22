@@ -290,6 +290,13 @@ export const sonidos = {
     tono('sine', 165, 72, 0.13, 0.35 + 0.3 * fuerza, tarda);
     tono('triangle', 92, 88, 0.32, 0.12 * fuerza, tarda + 0.02);
   },
+  /** Palmada en la barriga: chasquido de piel y masa que retumba. */
+  carne: (fuerza: number) => {
+    ruido('lowpass', 2600, 160, 0.13, 0.35 + 0.6 * fuerza);
+    tono('sine', 135, 42, 0.32, 0.45 + 0.4 * fuerza);
+    tono('sine', 88, 60, 0.3, 0.14, 0.12);
+  },
+  ventosa: () => { tono('sine', 190, 60, 0.2, 0.4); tono('sine', 700, 240, 0.07, 0.15, 0.02); },
   /** Golpe seco contra el suelo. */
   seco: () => { ruido('bandpass', 1900, 700, 0.06, 0.8, 0, 2); tono('triangle', 340, 160, 0.09, 0.3); },
   fallo: () => tono('sine', 420, 110, 0.4, 0.12, 0.18),

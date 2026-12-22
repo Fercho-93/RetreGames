@@ -2,6 +2,8 @@ import './estilos.css';
 import urlSilencio from './arte/silencio.svg';
 import urlSonido from './arte/sonido.svg';
 import urlTitulo from './arte/titulo.webp';
+import urlBarrigon from './minijuegos/barrigon/arte/barrigon.webp';
+import urlCaras from './minijuegos/barrigon/arte/caras.webp';
 import { MINIJUEGOS } from './minijuegos/index.ts';
 import { guardar, leer } from './nucleo/almacen.ts';
 import { idNuevo, semillaDe, semillaNueva } from './nucleo/azar.ts';
@@ -43,6 +45,13 @@ function pantalla(...hijos: Hijo[]): void {
 
 /** Todo menos el inicio: una hoja sobre el paisaje. `encima` queda en su borde de arriba. */
 const hoja = (encima: Hijo, ...hijos: Hijo[]) => pantalla(encima, h('div', { className: 'hoja' }, ...hijos));
+
+/** El barrigón sale al acabar su partida. Si te ha ido mal, se ríe de ti. */
+function mascota(parte: number): HTMLElement {
+  const gesto = h('i', { className: parte >= 0.4 ? 'dolor' : 'risa' });
+  gesto.style.backgroundImage = `url(${urlCaras})`;
+  return h('div', { className: 'mascota' }, h('img', { src: urlBarrigon, alt: '', width: 369, height: 569 }), gesto);
+}
 
 const volver = () => h('button', { type: 'button', className: 'volver', onclick: inicio }, '‹ Inicio');
 
@@ -340,7 +349,7 @@ function resultado(juego: Minijuego, modo: Modo, puntos: number, reto: Reto | nu
   let titulo = juego.nombre;
   if (rival) titulo = puntos > rival.puntos ? `¡Superas a ${rival.nombre}!` : puntos === rival.puntos ? 'Empate' : `${rival.nombre} sigue por delante`;
   const parte = puntos / juego.puntosMaximos;
-  hoja(null,
+  hoja(juego.id === 'barrigon' && mascota(parte),
     h('h1', { className: 'titulo' }, titulo),
     h('p', { className: 'puntos' }, String(puntos), h('small', {}, puntos === 1 ? 'punto' : 'puntos')),
     h('p', {}, comentario(parte)),
