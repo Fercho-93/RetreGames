@@ -1,4 +1,8 @@
+import urlBalido from '../sonidos/balido.mp3';
 import { balido, cacareo, lamina } from '../sonidos/modelos.ts';
+import urlDo5 from '../sonidos/xilofono-do5.mp3';
+import urlDo6 from '../sonidos/xilofono-do6.mp3';
+import urlSol5 from '../sonidos/xilofono-sol5.mp3';
 import { guardar, leer } from './almacen.ts';
 import { crearAzar } from './azar.ts';
 
@@ -123,18 +127,27 @@ function calcular(c: AudioContext, nombre: string, hacer: (hz: number) => Float3
   }
   return datos;
 }
-const calcularLamina = (c: AudioContext, nota: number) => calcular(c, `lamina ${Math.round(nota)}`, hz => lamina(nota, hz));
 
-/** Los deja hechos de uno en uno, para que el primer golpe no llegue tarde. Si suenan antes, se hacen en ese momento. */
+/** Un xilófono de verdad (VSCO 2 CE) y una cabra de verdad (PDSounds, n.º 161), las dos grabaciones de dominio público. `nota`: la que suena en cada una, medida. */
+interface Grabacion { url: string; nota: number; volumen: number; datos?: AudioBuffer; desde: number }
+const grabar = (url: string, volumen: number, nota = 1): Grabacion => ({ url, nota, volumen, desde: 0 });
+const XILOFONO = [grabar(urlDo5, 1.4, 527), grabar(urlSol5, 1, 790.2), grabar(urlDo6, 1, 1055.8)], CABRA = grabar(urlBalido, 2);
+
+/** Trae las grabaciones. Mientras llegan, o si no llegan, suenan las calculadas. */
 function preparar(c: AudioContext): void {
-  const faltan = [0, 2, 4, 5, 7, 9, 11, 12].map(s => () => calcularLamina(c, 523.2511 * 2 ** (s / 12)));
-  faltan.push(() => calcular(c, 'balido', balido), () => calcular(c, 'cacareo', cacareo));
-  const seguir = () => { faltan.shift()?.(); if (faltan.length) setTimeout(seguir, 90); };
-  setTimeout(seguir, 90);
+  for (const g of [...XILOFONO, CABRA]) {
+    fetch(g.url).then(r => r.arrayBuffer()).then(b => c.decodeAudioData(b)).then(datos => {
+      // Cada navegador deja un silencio distinto al abrir un mp3: se salta, para que el golpe suene con el dedo.
+      const s = datos.getChannelData(0), i = s.findIndex(x => Math.abs(x) > 0.02);
+      g.desde = Math.max(0, i / datos.sampleRate - 0.002);
+      g.datos = datos;
+    }).catch(() => { /* se queda la calculada */ });
+  }
+  setTimeout(() => calcular(c, 'cacareo', cacareo), 300);
 }
 
 /** `brillo`: hasta qué frecuencia pasa. Devuelve su volumen, para poder pararlo. */
-function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, retraso = 0, ritmo = 1, brillo = 12000): GainNode {
+function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, retraso = 0, ritmo = 1, brillo = 12000, desde = 0): GainNode {
   const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
   s.buffer = datos;
   s.playbackRate.value = ritmo;
@@ -143,11 +156,13 @@ function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, retraso =
   f.Q.value = 0;
   f.frequency.value = brillo;
   s.connect(f).connect(g).connect(salidas(c).sala);
-  s.start(c.currentTime + retraso);
+  s.start(c.currentTime + retraso, desde);
   return g;
 }
-function animal(nombre: string, hacer: (hz: number) => Float32Array, volumen: number, retraso: number, ritmo: number): void {
-  if (activo && ctx?.state === 'running') muestra(ctx, calcular(ctx, nombre, hacer), volumen, retraso, ritmo);
+function animal(nombre: string, hacer: (hz: number) => Float32Array, volumen: number, retraso: number, ritmo: number, real?: Grabacion): void {
+  if (!activo || ctx?.state !== 'running') return;
+  if (real?.datos) muestra(ctx, real.datos, volumen * real.volumen, retraso, ritmo, 12000, real.desde);
+  else muestra(ctx, calcular(ctx, nombre, hacer), volumen, retraso, ritmo);
 }
 
 /** El último golpe de cada lámina: la maza, al volver a dar, para lo que quedaba. */
@@ -155,7 +170,10 @@ const vibrando = new Map<number, GainNode>();
 function golpear(nota: number, volumen: number, retraso = 0): void {
   if (!activo || !ctx || ctx.state !== 'running') return;
   // Dos golpes de verdad nunca son iguales.
-  const g = muestra(ctx, calcularLamina(ctx, nota), volumen * (0.92 + Math.random() * 0.12), retraso, 1, 5500 + Math.random() * 4500);
+  const vol = volumen * (0.92 + Math.random() * 0.12), brillo = 5500 + Math.random() * 4500, lejos = (x: Grabacion) => Math.abs(Math.log(nota / x.nota));
+  // La grabación más cercana, estirada hasta la nota: nunca más de tres semitonos, para que siga sonando a la misma madera.
+  const real = XILOFONO.reduce((a, b) => lejos(b) < lejos(a) ? b : a);
+  const g = real.datos ? muestra(ctx, real.datos, vol * real.volumen, retraso, nota / real.nota, brillo, real.desde) : muestra(ctx, calcular(ctx, `lamina ${Math.round(nota)}`, hz => lamina(nota, hz)), vol, retraso, 1, brillo);
   vibrando.get(nota)?.gain.setTargetAtTime(0, ctx.currentTime + retraso, 0.012);
   vibrando.set(nota, g);
 }
@@ -304,10 +322,10 @@ export const sonidos = {
     for (let i = 0; i < 6; i++) tono('sine', 500 + Math.random() * 700, 900 + Math.random() * 700, 0.05, 0.08, 0.35 + i * 0.12);
   },
   trapo: () => { ruido('lowpass', 900, 200, 0.14, 0.7); ruido('bandpass', 420, 260, 0.2, 0.25, 0.05, 1.5, 0.05); },
-  /** Una lámina de madera, con su golpe de maza. */
-  lamina: (nota: number) => golpear(nota, 0.62),
+  /** Una lámina del xilófono, con su golpe de maza. */
+  lamina: (nota: number) => golpear(nota, 0.7),
   /** Una cabra ofendida: la voz tiembla. */
-  balido: () => animal('balido', balido, 0.36, 0.08, 0.96 + Math.random() * 0.1),
+  balido: () => animal('balido', balido, 0.36, 0.08, 0.96 + Math.random() * 0.1, CABRA),
   /** Un corral espantado. */
   cacareo: () => animal('cacareo', cacareo, 0.4, 0, 0.97 + Math.random() * 0.07),
   /** Carrerilla por las láminas y, al llegar arriba, el acorde. */
