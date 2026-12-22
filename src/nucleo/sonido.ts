@@ -103,5 +103,22 @@ export const sonidos = {
   tabla: (golpe: number) => { tono('triangle', 260, 120, 0.12, Math.min(0.45, 0.12 + golpe * 0.08)); ruido('bandpass', 1100, 500, 0.06, Math.min(0.6, 0.15 + golpe * 0.1), 0, 2); },
   /** El brazo que pasa. */
   brazo: (fuerza: number) => ruido('bandpass', 500, 1300, 0.22, 0.12 + 0.2 * fuerza, 0, 1.2, 0.1),
+  /** La goma que cede y, al soltarla, restalla. */
+  goma: (tension: number) => { tono('sawtooth', 120 + 260 * tension, 135 + 300 * tension, 0.05, 0.03); ruido('bandpass', 500 + 900 * tension, 700 + 900 * tension, 0.05, 0.12, 0, 6); },
+  gomazo: (tension: number) => { ruido('bandpass', 2600, 700, 0.06, 0.4 + 0.5 * tension, 0, 1.2); tono('triangle', 320 + 160 * tension, 110, 0.16, 0.3); tono('sawtooth', 190, 150, 0.12, 0.05, 0.02); },
+  /** Un globo de agua: el estallido y lo que cae después. */
+  reventon: (grande: number) => {
+    ruido('highpass', 1800, 900, 0.035, 0.9);
+    tono('sine', 620 - 260 * grande, 130, 0.11, 0.4);
+    ruido('bandpass', 2600, 500, 0.28 + 0.2 * grande, 0.55, 0.02, 0.8);
+    for (let i = 0; i < 5; i++) tono('sine', 700 + Math.random() * 900, 1100 + Math.random() * 900, 0.04, 0.07, 0.18 + i * 0.07 + Math.random() * 0.04);
+  },
+  /** Agua en toda la cara. */
+  chapuzon: () => {
+    ruido('lowpass', 5200, 260, 0.6, 1);
+    tono('sine', 170, 50, 0.22, 0.5);
+    for (let i = 0; i < 6; i++) tono('sine', 500 + Math.random() * 700, 900 + Math.random() * 700, 0.05, 0.08, 0.35 + i * 0.12);
+  },
+  trapo: () => { ruido('lowpass', 900, 200, 0.14, 0.7); ruido('bandpass', 420, 260, 0.2, 0.25, 0.05, 1.5, 0.05); },
   fanfarria: () => [523, 659, 784, 1047].forEach((f, i) => tono('triangle', f, f, 0.16, 0.2, 0.12 + i * 0.07)),
 };

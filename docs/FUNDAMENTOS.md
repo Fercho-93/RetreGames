@@ -34,9 +34,9 @@ El uno contra uno es un duelo de dos personas. No hay dos sistemas.
 | Regla | Decisión | Por qué |
 | --- | --- | --- |
 | Condiciones | Las mismas para todos (misma semilla) | Si no, gana la suerte |
-| Tiradas | En todos los minijuegos: una de prueba, que no cuenta, y tres de verdad. Vale la mejor | Se aprende sin castigo y un mal tiro no te hunde |
-| Intentos | Uno por persona, con sus tres tiradas; aparte, modo práctica libre | Repetir hasta clavarlo mata la gracia |
-| Salirse a mitad | El intento cuenta con la mejor tirada hasta ahí | Evita salir para repetir |
+| Tiradas | En todos los minijuegos: una de prueba, que no cuenta, y tres de verdad. Vale la mejor. Excepción: en Guerra de Azoteas son cinco y se suman, como pidió el titular | Se aprende sin castigo y un mal tiro no te hunde |
+| Intentos | Uno por persona, con todas sus tiradas; aparte, modo práctica libre | Repetir hasta clavarlo mata la gracia |
+| Salirse a mitad | El intento cuenta con lo conseguido hasta ahí | Evita salir para repetir |
 | Marca a batir (el mejor resultado hasta ahora y de quién es) | Visible antes de jugar | Es lo que pica |
 | Plazo | 48 horas; quien no juega queda como «no presentado» | Un grupo no puede esperar siempre a uno |
 | Tamaño | De 2 a 10 personas | Caben una pareja y una pandilla |
@@ -84,7 +84,7 @@ Un reto guarda la versión con la que se creó: si cambia la dificultad, los ret
 
 | Categoría | Qué mide | Ejemplo |
 | --- | --- | --- |
-| Puntería | Puntos | Tiro a la diana en la barriga, petanca |
+| Puntería | Puntos | Tiro a la diana en la barriga, petanca, tirachinas |
 | Velocidad | Tiempo | Desenrollar el papel sin romperlo |
 | Memoria | Aciertos seguidos | Repetir una secuencia que crece |
 | Cálculo | Aciertos en 60 segundos | Cuentas rápidas |
@@ -148,6 +148,24 @@ puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula 
 Bola de 7,5 cm y boliche de 3 cm, dentro de medidas reales. No hay medidas publicadas de cuánto bota o rueda una bola
 en cada suelo: esos valores son plausibles, ajustados para que se comporte de forma creíble, no medidos.
 
+**Guerra de Azoteas** (versión 1), el tirachinas:
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Mandos | Dos: arrastrar por la escena apunta y la barra tensa la goma. Al soltarla, dispara |
+| Fuerza | La goma es un muelle: de 6 a 26 m/s, según lo que se estira |
+| Inclinación y giro | De −8 a 32 grados y hasta 16 a cada lado, de décima en décima |
+| China | De barro, 16 mm y 4,5 g, con gravedad, freno del aire y viento de lado de 1 a 4 m/s |
+| Globos | Siete colgados de tres cuerdas, a 6, 8 y 10 metros. Se mecen como péndulos. De 10 a 50 puntos: cuanto más lejos y pequeños, más. El valor va escrito |
+| El vecino | Pasea detrás del murete, a 11,5 metros, con un globo de 40 puntos en cada mano |
+| Ropa tendida | Para la china. Lo de detrás hay que buscarlo por encima, por el lado o esperando |
+| Carambola | La china pierde un 30 % de velocidad en cada globo y sigue. Cada uno de más, 20 puntos |
+| Pulso | Deriva más cuanto más se tensa y tiembla a partir de los tres segundos |
+| Turnos | Cinco y se suman. Lo reventado no vuelve y la última vale el doble: hay que decidir qué se guarda. Máximo, 300 |
+
+El reloj de los globos es el mismo con el que se calcula el tiro, y el instante de cada disparo va en la jugada: por eso se
+puede repetir la partida exacta. Si fallas, el vecino te tira un globo a la pantalla; es una broma y no quita puntos.
+
 ### Estilo visual
 
 Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo de una película de animación clásica.
@@ -155,7 +173,8 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
 
 - Pocas cosas en pantalla y ninguna de adorno: el paisaje, el personaje y lo que se maneja.
 - **Cada minijuego, en su lugar.** El barrigón, en la pradera; la petanca, en un parque de barrio español: pista de tierra con
-  tablas, plátanos de sombra, bancos verdes, farola de fundición, bloques con toldos y vecinos mirando.
+  tablas, plátanos de sombra, bancos verdes, farola de fundición, bloques con toldos y vecinos mirando;
+  el tirachinas, en una azotea con ropa tendida sobre los tejados del pueblo.
 - Todo lo que sale en una escena viene de **la misma ilustración**, recortada en láminas (carpeta `arte/` de cada minijuego).
   Mezclar dibujos de distinto origen es lo que hacía que no convenciera.
 - Tinta marrón sobre papel crema, teja para lo principal y dorado para lo que destaca. Los colores están en
@@ -167,7 +186,8 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
 - **En la portada, solo el paisaje y el título.** Los personajes salen en su juego y en el resultado de su partida.
 - Una sola letra, Playpen Sans (licencia libre, en `src/arte/letra/`), también dentro de los juegos.
 - Las preguntas y avisos son de la app, en papel o madera; nunca las ventanas del navegador.
-- El movimiento lo ponen el viento, la barriga y las caras; la cámara no corta y el tiempo no se frena.
+- El movimiento lo ponen el viento, la barriga y las caras; la cámara no corta y el tiempo solo se frena un
+  instante cuando revienta un globo.
 
 ## Personas
 

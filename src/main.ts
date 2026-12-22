@@ -6,6 +6,7 @@ import urlBarrigon from './minijuegos/barrigon/arte/barrigon.webp';
 import urlCaras from './minijuegos/barrigon/arte/caras.webp';
 import { MINIJUEGOS } from './minijuegos/index.ts';
 import urlCorro from './minijuegos/petanca/arte/corro.webp';
+import urlRemojon from './minijuegos/tirachinas/arte/remojon.webp';
 import { guardar, leer } from './nucleo/almacen.ts';
 import { idNuevo, semillaDe, semillaNueva } from './nucleo/azar.ts';
 import type { Marca, Minijuego } from './nucleo/contrato.ts';
@@ -46,9 +47,11 @@ function pantalla(...hijos: Hijo[]): void {
 /** Todo menos el inicio: una hoja sobre el paisaje. `encima` queda en su borde de arriba. */
 const hoja = (encima: Hijo, ...hijos: Hijo[]) => pantalla(encima, h('div', { className: 'hoja' }, ...hijos));
 
+const LAMINAS: Record<string, string> = { petanca: urlCorro, tirachinas: urlRemojon };
 /** Los personajes solo salen al acabar su partida. El barrigón, si te ha ido mal, se ríe de ti. */
 function mascota(juego: Minijuego, parte: number): HTMLElement {
-  if (juego.id === 'petanca') return h('div', { className: 'mascota corro' }, h('img', { src: urlCorro, alt: '', width: 520, height: 330 }));
+  const lamina = LAMINAS[juego.id];
+  if (lamina) return h('div', { className: 'mascota lamina' }, h('img', { src: lamina, alt: '', width: 520, height: 330 }));
   const gesto = h('i', { className: parte >= 0.4 ? 'dolor' : 'risa' });
   gesto.style.backgroundImage = `url(${urlCaras})`;
   return h('div', { className: 'mascota' }, h('img', { src: urlBarrigon, alt: '', width: 369, height: 569 }), gesto);
@@ -240,7 +243,7 @@ function previa(juego: Minijuego, modo: Modo): void {
     h('h1', { className: 'titulo' }, juego.nombre),
     marca && h('p', { className: 'marca' }, `A batir: ${marca.puntos} de ${marca.nombre}`),
     h('ul', { className: 'instrucciones' }, ...juego.instrucciones.map(t => h('li', {}, t))),
-    h('p', {}, modo.tipo === 'practica' ? 'Es práctica: no cuenta para nada y puedes repetir.' : 'Un solo intento. Si sales a mitad, cuenta tu mejor tirada.'),
+    h('p', {}, modo.tipo === 'practica' ? 'Es práctica: no cuenta para nada y puedes repetir.' : 'Un solo intento. Si sales a mitad, cuenta lo que lleves.'),
     pedirNombre && campoNombre(() => { empezar.disabled = !yo.nombre; }),
     empezar,
   );
