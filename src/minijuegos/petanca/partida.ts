@@ -23,8 +23,8 @@ const TIRON = 190;
 const BRAZO = 0.13, SALE = 0.34;
 /** Cómo está pintado el parque: horizonte, distancia focal, altura de los ojos y metros que quedan por detrás del círculo. */
 const PINTURA = { ancho: 1080, alto: 1920, horizonte: 690, focal: 2200, ojo: 1.9, atras: 0.8 };
-/** Boca del vecino que comenta, en la pintura. */
-const VECINO = { x: 486, y: 722 };
+/** Pie del comentario del vecino, que habla sin que se le vea: en la hierba, por encima de la pista. */
+const VECINO = 900;
 
 const FRASES = {
   pegada: ['¡La has besao!', '¡Ni con cola!', '¡Olé esa muñeca!'],
@@ -32,7 +32,7 @@ const FRASES = {
   medio: ['Bueno… no molesta.', 'Mi suegra arrima más.', 'Ni frío ni calor.'],
   lejos: ['¿Era aposta?', 'Ponte las gafas.', 'En mis tiempos…'],
   nada: ['¡El boliche es el otro!', '¿Llamo a un taxi?', '¡Avisa, que cruzo!'],
-  fuera: ['¡Al césped, no!', '¡Mi banco!', '¡Ahora vas tú a por ella!'],
+  fuera: ['¡Al césped, no!', '¡Esa ya es de las vacas!', '¡Ahora vas tú a por ella!'],
   choque: ['¡Que se lo lleva!', '¡Eso no es billar!'],
 };
 
@@ -58,6 +58,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const tablero = montarTablero(caja, 'petanca', urlParque, op, TIRADAS, ['Inclinación', 'Giro']);
   const { raiz, columna, datos, punteria, lecturas: [verAlza, verGiro], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
+  // El comentario va centrado y sin pico, que no señala a nadie.
+  Object.assign(globo.style, { left: '50%', translate: '-50%', transformOrigin: '50% 100%', textAlign: 'center', clipPath: 'inset(-5px -8px 2px)' });
   const c = lienzo.getContext('2d', { alpha: false })!;
   crear('', datos, 'span').textContent = `${coma(redondo(Math.hypot(sitio.x, sitio.z), 10), 1)} m`;
   crear('', datos, 'span').textContent = SUELOS[suelo].nombre;
@@ -597,8 +599,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     poner(verAlza.valor, `${coma(quiere.alza, 1)}°`);
     poner(verGiro.valor, `${coma(Math.abs(quiere.giro), 1)}°${lado(quiere.giro)}`);
     poner(ayuda, apuntado ? 'Tira de la barra y suelta' : 'Arrastra para apuntar');
-    const [gx, gy] = enPantalla([ox + VECINO.x * e, oy + VECINO.y * e]), arriba = op.marca ? 218 : 182;
-    globo.style.left = `${limitar(gx, 12, w - 146)}px`;
+    const [, gy] = enPantalla([ox, oy + VECINO * e]), arriba = op.marca ? 218 : 182;
     globo.style.top = `${Math.max(gy, arriba)}px`;
     if (foto && estado === 'golpe') {
       // A un lado de la bola, el contrario al boliche si cabe, para no tapar ninguno de los dos.
