@@ -39,7 +39,7 @@ export const CANCIONES: Cancion[] = [
   cancion('El cancán', 0.52, '0:2 1:0.5 3:0.5 2:0.5 1:0.5 | 4 4 | 4:0.5 5:0.5 2:0.5 3:0.5 | 1 1 | 1:0.5 3:0.5 2:0.5 1:0.5 0'),
   cancion('Mary tenía un corderito', 0.42, '2:1.5 1:0.5 0 1 | 2 2 2:2 | 1 1 1:2 | 2 4 4:2 | 2:1.5 1:0.5 0 1 2'),
   cancion('En la granja de Pepito', 0.4, '3 3 3 0 | 1 1 0:2 | 5 5 4 4 3:3 | 0 3 3 3 | 0 1'),
-  cancion('Rema en tu barca', 0.5, '0:1.5 0:1.5 0 1:0.5 2:1.5 | 2 1:0.5 2 3:0.5 4:3 | 7:0.5 7:0.5 7:0.5 | 4:0.5 4:0.5 4:0.5 | 2:0.5 2:0.5'),
+  cancion('Los pollitos dicen', 0.52, '0:0.5 1:0.5 2:0.5 3:0.5 | 4 4 | 5:0.5 7:0.5 5:0.5 7:0.5 | 4 4 | 3:0.5 3:0.5 3:0.5 4:0.5 | 2 2'),
 ];
 
 /** La de prueba y las tres que cuentan, todas distintas. */
@@ -61,12 +61,13 @@ export const anotar = (jugada: Jugada, lamina: number, ms: number): Jugada => [.
 /**
  * Lo que se va cada nota de lo que debía durar, medido en temblores de una mano normal: unos 24 ms en una nota de 0,4 s y 39 en una de 0,8.
  * Así una canción de notas largas no pide más pulso que una de cortas. Negativo, corta. La velocidad la pone quien toca.
+ * Entre trozo y trozo se respira: ahí no cuenta lo que sobre, hasta un pulso.
  */
 function desvios(c: Cancion, ratos: number[]): number[] {
   const veces = ratos.map((ms, i) => ({ v: ms / c.figuras[i]!, f: c.figuras[i]! })).sort((a, b) => a.v - b.v);
   let queda = veces.reduce((s, x) => s + x.f, 0) / 2;
   const ritmo = veces.find(x => (queda -= x.f) <= 0)?.v ?? 0;
-  return ratos.map((ms, i) => { const debia = ritmo * c.figuras[i]!, va = ms - debia; return Math.sign(va) * Math.max(0, Math.abs(va) - 10) / Math.hypot(15, 0.045 * debia); });
+  return ratos.map((ms, i) => { const debia = ritmo * c.figuras[i]!, de = ms - debia, va = c.tramos.includes(i + 1) && de > 0 ? Math.max(0, de - ritmo) : de; return Math.sign(va) * Math.max(0, Math.abs(va) - 10) / Math.hypot(15, 0.045 * debia); });
 }
 /** De 0 a 1, cuánto se parecen los ratos entre notas a los de la canción. Las figuras raras pesan más: tocarlas todas iguales no es llevar el compás. */
 export function compasDe(c: Cancion, ratos: number[]): number {
@@ -81,15 +82,15 @@ export function desliz(c: Cancion, ratos: number[]): { sitio: number; corta: boo
 }
 
 export interface Repaso {
-  /** De la mejor vuelta: notas seguidas bien tocadas, compás de 0 a 1 y puntos. */
-  notas: number; compas: number; puntos: number;
+  /** De la mejor vuelta: notas seguidas bien tocadas, los ratos entre ellas, compás de 0 a 1 y puntos. */
+  notas: number; ratos: number[]; compas: number; puntos: number;
   /** La nota equivocada, si la hay: en qué sitio de la canción y qué lámina se tocó. */
   fallo: { sitio: number; tocada: number } | null;
 }
 
 /** Repasa lo tocado vuelta a vuelta. Se queda con la mejor y para en el primer fallo. */
 export function repasar(c: Cancion, jugada: Jugada): Repaso {
-  const mejor: Repaso = { notas: 0, compas: 0, puntos: 0, fallo: null };
+  const mejor: Repaso = { notas: 0, ratos: [], compas: 0, puntos: 0, fallo: null };
   let i = 0;
   for (const meta of c.tramos) {
     const ratos: number[] = [];
@@ -100,7 +101,7 @@ export function repasar(c: Cancion, jugada: Jugada): Repaso {
       if (sitio) ratos.push(jugada[i + 1]!);
       const notas = sitio + 1, compas = compasDe(c, ratos);
       const puntos = notas * PUNTOS_POR_NOTA + Math.round(PUNTOS_DE_COMPAS * compas * notas / NOTAS_POR_CANCION);
-      if (puntos >= mejor.puntos) Object.assign(mejor, { notas, compas, puntos });
+      if (puntos >= mejor.puntos) Object.assign(mejor, { notas, ratos: [...ratos], compas, puntos });
     }
   }
   return mejor;

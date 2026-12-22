@@ -69,6 +69,9 @@ test('un fallo acaba la canción y se queda la mejor vuelta', () => {
   assert.equal(r.puntos, repasar(c, dos).puntos);
   assert.equal(repasar(c, anotar([], mal, 0)).puntos, 0);
   assert.equal(repasar(c, tocar(c, 1, 6)).notas, 6);
+  // El compás que se enseña es el de la vuelta que puntúa, no el de la que falló.
+  assert.equal(r.ratos.length, c.tramos[1]! - 1);
+  assert.equal(r.compas, compasDe(c, r.ratos));
 });
 
 test('el mismo pulso saca el mismo compás en todas las canciones, y más pulso saca más', () => {
@@ -81,14 +84,27 @@ test('el mismo pulso saca el mismo compás en todas las canciones, y más pulso 
   };
   const [fina, normal, torpe] = [0.5, 1, 2].map(mano => CANCIONES.map(c => media(c, mano))) as [number[], number[], number[]];
   for (const l of [fina, normal, torpe]) assert.ok(Math.max(...l) - Math.min(...l) < 0.03, `${l}`);
-  assert.ok(Math.min(...fina) > 0.98 && Math.max(...normal) < 0.97 && Math.min(...normal) > 0.93 && Math.max(...torpe) < 0.87, `${fina[0]} ${normal[0]} ${torpe[0]}`);
+  assert.ok(Math.min(...fina) > 0.98 && Math.max(...normal) < 0.98 && Math.min(...normal) > 0.93 && Math.max(...torpe) < 0.88, `${fina[0]} ${normal[0]} ${torpe[0]}`);
 });
 
 test('tocarlas todas iguales no es llevar el compás', () => {
   const iguales = CANCIONES.map(k => compasDe(k, k.figuras.slice(0, -1).map(() => 400)));
-  assert.ok(iguales.every(n => n < 0.8) && iguales.reduce((a, b) => a + b) / iguales.length < 0.5, `${iguales}`);
+  assert.ok(iguales.every(n => n < 0.8) && iguales.reduce((a, b) => a + b) / iguales.length < 0.55, `${iguales}`);
   assert.equal(compasDe(CANCIONES[0]!, [300]), 0);
   assert.ok(Number.isFinite(compasDe(CANCIONES[0]!, [0, 0, 0])));
+});
+
+test('respirar entre trozo y trozo no estropea el compás; entrar antes de tiempo o pararse a pensar, sí', () => {
+  for (const c of CANCIONES) {
+    const con = (i: number, pulsos: number) => c.figuras.slice(0, -1).map((f, j) => (f + (j === i ? pulsos : 0)) * 400);
+    for (const t of c.tramos.slice(0, -1)) {
+      assert.ok(compasDe(c, con(t - 1, 0.9)) > 0.999, c.nombre);
+      assert.ok(compasDe(c, con(t - 1, 3)) < 0.98 && compasDe(c, con(t - 1, -0.4 * c.figuras[t - 1]!)) < 0.98, c.nombre);
+    }
+    assert.ok(compasDe(c, con(1, 0.9)) < 0.98, c.nombre);
+    // Y si además hay una nota mal, se señala esa.
+    if (!c.tramos.includes(2)) assert.equal(desliz(c, con(1, 0.6).map((ms, i) => c.tramos.includes(i + 1) ? ms + 300 : ms)).sitio, 1, c.nombre);
+  }
 });
 
 test('dice qué nota corregir y si le falta o le sobra', () => {
@@ -101,7 +117,7 @@ test('cada frase cuadra con los compases de su partitura', () => {
   // Pulsos de cada compás desde el primero entero, con `desde` notas de entrada, y las rayas que una nota ligada pasa por encima.
   for (const [nombre, desde, por, ligadas] of [
     ['Himno a la alegría', 0, 4, 0], ['Estrellita, ¿dónde estás?', 0, 4, 0], ['Martinillo', 0, 4, 0], ['Jingle Bells', 0, 4, 0], ['La cucaracha', 3, 4, 1], ['El puente de Londres', 0, 4, 0],
-    ['¡Oh, Susana!', 2, 4, 0], ['When the Saints', 3, 4, 3], ['Au clair de la lune', 0, 4, 0], ['El cancán', 0, 2, 0], ['Mary tenía un corderito', 0, 4, 0], ['En la granja de Pepito', 0, 4, 0], ['Rema en tu barca', 0, 3, 0],
+    ['¡Oh, Susana!', 2, 4, 0], ['When the Saints', 3, 4, 3], ['Au clair de la lune', 0, 4, 0], ['El cancán', 0, 2, 0], ['Mary tenía un corderito', 0, 4, 0], ['En la granja de Pepito', 0, 4, 0], ['Los pollitos dicen', 0, 2, 0],
   ] as const) {
     const c = de(nombre), caen = new Set([0]);
     let suma = 0;
