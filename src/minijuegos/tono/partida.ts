@@ -16,15 +16,23 @@ const PINTURA = { ancho: 1080, alto: 1920, cableX: 196, cableFin: 884, cableY: 7
 const LLEGA = 0.7, ESCUCHA = 2, SILENCIO = 0.4;
 /** Lo que sigue sonando tu tono al levantar el dedo. Poco: oírlo de más borra la nota que se recuerda. */
 const SIGUE = 3;
+/** Puntos de pantalla que rueda un dedo al tocar para volver a oírse: por la escena, donde tres ya son quince centésimas, no mueven nada. */
+const ROCE = 4;
+/** Con menos segundos que estos ya no se vende repetir: no daría tiempo a corregir. */
+const JUSTO = 3;
 /** Al acabar: la nota, la tuya y las dos a la vez, que si no casan tiemblan. */
 const SUYA = 0.2, MIA = 1.3, JUNTAS = 2.4, FINAL: [number, number][] = [[SUYA, 0.9], [MIA, 0.9], [JUNTAS, 2.4]], FIN = 5;
+/** Lo que tarda en callar la fanfarria. La nota siguiente la espera. */
+const FIESTA = 1.3;
 /** Ondas que hace en los cables la nota más grave. La más aguda hace cuatro veces más. */
 const ONDAS = 2;
 /** Los temblores más rápidos que esto, en hercios, no se siguen con la vista: se pintan movidos. */
 const SE_VE = 8;
 
 const semitonos = (error: number) => coma(Math.abs(error) / 100, 2);
-const hercios = (altura: number) => coma(frecuencia(altura), 2);
+/** Con los decimales que se leen: así la diferencia de la ficha es la de los dos números que hay al lado. */
+const leida = (altura: number) => +frecuencia(altura).toFixed(2);
+const hercios = (altura: number) => coma(leida(altura), 2);
 
 type Estado = 'llega' | 'escucha' | 'afina' | 'golpe';
 
@@ -78,8 +86,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   let nota = programa[0]!, altura = nota.salida, repeticiones = 0, queda = TIEMPO, gana = 0;
   /** `fina`: la altura con decimales, que es lo que mueve el dedo. Lo que suena, se lee y se fija es `altura`, siempre entera. */
   let fina = altura, dedos = 0, calla = 0, giro = 0;
-  /** `sonadas`: las notas que ya han entrado en este estado. `visto`: ya se han dado los puntos. `aprendido`: los mandos que se han probado. */
-  let sonadas = 0, suena = false, tocado = false, visto = false, celebrado = false, aprendido = 0, antes = '', ficha = 0;
+  /** `sonadas`: las notas que ya han entrado en este estado. `visto`: ya se han dado los puntos. `aprendido`: los mandos que se han probado, 1 la escena y 2 la rueda. `fiesta`: lo que le queda a la fanfarria. */
+  let sonadas = 0, suena = false, tocado = false, visto = false, celebrado = false, aprendido = 0, antes = '', ficha = 0, fiesta = 0;
   /** Lo que se mueven los cables con tu tono y con la nota, de 0 a 1. */
   let mia = 0, tiembla = 0;
 
@@ -100,6 +108,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     tocado = visto = celebrado = false;
     premio.classList.remove('ver');
     pasar('llega');
+    t = -fiesta;
     tablero.rotular(tiro, puntos);
   }
 
@@ -155,16 +164,22 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     coro.sonar(frecuencia(altura));
   }
   /** Los dos mandos mueven el mismo tono desde donde esté, y solo cuando toca: un dedo que se quedó puesto de antes no pega un salto. */
-  function mando(zona: HTMLElement, cual: number, sube: (dx: number, dy: number) => number): void {
-    let previo = 0;
+  function mando(zona: HTMLElement, cual: number, sube: (dx: number, dy: number) => number, roce = 0): void {
+    let previo = 0, quieto = true;
     arrastrar(zona, signal, () => true, {
-      empezar: () => { previo = 0; dedos++; tocar(); },
+      empezar: () => { previo = 0; quieto = roce > 0; dedos++; tocar(); },
       llevar: (dx, dy) => {
-        const paso = sube(dx, dy) - previo;
+        const va = sube(dx, dy);
+        if (quieto) {
+          if (Math.abs(va) <= roce) return;
+          quieto = false;
+          previo = Math.sign(va) * roce;
+        }
+        const paso = va - previo;
         previo += paso;
         if (estado !== 'afina' || !paso) return;
         if (cual === 2) giro += paso / AFINA;
-        aprendido = Math.max(aprendido, cual);
+        aprendido |= cual;
         fina = limitar(fina + paso, 0, ALTURAS);
         altura = Math.round(fina);
         tocar();
@@ -172,7 +187,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       acabar: () => { dedos--; calla = SIGUE; },
     });
   }
-  mando(lienzo, 1, (_, dy) => -dy * BUSCA);
+  mando(lienzo, 1, (_, dy) => -dy * BUSCA, ROCE * BUSCA);
   mando(rueda, 2, dx => dx * AFINA);
   // iPhone calla la app al salir de ella: el siguiente toque la despierta, y lo que se estuviera oyendo empieza otra vez.
   columna.addEventListener('pointerup', despertarSonido, { signal });
@@ -185,6 +200,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   function mover(dt: number): void {
     reloj += dt;
+    fiesta = Math.max(0, fiesta - dt);
     // Sin sonido no se escucha ni corre el tiempo: se espera al toque que lo despierte.
     const dormido = sonidoDormido();
     if (!dormido || estado === 'golpe') t += dt;
@@ -204,7 +220,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       if (!visto && t > MIA) puntuado();
       if (!celebrado && t > FIN) {
         celebrado = true;
-        if (Math.abs(error()) <= CLAVADA) sonidos.fanfarria();
+        if (Math.abs(error()) <= CLAVADA) { fiesta = FIESTA; sonidos.fanfarria(); }
         else if (!gana) sonidos.fallo();
       }
     }
@@ -293,7 +309,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       c.font = letra.replace('700 13px', '800 16px'); c.fillText(`${texto} Hz`, x, 128, ancho / 3 - 8);
     };
     pie('La nota', hercios(nota.altura), ancho * 0.185, '#a83e28');
-    pie('Diferencia', (desvio < 0 ? '−' : desvio ? '+' : '') + coma(Math.abs(frecuencia(altura) - frecuencia(nota.altura)), 2), medio);
+    pie('Diferencia', (desvio < 0 ? '−' : desvio ? '+' : '') + coma(Math.abs(leida(altura) - leida(nota.altura)), 2), medio);
     pie('La tuya', hercios(altura), ancho * 0.815);
     c.restore();
   }
@@ -308,19 +324,21 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     const afina = estado === 'afina', golpe = estado === 'golpe', dormido = sonidoDormido();
     columna.classList.toggle('mandos', afina);
     columna.classList.toggle('ensena', dormido || !golpe && !(afina && tiro));
-    columna.classList.toggle('arrastra', !tiro && afina && !aprendido && !dedos);
+    columna.classList.toggle('arrastra', !tiro && afina && !(aprendido & 1) && !dedos);
     columna.classList.toggle('gira', !tiro && afina && aprendido === 1 && !dedos);
-    otra.disabled = golpe ? t < FIN : !afina || repeticiones === REPETICIONES;
+    otra.disabled = golpe ? t < FIN : !afina || repeticiones === REPETICIONES || queda < JUSTO;
     fijar.disabled = golpe ? !visto : !afina || !tocado;
     poner(otra, golpe ? 'Comparar' : repeticiones === REPETICIONES ? 'Ya repetida' : `Otra vez −${COSTE}`);
     poner(fijar, !golpe ? '¡Ahí!' : tiro === NOTAS_QUE_CUENTAN ? 'Resultado' : 'Siguiente');
+    // Con la nota puesta ya no dice nada, salvo que se haya agotado.
+    datos.style.visibility = golpe && queda ? 'hidden' : '';
     poner(verTiempo, `${Math.ceil(queda)} s`);
     verTiempo.classList.toggle('prisa', queda < 6 && !golpe);
     poner(verAntes.antes, antes);
     const texto = tocado ? hercios(altura).padStart(7) : '   —   ';
     cifras.forEach((n, i) => poner(n, texto[i]!));
     cinta.style.backgroundPositionX = `calc(50% + ${giro % 50}px)`;
-    poner(ayuda, dormido ? 'Toca la pantalla para que suene' : !afina ? 'Escucha la nota' : !aprendido ? 'Arrastra arriba o abajo' : aprendido === 1 ? 'Ajústala con la rueda' : '¿Es esa? Pulsa «¡Ahí!»');
+    poner(ayuda, dormido ? 'Toca la pantalla para que suene' : !afina ? 'Escucha la nota' : !(aprendido & 1) ? 'Arrastra arriba o abajo' : aprendido === 1 ? 'Ajústala con la rueda' : '¿Es esa? Pulsa «¡Ahí!»');
     premio.style.left = `${w / 2}px`;
     premio.style.top = `${oy + (PINTURA.cableY + 4 * PINTURA.salto) * e - 28}px`;
   }
