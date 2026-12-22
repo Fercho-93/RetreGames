@@ -238,7 +238,7 @@ function previa(juego: Minijuego, modo: Modo): void {
     h('h1', { className: 'titulo' }, juego.nombre),
     marca && h('p', { className: 'marca' }, `A batir: ${marca.puntos} de ${marca.nombre}`),
     h('ul', { className: 'instrucciones' }, ...juego.instrucciones.map(t => h('li', {}, t))),
-    h('p', {}, modo.tipo === 'practica' ? 'Es práctica: no cuenta para nada y puedes repetir.' : 'Un solo intento. Si sales a mitad, cuenta lo que lleves.'),
+    h('p', {}, modo.tipo === 'practica' ? 'Es práctica: no cuenta para nada y puedes repetir.' : 'Un solo intento. Si sales a mitad, cuenta tu mejor tirada.'),
     pedirNombre && campoNombre(() => { empezar.disabled = !yo.nombre; }),
     empezar,
   );

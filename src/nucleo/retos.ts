@@ -53,10 +53,11 @@ export function desdeEnlace(texto: string, juegos: Minijuego[], ahora = Date.now
     if (formato !== 1 || !j || !esId(id) || !esEntero(version, 9999) || !esEntero(semilla, 0xffffffff)) return null;
     if (!esEntero(creado, ahora + 3_600_000) || !Array.isArray(lista) || !lista.length || lista.length > MAX_PERSONAS) return null;
     const marcas: Marca[] = [];
+    // Los de otra versión se abren igual, para poder explicar que hace falta uno nuevo.
     for (const m of lista as unknown[]) {
       if (!Array.isArray(m)) return null;
       const [quien, nombre, puntos] = m as unknown[];
-      if (!esId(quien) || typeof nombre !== 'string' || !esEntero(puntos, j.puntosMaximos)) return null;
+      if (!esId(quien) || typeof nombre !== 'string' || !esEntero(puntos, version === j.version ? j.puntosMaximos : 99_999)) return null;
       marcas.push({ id: quien, nombre: limpiarNombre(nombre) || 'Anónimo', puntos });
     }
     return { id, juego: j.id, version, semilla, creado, marcas: juntarMarcas([], marcas) };

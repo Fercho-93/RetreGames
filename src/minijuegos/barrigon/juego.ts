@@ -13,7 +13,7 @@ async function cargar(): Promise<void> {
 
 export const barrigonJuego: Minijuego = {
   id: 'barrigon',
-  version: 5,
+  version: 6,
   nombre: 'Tiro al Barrigón',
   categoria: 'Puntería',
   resumen: 'Clávale un desatascador en el ombligo.',
@@ -22,7 +22,7 @@ export const barrigonJuego: Minijuego = {
     'Altura: a la izquierda. Agachado tiembla menos el pulso; de pie, el tiro sale más recto.',
     'Fuerza: tira de la barra de la derecha y suelta para disparar. A tope vuela más tensa, pero tiembla más.',
     'El viento arrastra la flecha, y más si va alta o lenta.',
-    'Son 3 tandas de 3 flechas, cada una más lejos. El ombligo vale 150.',
+    'La primera flecha es de prueba. Luego tiras tres y cuenta la mejor. En el centro del ombligo, 150.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,
   preparar: () => (cargando ??= cargar().catch(e => { cargando = null; throw e; })),

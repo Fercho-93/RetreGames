@@ -10,12 +10,15 @@
 
 .barrigon .arriba { top: calc(env(safe-area-inset-top) + 14px); left: 0; right: 0; display: grid; justify-items: center; gap: 8px; }
 .barrigon .marcador { font-size: 46px; font-weight: 800; line-height: 1; color: var(--crema); -webkit-text-stroke: 6px var(--azul); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
-.barrigon .cuenta { display: flex; gap: 6px; padding: 5px 9px; border-radius: 99px; background: rgb(47 107 176 / .5); }
-.barrigon .bolita { width: 8px; height: 8px; border-radius: 50%; background: rgb(255 246 224 / .5); transition: transform .2s, background .2s; }
-.barrigon .bolita:nth-child(3n+1):not(:first-child) { margin-left: 8px; }
-.barrigon .bolita.ahora { transform: scale(1.4); background: var(--crema); }
-.barrigon .bolita.dio { background: #ff8a68; }
-.barrigon .bolita.nada { background: rgb(28 52 88 / .75); }
+.barrigon .marcador.prueba { font-size: 34px; line-height: 46px; }
+.barrigon .cuenta { display: flex; gap: 5px; padding: 3px; border-radius: 99px; background: rgb(47 107 176 / .5); }
+.barrigon .casilla { width: 36px; height: 16px; border-radius: 99px; background: rgb(255 246 224 / .4); font-size: 13px; font-weight: 800; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; transition: background .2s; }
+/* La de prueba va aparte. */
+.barrigon .casilla:first-child { margin-right: 7px; }
+.barrigon .casilla:is(.ahora, .dio) { background: var(--crema); }
+.barrigon .casilla.nada { background: rgb(28 52 88 / .75); color: var(--crema); }
+.barrigon .casilla.mejor { background: var(--dorado); }
+.barrigon .casilla.dio:first-child { opacity: .65; }
 .barrigon .datos { display: flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 99px; background: var(--velo); font-size: 14px; font-weight: 700; }
 .barrigon .datos span:first-child { padding-right: 8px; border-right: 1.5px solid rgb(74 56 44 / .25); }
 .barrigon .veleta { width: 18px; height: 10px; background: var(--coral); clip-path: polygon(0 35%, 55% 35%, 55% 0, 100% 50%, 55% 100%, 55% 65%, 0 65%); }

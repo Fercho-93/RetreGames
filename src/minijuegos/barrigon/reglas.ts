@@ -6,14 +6,18 @@ import { crearAzar } from '../../nucleo/azar.ts';
 export interface Punto { x: number; y: number; z: number }
 /** `p`: la punta. `d`: hacia dónde apunta la flecha, que no siempre es hacia donde va. */
 export interface Estado { p: Punto; v: Punto; d: Punto }
-export interface Tanda { distancia: number; viento: number }
+/** Lo que toca en un reto: es igual para todos y en todas sus tiradas. */
+export interface Condiciones { distancia: number; viento: number }
 export type Donde = 'ombligo' | 'barriga' | 'cuerpo' | 'cara' | 'suelo';
 export interface Vuelo { camino: Estado[]; donde: Donde; puntos: number; dx: number; dy: number }
 
 /** Lo que queda de un tiro, en enteros: giro y alza en centésimas de grado, tensión en milésimas, aguante en ms y altura en cm. */
 export type Jugada = [giro: number, alza: number, tension: number, aguante: number, altura: number];
 
-export const TIROS_POR_TANDA = 3, DISPAROS = 9, PUNTOS_OMBLIGO = 150, PUNTOS_MAXIMOS = DISPAROS * PUNTOS_OMBLIGO;
+/** Las que cuentan. Antes hay una de prueba, que no se anota. */
+export const TIRADAS = 3;
+/** El ombligo va de 100 en el borde a 150 en el mismo centro. */
+export const PUNTOS_OMBLIGO = 100, PUNTOS_MAXIMOS = 150;
 /** Por debajo de esta tensión la flecha no sale. */
 export const TENSION_MINIMA = 0.28;
 export const GIRO_MAXIMO = 14, ALZA_MINIMA = -3, ALZA_MAXIMA = 35;
@@ -76,7 +80,7 @@ export function pulso(s: number, tension: number, altura: number): { giro: numbe
   };
 }
 
-export function volar(giro: number, alza: number, tension: number, altura: number, { distancia, viento }: Tanda): Vuelo {
+export function volar(giro: number, alza: number, tension: number, altura: number, { distancia, viento }: Condiciones): Vuelo {
   const d = direccion(giro, alza), k = tension * VELOCIDAD, sale = LARGO - CUERDA;
   let e: Estado = { p: { x: d.x * sale, y: altura + d.y * sale, z: d.z * sale }, v: { x: d.x * k, y: d.y * k, z: d.z * k }, d };
   let w = { x: 0, y: 0 };
@@ -105,7 +109,7 @@ export function volar(giro: number, alza: number, tension: number, altura: numbe
     // Barriga redonda: el borde queda más al fondo que el ombligo.
     const rt = Math.hypot(x - TRIPA.x, np.y - TRIPA.y) / TRIPA.r;
     if (rt < 1 && hondo < 0.5 && hondo >= 0.3 * (1 - Math.sqrt(1 - rt * rt))) {
-      if (lejos <= OMBLIGO) return fin('ombligo', PUNTOS_OMBLIGO);
+      if (lejos <= OMBLIGO) return fin('ombligo', PUNTOS_MAXIMOS - Math.round((PUNTOS_MAXIMOS - PUNTOS_OMBLIGO) * lejos / OMBLIGO));
       return lejos <= DIANA ? fin('barriga', Math.max(10, Math.round(100 * (1 - lejos / DIANA)))) : fin('cuerpo');
     }
     if (hondo >= 0.2 && hondo < 0.45) {
@@ -116,18 +120,10 @@ export function volar(giro: number, alza: number, tension: number, altura: numbe
   return { camino, donde: 'suelo', puntos: 0, dx: 0, dy: 0 };
 }
 
-export const tandaDe = (tiro: number) => Math.min(DISPAROS / TIROS_POR_TANDA - 1, Math.floor(tiro / TIROS_POR_TANDA));
-
-/** Cada tanda se pone más lejos y con más viento. */
-export function crearTandas(semilla: number): Tanda[] {
+/** Las mismas en la prueba y en las tres tiradas: así se corrige, y gana la puntería. */
+export function crearCondiciones(semilla: number): Condiciones {
   const azar = crearAzar(semilla), medios = (de: number, a: number) => de + Math.floor(azar() * ((a - de) * 2 + 1)) / 2;
-  const lado = azar() < 0.5 ? -1 : 1;
-  return [
-    { distancia: medios(7.5, 8.5), viento: medios(1, 1.5) * lado },
-    { distancia: medios(9.5, 10.5), viento: medios(2, 2.5) * lado },
-    // Casi siempre cambia de lado, pero no siempre: hay que mirar.
-    { distancia: medios(11, 12), viento: medios(3, 4) * (azar() < 0.7 ? -lado : lado) },
-  ];
+  return { distancia: medios(7.5, 12), viento: medios(1, 4) * (azar() < 0.5 ? -1 : 1) };
 }
 
 /** Redondea y mete en los límites: ni el dibujo ni un enlace trucado pueden salirse de ellos. */
@@ -139,10 +135,10 @@ export function anotar(giro: number, alza: number, tension: number, aguante: num
   ];
 }
 
-export function simular(tanda: Tanda, jugada: readonly number[]): Vuelo {
+export function simular(condiciones: Condiciones, jugada: readonly number[]): Vuelo {
   const [giro, alza, tension, aguante, altura] = anotar(jugada[0]! / 100, jugada[1]! / 100, jugada[2]! / 1000, jugada[3]! / 1000, jugada[4]! / 100);
   const p = pulso(aguante / 1000, tension / 1000, altura / 100);
-  return volar(giro / 100 + p.giro, alza / 100 + p.alza, tension / 1000, altura / 100, tanda);
+  return volar(giro / 100 + p.giro, alza / 100 + p.alza, tension / 1000, altura / 100, condiciones);
 }
 
 /** Por dónde ha pasado respecto al ombligo, o cuántos metros le han faltado para llegar. */
@@ -152,7 +148,8 @@ export function desvio({ camino, donde, dx, dy }: Vuelo, distancia: number): { x
   return p ? { x: p.x, y: p.y - BARRIGA.y, corta: 0 } : { x: dx, y: dy, corta: distancia - camino.at(-1)!.p.z };
 }
 
+/** Vale la mejor tirada. */
 export function puntuar(semilla: number, jugadas: readonly (readonly number[])[]): number {
-  const tandas = crearTandas(semilla);
-  return jugadas.slice(0, DISPAROS).reduce((n, j, i) => n + simular(tandas[tandaDe(i)]!, j).puntos, 0);
+  const condiciones = crearCondiciones(semilla);
+  return Math.max(0, ...jugadas.slice(0, TIRADAS).map(j => simular(condiciones, j).puntos));
 }

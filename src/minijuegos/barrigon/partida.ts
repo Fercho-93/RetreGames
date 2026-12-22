@@ -12,8 +12,8 @@ import { Barrigon, type Gesto } from './barrigon.ts';
 import { ATRAS, Pintor, encuadrar, type Vista, type Zoom } from './pintor.ts';
 import './estilo.css';
 import {
-  ALTURA_MAXIMA, ALTURA_MINIMA, ALZA_MAXIMA, ALZA_MINIMA, BARRIGA, CUERDA, DISPAROS, GIRO_MAXIMO, ILUSTRACION, LARGO, PASO, RECORRIDO, SUELTA,
-  TENSION_MINIMA, TIROS_POR_TANDA, VELOCIDAD, anotar, crearTandas, desvio, direccion, pulso, simular, tandaDe, volar, type Donde, type Jugada, type Punto, type Vuelo,
+  ALTURA_MAXIMA, ALTURA_MINIMA, ALZA_MAXIMA, ALZA_MINIMA, BARRIGA, CUERDA, GIRO_MAXIMO, ILUSTRACION, LARGO, PASO, RECORRIDO, SUELTA,
+  TENSION_MINIMA, TIRADAS, VELOCIDAD, anotar, crearCondiciones, desvio, direccion, pulso, simular, volar, type Donde, type Jugada, type Punto, type Vuelo,
 } from './reglas.ts';
 
 // Tres mandos sueltos: la escena apunta, la izquierda sube y baja el arco, y la barra de la derecha tensa y dispara.
@@ -72,14 +72,15 @@ export async function montar(): Promise<void> {
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
-  const tandas = crearTandas(op.semilla), jugadas: Jugada[] = [], { marca } = op;
+  const condiciones = crearCondiciones(op.semilla), { distancia: lejos } = condiciones, jugadas: Jugada[] = [], { marca } = op;
   const raiz = crear('barrigon', caja), columna = crear('columna', raiz), lienzo = document.createElement('canvas');
   raiz.style.setProperty('--paisaje', `url(${urlPaisaje})`);
   columna.append(cuadro, lienzo);
   const c = lienzo.getContext('2d')!;
 
   const arriba = crear('arriba', columna), marcador = crear('marcador', arriba), cuenta = crear('cuenta', arriba), datos = crear('datos', arriba);
-  const bolitas = Array.from({ length: DISPAROS }, () => crear('bolita', cuenta));
+  /** La de prueba y las que cuentan: cada una se queda con sus puntos. */
+  const casillas = Array.from({ length: 1 + TIRADAS }, () => crear('casilla', cuenta));
   const metros = crear('', datos, 'span'), veleta = crear('veleta', datos, 'span'), aire = crear('', datos, 'span');
   const batir = marca ? crear('batir', arriba) : null;
   /** Un carril con su pomo, la marca del tiro anterior y el valor debajo. */
@@ -116,34 +117,38 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   // ---- Estado de la partida ----
 
-  let estado: Estado = 'lista', t = 0, reloj = 0, puntos = 0, tiro = 0;
+  let estado: Estado = 'lista', t = 0, reloj = 0, tiro = 0;
+  /** La mejor tirada hasta ahora. */
+  let puntos = 0;
   /** Lo que marcan los mandos; `tension`, `giro`, `alza` y `altura` van detrás con suavidad. */
   const quiere = { giro: 0, alza: 4, altura: 1.6, tension: 0 };
   let tension = 0, { giro, alza, altura } = quiere, aguante = 0, crujido = 0, llega = 0;
   let vuelo: Vuelo | null = null, cima = 0, ficha = 0, aviso = '', estela = 0, clavadas: Clavada[] = [];
-  let lejos = tandas[0]!.distancia, zoom = 0, sacudida = 0, vibra = 9, fuerzaSuelta = 0;
+  let zoom = 0, sacudida = 0, vibra = 9, fuerzaSuelta = 0;
   let gesto: Gesto = 'normal', apuntado = false;
   let viento = 0, soplo = 0;
-
-  const tanda = () => tandas[tandaDe(tiro)]!;
 
   function pasar(e: Estado): void { estado = e; t = 0; }
 
   function rotular(): void {
-    marcador.textContent = String(puntos);
-    const { distancia, viento: v } = tanda();
-    metros.textContent = `${coma(distancia)} m`;
-    aire.textContent = v ? `${coma(Math.abs(v))} m/s` : 'Sin viento';
-    veleta.hidden = !v;
+    const { viento: v } = condiciones;
+    marcador.textContent = tiro ? String(puntos) : 'Prueba';
+    marcador.classList.toggle('prueba', !tiro);
+    metros.textContent = `${coma(lejos)} m`;
+    aire.textContent = `${coma(Math.abs(v))} m/s`;
     veleta.style.transform = v < 0 ? 'scaleX(-1)' : '';
-    bolitas.forEach((b, i) => b.classList.toggle('ahora', i === tiro));
+    casillas.forEach((n, i) => {
+      n.classList.toggle('ahora', i === tiro);
+      n.classList.toggle('mejor', i > 0 && puntos > 0 && n.textContent === String(puntos));
+    });
     if (batir) batir.textContent = puntos > marca!.puntos ? `¡Superas a ${marca!.nombre}!` : `A batir: ${marca!.puntos} de ${marca!.nombre}`;
   }
 
   function cargar(): void {
     tension = 0;
     gesto = 'normal';
-    globo.classList.remove('ver');
+    globo.classList.toggle('ver', tiro === 1);
+    if (tiro === 1) globo.textContent = '¡Ahora sí que cuenta!';
     premio.classList.remove('ver');
     llega = 0;
     pasar('lista');
@@ -151,13 +156,12 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   }
 
   function siguiente(): void {
-    if (tiro === DISPAROS - 1) {
+    if (tiro === TIRADAS) {
       cerrar();
       op.alTerminar({ puntos, jugadas });
       return;
     }
     tiro++;
-    if (tiro % TIROS_POR_TANDA === 0) { clavadas = []; vuelo = null; }
     sonidos.recargar();
     cargar();
   }
@@ -170,9 +174,12 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     giro = quiere.giro + p.giro;
     alza = quiere.alza + p.alza;
     altura = quiere.altura;
-    vuelo = simular(tanda(), jugada);
-    jugadas.push(jugada);
-    op.alAvanzar({ puntos: puntos + vuelo.puntos, jugadas: [...jugadas] });
+    vuelo = simular(condiciones, jugada);
+    if (tiro) {
+      jugadas.push(jugada);
+      op.alAvanzar({ puntos: Math.max(puntos, vuelo.puntos), jugadas: [...jugadas] });
+    }
+    globo.classList.remove('ver');
     estela = 1;
     fuerzaSuelta = tension;
     cima = Math.max(...vuelo.camino.map(e => e.p.y));
@@ -191,7 +198,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   /** Cuánto y hacia dónde ha fallado, para saber qué mando tocar. */
   function explicar(): string {
     if (vuelo!.donde === 'ombligo') return '¡En todo el ombligo!';
-    const { x, y, corta } = desvio(vuelo!, tanda().distancia), largo = (n: number) => Math.abs(n) < 0.995 ? `${Math.round(Math.abs(n) * 100)} cm` : `${coma(Math.abs(n), 1)} m`;
+    const { x, y, corta } = desvio(vuelo!, lejos), largo = (n: number) => Math.abs(n) < 0.995 ? `${Math.round(Math.abs(n) * 100)} cm` : `${coma(Math.abs(n), 1)} m`;
     if (corta) return `Se queda corta por ${largo(corta)}`;
     const alta = Math.abs(y) >= 0.03 ? `${largo(y)} ${y > 0 ? 'alta' : 'baja'}` : '', ladeada = Math.abs(x) >= 0.03 ? `${largo(x)} a la ${x > 0 ? 'derecha' : 'izquierda'}` : '';
     return [alta, ladeada].filter(Boolean).join(' · ');
@@ -200,14 +207,15 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   function impactar(): void {
     const { camino, donde, puntos: gana, dx, dy } = vuelo!, fin = camino.at(-1)!, enCuerpo = donde !== 'suelo';
     clavadas.push({ p: enCuerpo ? { x: dx, y: dy + BARRIGA.y, z: 0 } : fin.p, d: fin.d, t: 0, enCuerpo });
-    puntos += gana;
-    bolitas[tiro]!.classList.add(gana ? 'dio' : 'nada');
+    if (tiro) puntos = Math.max(puntos, gana);
+    casillas[tiro]!.textContent = String(gana);
+    casillas[tiro]!.classList.add(gana ? 'dio' : 'nada');
     rotular();
     const centro = donde === 'barriga' && gana >= 60;
     globo.textContent = elegir(FRASES[centro ? 'centro' : donde]);
     globo.classList.add('ver');
     if (enCuerpo) {
-      premio.textContent = gana ? `+${gana}` : '0';
+      premio.textContent = String(gana);
       premio.classList.toggle('oro', donde === 'ombligo');
       premio.classList.add('ver');
       gordo.golpear(dx, dy + BARRIGA.y, mezclar(0.6, 1.2, fuerzaSuelta));
@@ -236,7 +244,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     let id: number | null = null, x = 0, y = 0;
     zona.addEventListener('pointerdown', ev => {
       if (id !== null) return;
-      if (estado === 'golpe' && t > 0.7 && tiro < DISPAROS - 1) siguiente();
+      if (estado === 'golpe' && t > 0.7 && tiro < TIRADAS) siguiente();
       if (!seMueve()) return;
       zona.setPointerCapture(ev.pointerId);
       id = ev.pointerId;
@@ -278,11 +286,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     t += dt;
     vibra += dt;
     llega = Math.min(1, llega + dt * 4);
-    viento += (tanda().viento - viento) * (1 - Math.exp(-dt * 2));
+    viento += (condiciones.viento - viento) * (1 - Math.exp(-dt * 2));
     soplo += dt * (viento < 0 ? -1 : 1) * (0.6 + Math.abs(viento) * 0.35);
-    const meta = tanda().distancia, paso = 2.6 * dt;
-    lejos += limitar(meta - lejos, -paso * 4, paso);
-    gordo.anda = Math.abs(meta - lejos) > 0.05;
 
     if (seMueve()) {
       const k = 1 - Math.exp(-dt * 20);
@@ -295,7 +300,10 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       if (tension >= TENSION_MINIMA) aguante += dt;
       if (tension < crujido) crujido = tension;
       if (tension - crujido > 0.09) { crujido = tension; sonidos.crujido(tension); }
-    } else if (estado === 'lista') tension = Math.max(0, tension - dt * 5);
+    } else if (estado === 'lista') {
+      tension = Math.max(0, tension - dt * 5);
+      if (t > 2.4) globo.classList.remove('ver');
+    }
     else if (estado === 'suelta' && t >= SUELTA) {
       tension = 0;
       vibra = 0;
@@ -464,7 +472,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   /** El mismo vuelo visto de lado y a escala: aquí se aprecia toda la parábola. */
   function perfil(hasta: number): void {
-    const ancho = 244, alto = 98, m = Math.min((ancho - 48) / (tanda().distancia + 1), (alto - 38) / Math.max(3.1, cima)), { camino } = vuelo!;
+    const ancho = 244, alto = 98, m = Math.min((ancho - 48) / (lejos + 1), (alto - 38) / Math.max(3.1, cima)), { camino } = vuelo!;
     const X = (z: number) => 22 + z * m, Y = (y: number) => alto - 10 - y * m;
     c.save();
     c.setTransform(ppp, 0, 0, ppp, 0, 0);
@@ -474,7 +482,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.fillStyle = CREMA; c.fill();
     c.clip();
     c.fillStyle = '#a9be6c'; c.fillRect(0, Y(0), ancho, alto);
-    silueta(X(tanda().distancia) + 0.45 * m, Y(0), m);
+    silueta(X(lejos) + 0.45 * m, Y(0), m);
     // Quien tira, con el arco a la altura elegida.
     c.lineWidth = 2.4; c.strokeStyle = c.fillStyle = TINTA; c.lineCap = c.lineJoin = 'round';
     c.beginPath(); c.moveTo(X(0) - 9, Y(0)); c.lineTo(X(0) - 9, Y(altura - 0.1)); c.lineTo(X(0), Y(altura)); c.stroke();
@@ -502,7 +510,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     // De lejos se acerca más, para ver igual de bien el golpe.
     const de = P({ x: 0, y: BARRIGA.y, z: lejos }), k = 1 + zoom * (0.42 + (lejos - 8) * 0.11);
     // El ombligo, algo por encima del centro, pero sin meter la cabeza debajo del marcador.
-    const alto = Math.max(h * 0.45, (marca ? 160 : 126) + 1.43 * vista.escala(lejos) * k);
+    const alto = Math.max(h * 0.45, (marca ? 164 : 130) + 1.43 * vista.escala(lejos) * k);
     const foco: Zoom = { de, a: [mezclar(de[0], w / 2, zoom) + Math.sin(reloj * 71) * temblor, mezclar(de[1], alto, zoom) + Math.cos(reloj * 83) * temblor], k };
     const enPantalla = ([x, y]: [number, number]): [number, number] => [foco.a[0] + (x - de[0]) * k, foco.a[1] + (y - de[1]) * k];
 
@@ -550,7 +558,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     const tensa = estado === 'tensa' && tension >= TENSION_MINIMA;
     const p = estado === 'tensa' ? pulso(aguante, tension, altura) : { giro: 0, alza: estado === 'lista' ? Math.sin(reloj * 1.3) * 0.08 : 0 }, d = direccion(giro + p.giro, alza + p.alza);
     if (seMueve()) {
-      const tope = tanda().distancia * 0.42, { camino } = volar(giro + p.giro, alza + p.alza, tensa ? tension : fuerzaSuelta || 1, altura, { distancia: tanda().distancia, viento: 0 });
+      const tope = lejos * 0.42, { camino } = volar(giro + p.giro, alza + p.alza, tensa ? tension : fuerzaSuelta || 1, altura, { distancia: lejos, viento: 0 });
       let toca = 0.95;
       for (const { p: q } of camino) {
         if (q.z > tope) break;
@@ -579,7 +587,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     poner(ayuda, apuntado ? 'Tira de la barra y suelta' : 'Arrastra para apuntar');
     const [gx, gy] = enPantalla(P({ x: 0.27, y: 2.72, z: lejos }));
     globo.style.left = `${Math.min(gx, w - 142)}px`;
-    globo.style.top = `${Math.max(gy, marca ? 214 : 178)}px`;
+    globo.style.top = `${Math.max(gy, marca ? 218 : 182)}px`;
     if (ultima?.enCuerpo) {
       const [x, y] = enPantalla(P({ x: ultima.p.x, y: ultima.p.y, z: lejos }));
       premio.style.left = `${x}px`;

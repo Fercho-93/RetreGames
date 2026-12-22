@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ALTURA_MAXIMA, ALTURA_MINIMA, ALZA_MAXIMA, DISPAROS, GIRO_MAXIMO, GRAVEDAD, PASO, PUNTOS_MAXIMOS, PUNTOS_OMBLIGO, TIROS_POR_TANDA, VELOCIDAD,
-  anotar, crearTandas, desvio, direccion, pulso, puntuar, simular, tandaDe, vientoA, volar, type Jugada, type Tanda,
+  ALTURA_MAXIMA, ALTURA_MINIMA, ALZA_MAXIMA, GIRO_MAXIMO, GRAVEDAD, PASO, PUNTOS_MAXIMOS, PUNTOS_OMBLIGO, TIRADAS, VELOCIDAD,
+  anotar, crearCondiciones, desvio, direccion, pulso, puntuar, simular, vientoA, volar, type Condiciones, type Jugada,
 } from '../src/minijuegos/barrigon/reglas.ts';
 
-const CALMA: Tanda = { distancia: 8, viento: 0 };
+const CALMA: Condiciones = { distancia: 8, viento: 0 };
 
 /** Dónde pasa la flecha por el plano del barrigón: también sirve cuando no le da. */
-function cruce(t: Tanda, j: Jugada): { x: number; y: number } {
+function cruce(t: Condiciones, j: Jugada): { x: number; y: number } {
   const p = simular(t, j).camino.find(e => e.p.z >= t.distancia)?.p;
   return p ? { x: p.x, y: p.y - 1.634 } : { x: 0, y: -1 };
 }
 
 /** Busca el ombligo como lo haría una persona: mira cuánto se desvía y corrige. */
-function apuntar(t: Tanda, tension = 1, aguante = 0.5, altura = 1.6): Jugada {
+function apuntar(t: Condiciones, tension = 1, aguante = 0.5, altura = 1.6): Jugada {
   let giro = 0, alza = 10;
   for (let i = 0; i < 60; i++) {
     const { x, y } = cruce(t, anotar(giro, alza, tension, aguante, altura)), grados = 180 / Math.PI / t.distancia;
@@ -41,7 +41,7 @@ test('la flecha mira hacia donde va: sube, y al caer baja la punta', () => {
 });
 
 test('más lejos, o con menos fuerza, hay que apuntar más arriba', () => {
-  const alza = (t: Tanda, tension?: number) => apuntar(t, tension)[1];
+  const alza = (t: Condiciones, tension?: number) => apuntar(t, tension)[1];
   assert.ok(alza({ distancia: 12, viento: 0 }) > alza(CALMA) + 200);
   assert.ok(alza(CALMA, 0.8) > alza(CALMA) + 200);
 });
@@ -88,45 +88,53 @@ test('aguantar demasiado cansa: el mismo tiro se dispersa más', () => {
 });
 
 test('con cualquier semilla el ombligo está al alcance, sin apurar los límites', () => {
-  for (let semilla = 0; semilla < 60; semilla++) for (const t of crearTandas(semilla)) {
-    const j = apuntar(t), v = simular(t, j);
+  for (let semilla = 0; semilla < 120; semilla++) {
+    const t = crearCondiciones(semilla), j = apuntar(t), v = simular(t, j);
     assert.equal(v.donde, 'ombligo', JSON.stringify({ semilla, t, j }));
-    assert.equal(v.puntos, PUNTOS_OMBLIGO);
+    // Afinando un poco se llega casi al centro, aun con los mandos de décima en décima.
+    const fino = [-2, -1, 0, 1, 2].flatMap(x => [-1, 0, 1, 2, 3].map(y => simular(t, anotar(Math.round(j[0] / 10 + x) / 10, Math.round(j[1] / 10 + y) / 10, 1, 0.5, 1.6)).puntos));
+    assert.ok(Math.max(...fino) >= PUNTOS_MAXIMOS - 10, `${Math.max(...fino)}`);
     assert.ok(Math.abs(j[0]) < GIRO_MAXIMO * 50 && j[1] < ALZA_MAXIMA * 75, JSON.stringify(j));
     // Hay más de una manera de acertar: agachado, de pie o con menos fuerza.
     for (const otra of [apuntar(t, 1, 0.5, ALTURA_MINIMA), apuntar(t, 1, 0.5, ALTURA_MAXIMA), apuntar(t, 0.88)]) assert.equal(simular(t, otra).donde, 'ombligo', JSON.stringify({ t, otra }));
   }
 });
 
-test('la misma semilla da siempre las mismas tandas, cada una más difícil', () => {
-  assert.deepEqual(crearTandas(7), crearTandas(7));
-  assert.notDeepEqual(crearTandas(7), crearTandas(8));
-  const lados = new Set<number>();
-  for (let s = 0; s < 200; s++) {
-    const [a, b, c] = crearTandas(s) as [Tanda, Tanda, Tanda];
-    assert.ok(a.distancia < b.distancia && b.distancia < c.distancia);
-    assert.ok(Math.abs(a.viento) >= 1 && Math.abs(b.viento) > Math.abs(a.viento) && Math.abs(c.viento) > Math.abs(b.viento) && Math.abs(c.viento) <= 4);
-    for (const t of [a, b, c]) assert.ok(Number.isInteger(t.distancia * 2) && Number.isInteger(t.viento * 2));
-    lados.add(Math.sign(b.viento));
+test('la misma semilla da siempre la misma distancia y el mismo viento', () => {
+  assert.deepEqual(crearCondiciones(7), crearCondiciones(7));
+  const vistas = new Set<string>(), lados = new Set<number>();
+  for (let s = 0; s < 400; s++) {
+    const { distancia, viento } = crearCondiciones(s);
+    assert.ok(distancia >= 7.5 && distancia <= 12 && Math.abs(viento) >= 1 && Math.abs(viento) <= 4);
+    assert.ok(Number.isInteger(distancia * 2) && Number.isInteger(viento * 2));
+    vistas.add(`${distancia} ${viento}`);
+    lados.add(Math.sign(viento));
   }
   assert.equal(lados.size, 2);
+  assert.ok(vistas.size > 100);
 });
 
 test('acercarse al ombligo puntúa más, y fuera de la diana no hay nada', () => {
   const [giro, alza] = apuntar(CALMA), a = (grados: number) => simular(CALMA, [giro + grados * 100, alza, 1000, 500, 160]);
-  const puntos = [0, 1, 1.8, 2.6].map(g => a(g).puntos);
-  assert.deepEqual(puntos, [...puntos].sort((x, y) => y - x));
+  const puntos = [0, 0.2, 0.4, 1, 1.8, 2.6].map(g => a(g).puntos);
+  // Dentro del ombligo también se distingue, para que no empaten todos los que aciertan.
+  assert.ok(puntos.every((n, i) => !i || n < puntos[i - 1]!), String(puntos));
+  assert.ok(puntos[2]! >= PUNTOS_OMBLIGO && puntos[3]! < PUNTOS_OMBLIGO);
   assert.ok(puntos.at(-1)! >= 10);
   assert.equal(a(12).puntos, 0);
   assert.equal(a(12).donde, 'suelo');
 });
 
-test('los puntos se recalculan con la semilla y las jugadas', () => {
-  const tandas = crearTandas(99), jugadas = Array.from({ length: DISPAROS }, (_, i) => apuntar(tandas[tandaDe(i)]!, 1, 0.3 + i / 10));
-  assert.equal(puntuar(99, jugadas), PUNTOS_MAXIMOS);
-  assert.equal(puntuar(99, JSON.parse(JSON.stringify(jugadas))), PUNTOS_MAXIMOS);
-  assert.deepEqual(jugadas.map(j => anotar(j[0] / 100, j[1] / 100, j[2] / 1000, j[3] / 1000, j[4] / 100)), jugadas);
-  assert.deepEqual([0, TIROS_POR_TANDA - 1, TIROS_POR_TANDA, DISPAROS - 1, DISPAROS].map(tandaDe), [0, 0, 1, 2, 2]);
+test('vale la mejor de las tres tiradas, y se recalcula con la semilla', () => {
+  const buena = apuntar(crearCondiciones(99)), mala = anotar(14, 0, 1, 0, 1.6), floja = anotar(buena[0] / 100 + 1, buena[1] / 100, 1, 0.5, 1.6);
+  const uno = (j: Jugada) => puntuar(99, [j]);
+  assert.ok(uno(buena) > uno(floja) && uno(floja) > uno(mala) && uno(mala) === 0);
+  for (const orden of [[buena, mala, floja], [floja, buena, mala], [mala, floja, buena]]) assert.equal(puntuar(99, orden), uno(buena));
+  assert.equal(puntuar(99, []), 0);
+  // Una cuarta no cuenta.
+  assert.equal(puntuar(99, [...Array.from({ length: TIRADAS }, () => mala), buena]), 0);
+  assert.equal(puntuar(99, JSON.parse(JSON.stringify([buena]))), uno(buena));
+  assert.deepEqual(anotar(buena[0] / 100, buena[1] / 100, buena[2] / 1000, buena[3] / 1000, buena[4] / 100), buena);
 });
 
 test('una jugada trucada no pasa de los límites ni rompe el recuento', () => {
@@ -134,6 +142,6 @@ test('una jugada trucada no pasa de los límites ni rompe el recuento', () => {
   const locas = [[], [NaN, NaN, NaN, NaN], [1e9, 1e9, 1e9, 1e9, 1e9], [-1e9, 0, 0, Infinity, NaN]];
   const puntos = puntuar(3, locas);
   assert.ok(Number.isInteger(puntos) && puntos >= 0 && puntos <= PUNTOS_MAXIMOS);
-  const buena = apuntar(crearTandas(3)[0]!);
+  const buena = apuntar(crearCondiciones(3));
   assert.ok(puntuar(3, Array.from({ length: 50 }, () => buena)) <= PUNTOS_MAXIMOS);
 });

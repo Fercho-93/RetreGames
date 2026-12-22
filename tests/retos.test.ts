@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Minijuego } from '../src/nucleo/contrato.ts';
 import { aEnlace, desdeEnlace, diaDeHoy, juntarMarcas, puestoDe, vencido, type Reto } from '../src/nucleo/retos.ts';
 
-const juegos = [{ id: 'barrigon', puntosMaximos: 1200 }] as Minijuego[];
+const juegos = [{ id: 'barrigon', version: 1, puntosMaximos: 1200 }] as Minijuego[];
 const marca = (n: number, puntos: number, nombre = `J${n}`) => ({ id: n.toString(16).padStart(16, '0'), nombre, puntos });
 const reto = (marcas = [marca(1, 640, 'Iñaki Peña')]): Reto =>
   ({ id: 'a'.repeat(16), juego: 'barrigon', version: 1, semilla: 4294967295, creado: 1_000_000, marcas });
@@ -21,6 +21,8 @@ test('se rechazan enlaces rotos, de otro juego o con puntos imposibles', () => {
   assert.equal(leer(reto([marca(1, 1201)])), null);
   assert.equal(leer(reto(Array.from({ length: 11 }, (_, i) => marca(i, 1)))), null);
   assert.equal(leer({ ...reto(), creado: 99_000_000 }), null);
+  // Uno de otra versión se lee aunque entonces se puntuara más alto: hay que poder decir que ha caducado.
+  assert.equal(leer({ ...reto([marca(1, 1201)]), version: 2 })?.version, 2);
 });
 
 test('al juntar marcas vale la primera de cada persona y caben diez', () => {

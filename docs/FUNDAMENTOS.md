@@ -34,8 +34,9 @@ El uno contra uno es un duelo de dos personas. No hay dos sistemas.
 | Regla | Decisión | Por qué |
 | --- | --- | --- |
 | Condiciones | Las mismas para todos (misma semilla) | Si no, gana la suerte |
-| Intentos | Uno por persona; aparte, modo práctica libre | Repetir hasta clavarlo mata la gracia |
-| Salirse a mitad | El intento cuenta con lo conseguido hasta ahí | Evita salir para repetir |
+| Tiradas | En todos los minijuegos: una de prueba, que no cuenta, y tres de verdad. Vale la mejor | Se aprende sin castigo y un mal tiro no te hunde |
+| Intentos | Uno por persona, con sus tres tiradas; aparte, modo práctica libre | Repetir hasta clavarlo mata la gracia |
+| Salirse a mitad | El intento cuenta con la mejor tirada hasta ahí | Evita salir para repetir |
 | Marca a batir (el mejor resultado hasta ahora y de quién es) | Visible antes de jugar | Es lo que pica |
 | Plazo | 48 horas; quien no juega queda como «no presentado» | Un grupo no puede esperar siempre a uno |
 | Tamaño | De 2 a 10 personas | Caben una pareja y una pandilla |
@@ -107,7 +108,7 @@ influye en la acción real.
 - **Los tests comprueban la física:** que coincide con la teoría, que cada factor actúa hacia donde debe y que con
   cualquier semilla se puede conseguir la puntuación máxima.
 
-**Tiro al Barrigón** (versión 5):
+**Tiro al Barrigón** (versión 6):
 
 | Factor | Cómo actúa |
 | --- | --- |
@@ -117,13 +118,14 @@ influye en la acción real.
 | Altura del arco | De 1,3 m, agachado, a 1,9 m, de pie. El tiro sube o baja lo mismo que el arco |
 | Gravedad | 9,81 m/s² |
 | Aire | Freno proporcional al cuadrado de la velocidad. De lado empuja más, por las plumas |
-| Viento | De lado, durante todo el vuelo. En las tres tandas, de 1 a 4 m/s. Sopla más arriba que a ras de suelo, y una flecha lenta lo sufre más |
+| Viento | De lado, durante todo el vuelo. De 1 a 4 m/s. Sopla más arriba que a ras de suelo, y una flecha lenta lo sufre más |
 | Flecha | Las plumas la enderezan como a una veleta: cae con la curva y la punta baja con ella |
-| Distancia | De 7,5 a 12 metros: cada tanda, más lejos |
+| Distancia | De 7,5 a 12 metros |
 | Pulso | El brazo deriva despacio y tiembla si se aguanta: a tope, desde los dos segundos. Con menos fuerza o agachado, menos |
-| Diana | El ombligo vale 150; alrededor, de 10 a 99 según lo cerca que quede. Fuera de la diana, cero |
+| Diana | El ombligo vale de 100, en el borde, a 150, en el mismo centro; alrededor, de 10 a 99 según lo cerca que quede. Fuera de la diana, cero |
 
-Son tres tandas de tres flechas con las mismas condiciones dentro de cada una. Tras cada tiro se ve el vuelo de lado y
+Cada reto sortea una distancia y un viento, iguales para todos y para sus cuatro flechas: la de prueba y las tres que
+cuentan. Con condiciones distintas, la mejor tirada sería casi siempre la más fácil. Tras cada tiro se ve el vuelo de lado y
 cuántos centímetros se ha desviado y hacia dónde, y los mandos guardan la marca del tiro anterior para poder corregir. La
 puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula quien juega.
 

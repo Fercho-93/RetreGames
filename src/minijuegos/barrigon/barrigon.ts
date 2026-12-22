@@ -34,8 +34,6 @@ export class Barrigon {
   readonly indices: Uint16Array;
   readonly uv: Float32Array;
   readonly vertices: Float32Array;
-  /** Al alejarse va dando saltitos. */
-  anda = false;
   private readonly base: P[] = [];
   private ondas: { x: number; y: number; t: number; f: number }[] = [];
   private readonly bote = new Muelle(21, 7);
@@ -43,7 +41,6 @@ export class Barrigon {
   private readonly cabeza = new Muelle(17, 9);
   private readonly nuca = new Muelle(20, 10);
   private risa = 0;
-  private salto = 0;
   private parpadeo = 2;
   private t = 0;
 
@@ -96,11 +93,11 @@ export class Barrigon {
       oy = CUELLO[1] + rx * Math.sin(a) + ry * Math.cos(a) + (this.nuca.x + 0.012 * this.risa * Math.sin(this.t * 21 + 1)) * c;
     }
 
-    // Todo el cuerpo: se aplasta y estira, se vence hacia un lado y da saltitos.
+    // Todo el cuerpo: se aplasta, se estira y se vence hacia un lado.
     ox *= 1 + this.bote.x * 0.5;
     oy *= 1 - this.bote.x;
-    const v = this.vuelco.x + this.salto * Math.sin(this.t * 11) * 0.045;
-    return [ox * Math.cos(v) - oy * Math.sin(v), ox * Math.sin(v) + oy * Math.cos(v) + this.salto * Math.abs(Math.sin(this.t * 11)) * 0.07];
+    const v = this.vuelco.x;
+    return [ox * Math.cos(v) - oy * Math.sin(v), ox * Math.sin(v) + oy * Math.cos(v)];
   }
 
   mover(dt: number, gesto: Gesto): void {
@@ -109,7 +106,6 @@ export class Barrigon {
     this.ondas = this.ondas.filter(o => o.t < 2.2);
     const k = 1 - Math.exp(-dt * 9), rie = gesto === 'risa';
     this.risa += ((rie ? 1 : 0) - this.risa) * k;
-    this.salto += ((this.anda ? 1 : 0) - this.salto) * k;
     const ladeo = rie ? 0.05 + Math.sin(this.t * 10.5) * 0.05 : gesto === 'susto' ? -0.07 : gesto === 'dolor' ? 0.09 : Math.sin(this.t * 0.8) * 0.025;
     // Dos medios pasos: los muelles aguantan bien un cuadro largo.
     for (let i = 0; i < 2; i++) {
