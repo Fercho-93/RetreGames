@@ -26,7 +26,7 @@ body {
   font: 500 16px/1.4 var(--letra);
   -webkit-tap-highlight-color: transparent;
 }
-/* En una capa aparte: el iPhone no sabe dejar quieto el fondo del cuerpo. Sube un poco para que la letrina asome bajo el título. */
+/* En una capa aparte: el iPhone no sabe dejar quieto el fondo del cuerpo. Sube un poco para que la sierra asome bajo el título. */
 body::before { content: ""; position: fixed; inset: -12lvh 0 auto; height: 112lvh; z-index: -1; background: url(./minijuegos/barrigon/arte/paisaje.webp) 100% 42% / cover; }
 
 h1, h2, p, ul, ol { margin: 0; padding: 0; }

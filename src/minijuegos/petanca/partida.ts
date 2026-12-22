@@ -58,8 +58,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const tablero = montarTablero(caja, 'petanca', urlParque, op, TIRADAS, ['Inclinación', 'Giro']);
   const { raiz, columna, datos, punteria, lecturas: [verAlza, verGiro], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
-  // El comentario va centrado y sin pico, que no señala a nadie.
-  Object.assign(globo.style, { left: '50%', translate: '-50%', transformOrigin: '50% 100%', textAlign: 'center', clipPath: 'inset(-5px -8px 2px)' });
   const c = lienzo.getContext('2d', { alpha: false })!;
   crear('', datos, 'span').textContent = `${coma(redondo(Math.hypot(sitio.x, sitio.z), 10), 1)} m`;
   crear('', datos, 'span').textContent = SUELOS[suelo].nombre;
