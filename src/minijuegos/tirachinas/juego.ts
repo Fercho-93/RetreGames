@@ -12,15 +12,15 @@ async function cargar(): Promise<void> {
 
 export const tirachinasJuego: Minijuego = {
   id: 'tirachinas',
-  version: 2,
+  version: 3,
   nombre: 'Tirachinas',
   categoria: 'Puntería',
-  resumen: 'Revienta con el tirachinas los globos de agua del vecino.',
+  resumen: 'Revienta con el tirachinas los globos de agua que cuelgan entre los postes.',
   instrucciones: [
     'Apunta: arrastra el dedo por la pantalla.',
-    'Dispara: tira de la barra de la derecha y suelta. Con más goma va más recto, pero tiembla el pulso.',
+    'Dispara: tira de la barra de la derecha y suelta. Con más goma va más recta, pero tiembla el pulso.',
     'Cada globo lleva escrito lo que vale. Si revientas varios de un tiro, 20 más por cada uno de propina.',
-    'Los globos se mecen, el vecino pasea y la ropa tendida frena las chinas. Si fallas, te contesta.',
+    'Los globos se mecen, los de la garrucha van y vienen y las telas paran la china.',
     'La primera china es de prueba. Luego tienes cinco y se suman todas. La última vale el doble.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,
