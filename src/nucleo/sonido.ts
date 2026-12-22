@@ -308,12 +308,6 @@ export const sonidos = {
     ruido('bandpass', 2600, 500, 0.28 + 0.2 * grande, 0.55, 0.02, 0.8);
     for (let i = 0; i < 5; i++) tono('sine', 700 + Math.random() * 900, 1100 + Math.random() * 900, 0.04, 0.07, 0.18 + i * 0.07 + Math.random() * 0.04);
   },
-  /** Agua en toda la cara. */
-  chapuzon: () => {
-    ruido('lowpass', 5200, 260, 0.6, 1);
-    tono('sine', 170, 50, 0.22, 0.5);
-    for (let i = 0; i < 6; i++) tono('sine', 500 + Math.random() * 700, 900 + Math.random() * 700, 0.05, 0.08, 0.35 + i * 0.12);
-  },
   trapo: () => { ruido('lowpass', 900, 200, 0.14, 0.7); ruido('bandpass', 420, 260, 0.2, 0.25, 0.05, 1.5, 0.05); },
   /** Una lámina del xilófono, con su golpe de maza. */
   lamina: (nota: number) => golpear(nota, 0.7),
