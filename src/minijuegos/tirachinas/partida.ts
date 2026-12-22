@@ -162,10 +162,13 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     if (!bien) return [partes.join(' · '), 'Con esa goma no llega: tensa más'];
     const sube = redondo(bien.alza - alza, 10), gira = redondo(bien.giro - giro, 10), arreglo = Math.abs(sube) > 0.1 ? [vertical(sube)] : [];
     // En la garrucha no se corrige el sitio, sino el momento: cuándo pasa el globo por donde ha pasado la china.
-    const va = g.fila === GARRUCHA ? (globoEn(condiciones, g, hasta + 0.02).x - globoEn(condiciones, g, hasta - 0.02).x) / 0.04 : 0, espera = roce.x / va;
+    const va = g.fila === GARRUCHA ? (globoEn(condiciones, g, hasta + 0.02).x - globoEn(condiciones, g, hasta - 0.02).x) / 0.04 : 0, espera = (roce.x - p0.giro * (CUERDAS[g.fila]!.z - HORQUETA.z) / 57.3) / va;
     if (Math.abs(roce.x) >= 0.03 && Math.abs(espera) < 1.2) arreglo.push(`suelta ${coma(Math.max(0.1, Math.abs(espera)), 1)} s ${espera > 0 ? 'más tarde' : 'antes'}`);
     else if (Math.abs(gira) > 0.1) arreglo.push(`${coma(Math.abs(gira), 1)}° a la${lado(gira)}`);
-    return [partes.join(' · '), arreglo.length ? arreglo.join(' · ') : 'Bien apuntada: ha sido el pulso'];
+    if (!arreglo.length) return [partes.join(' · '), 'Bien apuntada: ha sido el pulso'];
+    if (Math.hypot(p0.giro, p0.alza) > 0.25) arreglo.push('el resto, pulso');
+    const frase = arreglo.join(' · ');
+    return [partes.join(' · '), frase[0]!.toUpperCase() + frase.slice(1)];
   }
 
   function parar(): void {
