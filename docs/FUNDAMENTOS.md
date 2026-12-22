@@ -100,33 +100,37 @@ influye en la acción real.
 - **Se simula, no se finge.** Unidades reales (metros, segundos, kilos), paso de tiempo fijo y fuerzas durante todo el
   movimiento. El dibujo solo enseña lo que calcula la simulación.
 - **Quien juega controla lo que controlaría de verdad** y lo ve medido: fuerza, inclinación, dirección, viento, distancia.
+- **Cada decisión, su propio mando.** Lo que en la realidad se decide por separado no se junta en un gesto, y cada valor se
+  queda puesto hasta que se cambia.
 - **Se puede aprender.** Cada fallo dice cuánto y hacia dónde, y hay ocasión de corregir. Nada de azar oculto.
 - **Cada ventaja tiene su coste.** Por ejemplo, más fuerza da un tiro más tenso, pero tiembla más el brazo.
 - **Los tests comprueban la física:** que coincide con la teoría, que cada factor actúa hacia donde debe y que con
   cualquier semilla se puede conseguir la puntuación máxima.
 
-**Tiro al Barrigón** (versión 4):
+**Tiro al Barrigón** (versión 5):
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Gesto | Uno solo: tocar, tirar hacia abajo y soltar. Bajar tensa y levanta el arco; a los lados, gira |
-| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 15 m/s |
-| Inclinación y giro | De −3 a 27 grados y hasta 14 a cada lado |
+| Mandos | Tres, independientes: arrastrar por la escena apunta, la barra izquierda cambia la altura y la derecha tensa. Al soltarla, dispara |
+| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 15 m/s. Volver arriba la cancela |
+| Inclinación y giro | De −3 a 35 grados y hasta 14 a cada lado, de décima en décima |
+| Altura del arco | De 1,3 m, agachado, a 1,9 m, de pie. El tiro sube o baja lo mismo que el arco |
 | Gravedad | 9,81 m/s² |
 | Aire | Freno proporcional al cuadrado de la velocidad. De lado empuja más, por las plumas |
-| Viento | De lado, durante todo el vuelo. La primera tanda es en calma; las otras, de 1,5 a 3,5 m/s |
+| Viento | De lado, durante todo el vuelo. En las tres tandas, de 1 a 4 m/s. Sopla más arriba que a ras de suelo, y una flecha lenta lo sufre más |
 | Flecha | Las plumas la enderezan como a una veleta: cae con la curva y la punta baja con ella |
 | Distancia | De 7,5 a 12 metros: cada tanda, más lejos |
-| Pulso | El brazo deriva despacio y tiembla a partir de dos segundos y medio aguantando |
+| Pulso | El brazo deriva despacio y tiembla si se aguanta: a tope, desde los dos segundos. Con menos fuerza o agachado, menos |
 | Diana | El ombligo vale 150; alrededor, de 10 a 99 según lo cerca que quede. Fuera de la diana, cero |
 
-Son tres tandas de tres flechas con las mismas condiciones dentro de cada una. Tras cada tiro se ve el vuelo de lado, y la
-barra guarda la marca de la fuerza anterior para poder corregir. La puntería solo enseña el principio del vuelo y sin
-viento: el resto lo calcula quien juega.
+Son tres tandas de tres flechas con las mismas condiciones dentro de cada una. Tras cada tiro se ve el vuelo de lado y
+cuántos centímetros se ha desviado y hacia dónde, y los mandos guardan la marca del tiro anterior para poder corregir. La
+puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula quien juega.
 
 ### Estilo visual
 
 Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo de una película de animación clásica.
+**Es el estilo de todos los minijuegos**, los de ahora y los que vengan.
 
 - Pocas cosas en pantalla y ninguna de adorno: el paisaje, el personaje y lo que se maneja.
 - Todo lo que sale en una escena viene de **la misma ilustración**, recortada en láminas (`src/minijuegos/barrigon/arte/`).

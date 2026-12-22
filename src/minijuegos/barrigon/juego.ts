@@ -13,15 +13,15 @@ async function cargar(): Promise<void> {
 
 export const barrigonJuego: Minijuego = {
   id: 'barrigon',
-  version: 4,
+  version: 5,
   nombre: 'Tiro al Barrigón',
   categoria: 'Puntería',
   resumen: 'Clávale un desatascador en el ombligo.',
   instrucciones: [
-    'Toca, tira hacia abajo y suelta. Cuanto más bajas, más fuerza y más alto apuntas.',
-    'La flecha pesa y cae: de lejos hay que apuntar más arriba.',
-    'El viento la arrastra. Mueve el dedo a los lados para compensarlo.',
-    'No te lo pienses mucho: si aguantas, te tiembla el pulso.',
+    'Apunta: arrastra el dedo por la pantalla. Lo que marques se queda puesto.',
+    'Altura: a la izquierda. Agachado tiembla menos el pulso; de pie, el tiro sale más recto.',
+    'Fuerza: tira de la barra de la derecha y suelta para disparar. A tope vuela más tensa, pero tiembla más.',
+    'El viento arrastra la flecha, y más si va alta o lenta.',
     'Son 3 tandas de 3 flechas, cada una más lejos. El ombligo vale 150.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,

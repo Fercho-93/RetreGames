@@ -4,7 +4,7 @@ import { ILUSTRACION } from './reglas.ts';
 // Pinta el cuadro (paisaje y barrigón) con WebGL para poder moverlo como si estuviera vivo.
 
 const ANCHO = 720, ALTO = 1280, HORIZONTE = 520;
-/** Altura de los ojos y distancia de la cámara al arco, medidas en la ilustración. */
+/** Altura de los ojos con la que está pintado el paisaje, y distancia de la cámara al arco. */
 const OJO = 1.87;
 export const ATRAS = 0.8;
 
@@ -12,6 +12,8 @@ export interface Vista {
   w: number; h: number; horizonte: number;
   /** Puntos de pantalla por punto de la ilustración, y dónde cae su esquina. */
   s: number; x0: number; y0: number;
+  /** Altura de los ojos: sube y baja con el arco. */
+  ojo: number;
   /** Puntos de pantalla por metro a esa distancia. */
   escala: (z: number) => number;
   /** De metros a pantalla. */
@@ -22,7 +24,8 @@ export function encuadrar(w: number, h: number): Vista {
   // El ombligo va centrado, así que manda el lado más corto.
   const s = Math.max(w / 2 / (ANCHO - ILUSTRACION.x), h / ALTO), y0 = (h - ALTO * s) * 0.4, horizonte = y0 + HORIZONTE * s;
   const a = ILUSTRACION.metro * (8 + ATRAS) * s, escala = (z: number) => a / Math.max(0.08, z + ATRAS);
-  return { w, h, horizonte, s, x0: w / 2 - ILUSTRACION.x * s, y0, escala, P: p => { const e = escala(p.z); return [w / 2 + p.x * e, horizonte + (OJO - p.y) * e]; } };
+  const v: Vista = { w, h, horizonte, s, x0: w / 2 - ILUSTRACION.x * s, y0, ojo: OJO, escala, P: p => { const e = escala(p.z); return [w / 2 + p.x * e, horizonte + (v.ojo - p.y) * e]; } };
+  return v;
 }
 
 /** Acercamiento: el punto `de` se lleva a `a` y todo crece `k` veces. */
@@ -37,18 +40,21 @@ void main() { gl_Position = vec4(a, 0., 1.); vec2 q = (a * vec2(.5, -.5) + .5) *
 const F_FONDO = `#version 300 es
 precision highp float;
 in vec2 v; out vec4 o;
-uniform sampler2D paisaje, mascara; uniform float t, soplo, fuerza; uniform vec3 pie;
+uniform sampler2D paisaje, mascara; uniform float t, soplo, fuerza, agacha; uniform vec3 pie;
 float azar(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float ruido(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f);
   return mix(mix(azar(i), azar(i + vec2(1, 0)), f.x), mix(azar(i + vec2(0, 1)), azar(i + vec2(1, 1)), f.x), f.y); }
 void main() {
-  vec2 T = vec2(${ANCHO}., ${ALTO}.);
-  vec3 m = texture(mascara, v / T).rgb;
+  vec2 T = vec2(${ANCHO}., ${ALTO}.), w = v;
+  // Con los ojos más bajos el prado se ve más plano. A los pies se deja quieto, para no salirse del cuadro.
+  float bajo = max(v.y - ${HORIZONTE}., 0.);
+  w.y += bajo * (agacha - 1.) * (1. - smoothstep(250., 760., bajo));
+  vec3 m = texture(mascara, w / T).rgb;
   // Hierba: rachas que cruzan el prado, más anchas cuanto más cerca.
-  float hondo = 330. / max(v.y - ${HORIZONTE}., 12.);
+  float hondo = 330. / max(w.y - ${HORIZONTE}., 12.);
   vec2 prado = vec2((v.x - 373.) * hondo * .006, hondo * 3.);
   float racha = ruido(vec2(prado.x * .8 - soplo * .8, prado.y * .7)), dentro = m.r * fuerza;
-  vec2 q = v;
+  vec2 q = w;
   q.x += dentro * (3.2 * sin(v.x * .037 + v.y * .013 - soplo * 2.3) * (.4 + racha) + 7. * (racha - .5));
   q.y += dentro * 1.6 * sin(v.x * .051 - soplo * 2.9);
   // Copas y nubes.
@@ -57,7 +63,7 @@ void main() {
   vec3 c = texture(paisaje, q / T).rgb;
   c *= 1. + m.r * .16 * min(fuerza, 1.6) * (racha - .45);
   // Sombras de nube paseando.
-  float suelo = smoothstep(555., 660., v.y);
+  float suelo = smoothstep(555., 660., w.y);
   c *= mix(vec3(1.), vec3(.74, .82, .86), .75 * suelo * smoothstep(.52, .74, ruido(vec2(prado.x * .35 - t * .05, prado.y * .22 + 7.))));
   // Sombra del barrigón: pegada a los pies y alargada hacia la derecha. La hierba rompe el borde.
   vec2 d = (v - pie.xy) / pie.z;
@@ -182,6 +188,7 @@ export class Pintor {
     gl.uniform1f(u('t'), aire.t);
     gl.uniform1f(u('soplo'), aire.soplo);
     gl.uniform1f(u('fuerza'), aire.fuerza);
+    gl.uniform1f(u('agacha'), OJO / vista.ojo);
     gl.uniform3f(u('pie'), (pie[0] - vista.x0) / vista.s, (pie[1] - vista.y0) / vista.s, e / vista.s / ILUSTRACION.metro);
     gl.bindVertexArray(this.cuadro);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
