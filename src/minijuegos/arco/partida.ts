@@ -10,7 +10,7 @@ import urlPalo from '../../arte/palo.webp';
 import urlPluma from './arte/pluma.webp';
 import urlPunta from './arte/punta.webp';
 import {
-  ALTURA, ALZA_MAXIMA, ALZA_MINIMA, CUERDA, DIANA, FLECHA, GIRO_MAXIMO, PASO, RECORRIDO, SUELTA, TENSION_MINIMA, TIRADAS, VELOCIDAD,
+  ALTURA, ALZA_MAXIMA, ALZA_MINIMA, CUERDA, DIANA, FLECHA, FUERZA_BUENA, GIRO_MAXIMO, PASO, RECORRIDO, SUELTA, TENSION_MINIMA, TIRADAS, VELOCIDAD,
   anotar, corregir, crearCondiciones, desvio, direccion, mira, pulso, simular, type Donde, type Jugada, type Punto, type Vuelo,
 } from './reglas.ts';
 
@@ -20,6 +20,8 @@ import {
 const GRADOS = 1 / 80;
 /** Puntos de dedo para tensar del todo, si caben: más que el carril, para afinar de uno en uno por ciento. */
 const TIRON = 240;
+/** Dónde cae la mira con la fuerza buena. */
+const PISTA: Record<number, string> = { 30: 'al pie de la diana', 40: 'al centro', 50: 'por encima de la diana' };
 /** Lo que tarda el dedo en despegarse, en ms: lo que ruede entretanto no cuenta. */
 const DESPEGA = 60;
 
@@ -149,14 +151,14 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     pasar('suelta');
   }
 
-  /** Cuánto y hacia dónde ha fallado, y cuánto hay que mover cada mando. */
+  /** Cuánto y hacia dónde ha fallado, y con qué fuerza y cuánto hay que mover para dar en el centro. */
   function explicar(jugada: Jugada): string[] {
     const { x, y, corta } = desvio(vuelo!, lejos), falta = corregir(condiciones, jugada);
-    if (!falta) return [`Se queda corta por ${largo(corta)}`, 'Más fuerza, o más arriba'];
-    const junta = (l: string[], nada: string) => l.filter(Boolean).join(' · ') || nada, alza = redondo(falta.alza, 50), giro = redondo(falta.giro, 50);
+    const junta = (l: string[], nada: string) => l.filter(Boolean).join(' · ') || nada, giro = redondo((falta[0] - jugada[0]) / 100, 50), alza = redondo((falta[1] - jugada[1]) / 100, 50);
     return [
-      junta([Math.abs(y) >= 0.005 ? `${largo(y)} ${y > 0 ? 'alta' : 'baja'}` : '', Math.abs(x) >= 0.005 ? `${largo(x)} a la ${x > 0 ? 'derecha' : 'izquierda'}` : ''], 'En el mismo centro'),
-      junta([alza ? `${alza > 0 ? 'Sube' : 'Baja'} ${coma(Math.abs(alza), 2)}°` : '', giro ? `gira ${coma(Math.abs(giro), 2)}°${lado(giro)}` : ''], 'No toques nada'),
+      corta ? `Se queda corta por ${largo(corta)}` : junta([Math.abs(y) >= 0.005 ? `${largo(y)} ${y > 0 ? 'alta' : 'baja'}` : '', Math.abs(x) >= 0.005 ? `${largo(x)} a la ${x > 0 ? 'derecha' : 'izquierda'}` : ''], 'En el mismo centro'),
+      // La corrección solo vale con esa fuerza: va delante.
+      `Al ${falta[2] / 10} %: ` + junta([alza ? `${alza > 0 ? 'sube' : 'baja'} ${coma(Math.abs(alza), 2)}°` : '', giro ? `gira ${coma(Math.abs(giro), 2)}°${lado(giro)}` : ''], 'no toques nada'),
     ];
   }
 
@@ -236,7 +238,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
     if (estado === 'tensa') {
       tension = limitar(quiere.tension, tension - dt * 4, tension + dt * 3);
-      aguante += dt;
+      // El brazo no se cansa hasta que la flecha puede salir.
+      if (quiere.tension >= TENSION_MINIMA) aguante += dt;
       if (tension < crujido) crujido = tension;
       if (tension - crujido > 0.09) { crujido = tension; sonidos.crujido(tension); }
     } else if (estado === 'lista') tension = Math.max(0, tension - dt * 5);
@@ -249,7 +252,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     else if (estado === 'golpe' && t > 2.6) siguiente();
 
     if (seMueve()) estela = Math.max(0, estela - dt / 1.3);
-    ficha = estado === 'golpe' || estado === 'vuela' || (estado === 'lista' && t < 2) ? 1 : Math.max(0, ficha - dt * 4);
+    // Se queda mientras se apunta: es lo que hay que corregir.
+    ficha = estado !== 'tensa' && estado !== 'suelta' ? 1 : Math.max(0, ficha - dt * 4);
     // En el vuelo cabe el papel entero, y al dar se arrima hasta el golpe, sin perder de vista el centro. Si acaba en la hierba, se aparta para verla.
     const cerca = (estado === 'golpe' && vuelo!.donde !== 'suelo') || (estado === 'vuela' && !calma) ? 1 : 0, llegar = (v: number, a: number, prisa: number) => calma ? a : v + (a - v) * (1 - Math.exp(-dt * prisa));
     zoom = llegar(zoom, cerca, cerca ? 5 : 7);
@@ -279,26 +283,26 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       dibuja(grueso((p.z + q.z) / 2) * veces, Math.hypot(ax - bx, ay - by));
       c.restore();
     };
-    const pluma = (angulo: number, fila: number) => {
+    const pluma = (angulo: number) => {
       const o = en(0.03), [ox, oy] = P(o), [fx, fy] = P(en(0.03 + 0.11 * agranda)), [px, py] = P(suma(suma(o, r, Math.cos(angulo) * 0.02 * agranda), u, Math.sin(angulo) * 0.02 * agranda));
       c.save();
       c.transform((fx - ox) / 192, (fy - oy) / 192, (px - ox) / 96, (py - oy) / 96, ox, oy);
-      c.drawImage(plumas, 0, fila * 96, 192, 96, 0, 0, 192, 96);
+      c.drawImage(plumas, 0, 0);
       c.restore();
       // De frente no se ve más que el canto.
       c.beginPath(); c.moveTo(ox, oy); c.lineTo(px, py);
-      c.lineWidth = Math.max(1 / k, vista.escala(cola.z) * 0.002); c.strokeStyle = fila ? '#e4d6b8' : '#b54f3a'; c.stroke();
+      c.lineWidth = Math.max(1 / k, vista.escala(cola.z) * 0.002); c.strokeStyle = '#2f5fa8'; c.stroke();
     };
-    pluma(Math.PI * 7 / 6, 0);
-    pluma(-Math.PI / 6, 0);
+    pluma(Math.PI * 7 / 6);
+    pluma(-Math.PI / 6);
     const PUNTA = 0.035, fin = FLECHA.largo - Math.max(PUNTA, oculta), n = punta.z < 3 ? 30 : 4;
     for (let i = 0; i < n; i++) tira(fin * i / n, fin * (i + 1) / n, (g, l) => c.drawImage(palo, 5, (1 - (i + 1) / n) * 511, 52, 511 / n, -g / 2, -0.4, g, l + 0.9));
     if (!oculta) tira(fin, FLECHA.largo, (g, l) => c.drawImage(acero, -g / 2, 0, g, Math.max(l, g)), 1.12);
     // Culatín.
     const [x, y] = P(en(0)), g = grueso(cola.z) * 0.62;
-    c.beginPath(); c.arc(x, y, g, 0, 7); c.fillStyle = '#c99c63'; c.fill();
-    c.lineWidth = g * 0.4; c.strokeStyle = '#7b5433'; c.stroke();
-    pluma(Math.PI / 2, 1);
+    c.beginPath(); c.arc(x, y, g, 0, 7); c.fillStyle = '#c4503c'; c.fill();
+    c.lineWidth = g * 0.4; c.strokeStyle = '#8f3226'; c.stroke();
+    pluma(Math.PI / 2);
   }
 
   /** Empuñadura quieta y dos palas que se doblan hacia el jugador cuanto más se tira. */
@@ -368,10 +372,11 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   /** El mismo vuelo visto de lado y a escala, y qué corregir. */
   function perfil(hasta: number): void {
-    const ancho = Math.min(256, vista.w - 12), alto = 96, { camino } = vuelo!, m = Math.min((ancho - 40) / (lejos + 3), (alto - 60) / Math.max(...camino.map(e => e.p.y))), X = (z: number) => 18 + z * m, Y = (y: number) => alto - 13 - y * m;
+    const ancho = Math.min(236, vista.w - 8), alto = estado === 'vuela' ? 42 : 82, { camino } = vuelo!, m = Math.min((ancho - 40) / (lejos + 3), 24 / Math.max(...camino.map(e => e.p.y))), X = (z: number) => 18 + z * m, Y = (y: number) => alto - 13 - y * m;
     c.save();
     c.setTransform(ppp, 0, 0, ppp, 0, 0);
-    c.translate((vista.w - ancho) / 2, punteria.offsetTop - alto - 8);
+    // En un móvil estrecho se aparta de la barra.
+    c.translate(Math.max(4, Math.min((vista.w - ancho) / 2, vista.w - 78 - ancho)), punteria.offsetTop - alto - 6);
     c.globalAlpha = ficha * 0.95;
     papel(c, ancho, alto);
     c.beginPath(); c.rect(0, 0, ancho, alto); c.clip();
@@ -392,7 +397,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     if (estado !== 'vuela') {
       c.font = letra;
       c.textAlign = 'center';
-      aviso.forEach((linea, i) => c.fillText(linea, ancho / 2, 22 + i * 18, ancho - 20));
+      aviso.forEach((linea, i) => c.fillText(linea, ancho / 2, 22 + i * 18, ancho - 14));
     }
     c.restore();
   }
@@ -429,9 +434,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
     const p = estado === 'tensa' || estado === 'suelta' ? pulso(aguante, tension) : { giro: 0, alza: 0, fuerza: 0 };
     const giro = quiere.giro + p.giro, alza = quiere.alza + p.alza;
-    if (seMueve()) pintarMira(giro, alza);
     arco(direccion(giro, alza));
     if (vuelo && ficha > 0 && estado !== 'suelta') perfil(i);
+    if (seMueve()) pintarMira(giro, alza);
 
     // Rótulos que siguen al dibujo.
     columna.classList.toggle('mandos', seMueve());
@@ -443,7 +448,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     poner(velocidad, `${coma(quiere.tension * (1 + p.fuerza) * VELOCIDAD, 1)} m/s`);
     poner(verAlza.valor, `${coma(quiere.alza, 2)}°`);
     poner(verGiro.valor, `${coma(Math.abs(quiere.giro), 2)}°${lado(quiere.giro)}`);
-    poner(ayuda, apuntado ? 'Tira de la barra y suelta' : 'Arrastra para apuntar');
+    poner(ayuda, apuntado ? `Tira de la barra al ${FUERZA_BUENA * 100} % y suelta` : `Arrastra y apunta ${PISTA[lejos]}`);
     const ultima = clavadas.at(-1);
     if (ultima && estado === 'golpe') {
       const [x, y] = P(ultima.p);
