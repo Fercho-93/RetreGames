@@ -9,7 +9,7 @@ import urlHorqueta from './arte/horqueta.webp';
 import urlTelas from './arte/telas.webp';
 import './estilo.css';
 import {
-  AGUANTE_MAXIMO, ALZA_MAXIMA, ALZA_MINIMA, CARAMBOLA, CHINA, CUERDAS, FUERZA_MINIMA, GARRUCHA, GIRO_MAXIMO, GLOBOS, GOMA, HORQUETA, PASO, PUNTOS_MAXIMOS, TIRADAS, TRIGO,
+  ALZA_MAXIMA, ALZA_MINIMA, CARAMBOLA, CHINA, CUERDAS, FUERZA_MINIMA, GARRUCHA, GIRO_MAXIMO, GLOBOS, GOMA, HORQUETA, PASO, PUNTOS_MAXIMOS, TIRADAS, TRIGO,
   anclaEn, anotar, bordes, corregir, crearCondiciones, cuerdaEn, garruchaEn, globoEn, ladeoDe, ladeoTela, lanzar, pulso, simular, valor, velocidadDe,
   type Clase, type Jugada, type Punto, type Vuelo,
 } from './reglas.ts';
@@ -143,32 +143,38 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   }
 
   const vertical = (n: number) => `${n > 0 ? 'Sube' : 'Baja'} ${coma(Math.abs(n), 1)}°`;
-  /** Qué ha pasado y, si ha fallado, cuánto hay que mover cada mando para que esa misma china diera en el centro. */
+  const gira = (n: number) => `gira ${coma(Math.abs(n), 1)}°${lado(n)}`;
+  /** Qué ha pasado y, si ha fallado, de qué globo se habla, por dónde le ha pasado y cuánto hay que mover cada mando. */
   function explicar(): string[] {
-    const { reventados, roce } = vuelo!, { tipo, cual, p } = fin(), hasta = salida + (vuelo!.camino.length - 1) * PASO;
+    const { reventados, roce } = vuelo!, { tipo, cual, p } = fin(), cuando = (i: number) => salida + i * PASO;
     if (reventados.length) {
       const clases = reventados.map(n => GLOBOS[globos[n]!.clase]), varios = clases.length > 1;
       const suma = clases.map(g => g.puntos).join(' + ') + (varios ? ` + ${CARAMBOLA * (clases.length - 1)} de propina` : '');
       return [tiro === TIRADAS ? `Doble: 2 × ${varios ? `(${suma})` : suma}` : varios ? suma : `Globo ${clases[0]!.nombre}: ${suma}`];
     }
     if (tipo === 'tela') {
-      const faltan = bordes(telas[cual]!, viento, hasta, p.x, p.y), n = faltan.indexOf(Math.min(...faltan)), grados = Math.ceil(faltan[n]! / (p.z - HORQUETA.z) * 573) / 10;
-      return [`En la tela, a ${largo(faltan[n]!)} del borde`, n < 2 ? vertical(n ? -grados : grados) : `${coma(grados, 1)}° a la${lado(n - 2.5)}`];
+      const faltan = bordes(telas[cual]!, viento, cuando(vuelo!.camino.length - 1), p.x, p.y), n = faltan.indexOf(Math.min(...faltan)), grados = Math.ceil(faltan[n]! / (p.z - HORQUETA.z) * 573) / 10, frase = n < 2 ? vertical(n ? -grados : grados) : gira(n === 2 ? -grados : grados);
+      return [`En la tela, a ${largo(faltan[n]!)} del borde`, frase[0]!.toUpperCase() + frase.slice(1)];
     }
-    if (!roce || roce.falta > 1.2) return p.z < 10 ? ['Se ha quedado corta', 'Más goma o más altura'] : ['Se ha ido por encima', 'Baja la puntería'];
-    const partes: string[] = [], { giro, alza } = quiere, p0 = pulso(aguante, fuerzaSuelta), g = globos[roce.globo]!, bien = corregir(condiciones, roce.globo, giro + p0.giro, alza + p0.alza, fuerzaSuelta, salida);
+    if (!roce) return ['Se ha quedado corta', 'Más goma o más altura'];
+    const partes: string[] = [], { giro, alza } = quiere, p0 = pulso(aguante, fuerzaSuelta), g = globos[roce.globo]!, { z } = CUERDAS[g.fila]!, cruza = vuelo!.camino.findIndex(q => q.z >= z);
+    // Se corrige hacia donde el globo está de media: en la próxima china no estará donde lo ha pillado esta.
+    const enMedio = { ...g, vaiven: 0 }, bien = corregir({ ...condiciones, globos: [enMedio] }, 0, giro + p0.giro, alza + p0.alza, fuerzaSuelta, salida), hasta = cuando(cruza < 0 ? vuelo!.camino.length - 1 : cruza);
     if (Math.abs(roce.y) >= 0.03) partes.push(`${largo(roce.y)} ${roce.y > 0 ? 'alta' : 'baja'}`);
-    if (Math.abs(roce.x) >= 0.03) partes.push(`${largo(roce.x)} a la ${roce.x > 0 ? 'derecha' : 'izquierda'}`);
-    if (!bien) return [partes.join(' · '), 'Con esa goma no llega: tensa más'];
-    const sube = redondo(bien.alza - alza, 10), gira = redondo(bien.giro - giro, 10), arreglo = Math.abs(sube) > 0.1 ? [vertical(sube)] : [];
+    if (Math.abs(roce.x) >= 0.03) partes.push(`${largo(roce.x)} a la${lado(roce.x)}`);
+    const donde = `Al de ${GLOBOS[g.clase].puntos}: ${partes.join(' · ')}`;
+    if (!bien) return [donde, 'Con esa goma no llega: tensa más'];
+    const sube = redondo(bien.alza - alza, 10), vira = redondo(bien.giro - giro, 10), arreglo = Math.abs(sube) > 0.1 ? [vertical(sube)] : [];
     // En la garrucha no se corrige el sitio, sino el momento: cuándo pasa el globo por donde ha pasado la china.
-    const va = g.fila === GARRUCHA ? (globoEn(condiciones, g, hasta + 0.02).x - globoEn(condiciones, g, hasta - 0.02).x) / 0.04 : 0, espera = (roce.x - p0.giro * (CUERDAS[g.fila]!.z - HORQUETA.z) / 57.3) / va;
+    const va = g.fila === GARRUCHA ? (globoEn(condiciones, g, hasta + 0.02).x - globoEn(condiciones, g, hasta - 0.02).x) / 0.04 : 0, espera = (roce.x - p0.giro * (z - HORQUETA.z) / 57.3) / va;
     if (Math.abs(roce.x) >= 0.03 && Math.abs(espera) < 1.2) arreglo.push(`suelta ${coma(Math.max(0.1, Math.abs(espera)), 1)} s ${espera > 0 ? 'más tarde' : 'antes'}`);
-    else if (Math.abs(gira) > 0.1) arreglo.push(`${coma(Math.abs(gira), 1)}° a la${lado(gira)}`);
-    if (!arreglo.length) return [partes.join(' · '), 'Bien apuntada: ha sido el pulso'];
-    if (Math.hypot(p0.giro, p0.alza) > 0.25) arreglo.push('el resto, pulso');
+    else if (Math.abs(vira) > 0.1) arreglo.push(gira(vira));
+    if (!arreglo.length) {
+      const mecido = Math.abs(globoEn(condiciones, g, hasta).x - globoEn(condiciones, enMedio, hasta).x) / (z - HORQUETA.z) * 57.3;
+      return [donde, `Bien apuntada: ${mecido > Math.hypot(p0.giro, p0.alza) ? 'se ha mecido el globo' : 'ha sido el pulso'}`];
+    }
     const frase = arreglo.join(' · ');
-    return [partes.join(' · '), frase[0]!.toUpperCase() + frase.slice(1)];
+    return [donde, frase[0]!.toUpperCase() + frase.slice(1)];
   }
 
   function parar(): void {
@@ -284,7 +290,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     llega = Math.min(1, llega + dt * 3);
     if (golpeTela) golpeTela.t += dt;
     if (estado === 'tensa') {
-      if (quiere.fuerza >= FUERZA_MINIMA) aguante = Math.min(AGUANTE_MAXIMO, aguante + dt);
+      if (quiere.fuerza >= FUERZA_MINIMA) aguante += dt;
       if (Math.abs(quiere.fuerza - crujido) > 0.07) { crujido = quiere.fuerza; sonidos.goma(crujido); }
     } else if (estado === 'lista') quiere.fuerza = Math.max(0, quiere.fuerza - dt * 5);
     else if (estado === 'suelta' && reloj >= salida) pasar('vuela');
@@ -302,10 +308,10 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     baja = estado === 'golpe' || estado === 'vuela' && t > 0.12 ? Math.min(1, baja + dt * 4) : Math.max(0, baja - dt * 5);
     sacudida = Math.max(0, sacudida - dt * 3);
 
-    // La cámara se va detrás de la china y se queda un momento donde ha pasado lo importante.
+    // La cámara se va detrás de la china y se queda un momento donde ha dado. Si no ha dado a nada, vuelve ya.
     let cerca = 0, busca = P(0, 1.9, 9);
-    if (!calma && (estado === 'vuela' || estado === 'golpe' && t < 1.1)) {
-      const hito = reventon()?.p ?? (estado === 'golpe' && fin().tipo === 'lejos' ? null : vuelo!.camino[paso]!);
+    if (!calma && (estado === 'vuela' || estado === 'golpe' && t < 0.8)) {
+      const hito = reventon()?.p ?? (estado === 'golpe' && fin().tipo !== 'tela' ? null : vuelo!.camino[paso]!);
       if (hito) { cerca = limitar((hito.z - 1.5) / 5); busca = P(hito.x, hito.y, Math.max(3, hito.z)); }
     }
     const k = 1 - Math.exp(-dt * (cerca > zoom ? 7 : 4));
@@ -330,7 +336,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       c.lineWidth = Math.max(2.4, r * 0.2);
       c.strokeStyle = TINTA; c.fillStyle = '#fffaf0';
       // En los pequeños no cabe: va al lado, donde no los tapa.
-      const [nx, ny] = r > 11 ? [0, r * 0.1] : [r + 8, 1];
+      const [nx, ny] = r > 9 ? [0, r * 0.1] : [r + 8, 1];
       c.strokeText(String(GLOBOS[clase].puntos), nx, ny);
       c.fillText(String(GLOBOS[clase].puntos), nx, ny);
       c.textBaseline = 'alphabetic';
@@ -504,7 +510,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   /** A la izquierda, el tiro visto de lado y a escala; a la derecha, por dónde ha pasado del globo más cercano. */
   function pintarFicha(): void {
-    const { camino, roce, reventados } = vuelo!, diana = !reventados.length && fin().tipo !== 'tela' && roce && roce.falta < 1.2 ? roce : null, ancho = 252, alto = aviso.length > 1 ? 126 : 108, corte = diana ? 164 : ancho, suelto = alto - 14, techo = aviso.length > 1 ? 46 : 28;
+    const { camino, roce, reventados } = vuelo!, diana = !reventados.length && fin().tipo !== 'tela' ? roce : null, ancho = 252, alto = aviso.length > 1 ? 126 : 108, corte = diana ? 164 : ancho, suelto = alto - 14, techo = aviso.length > 1 ? 46 : 28;
     const m = Math.min((corte - 28) / 12.4, (suelto - techo) / Math.max(3.4, cima)), X = (z: number) => 14 + z * m, Y = (y: number) => suelto - y * m;
     c.save();
     c.setTransform(ppp, 0, 0, ppp, 0, 0);
@@ -580,8 +586,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     poner(ayuda, apuntado ? 'Tira de la barra y suelta' : 'Arrastra para apuntar');
     if (vuelo?.puntos && estado === 'golpe') {
       const { p } = reventon()!, [x, y] = P(p.x, p.y, p.z), px = tx + x * k, arriba = op.marca ? 208 : 172;
-      premio.style.left = `${limitar(px + (px > w / 2 ? -64 : 64), 60, w - 60)}px`;
-      premio.style.top = `${limitar(ty + y * k - premio.offsetHeight, arriba, punteria.offsetTop - 130)}px`;
+      // En el hueco que deja el globo: a los lados están los demás.
+      premio.style.left = `${limitar(px, 60, w - 60)}px`;
+      premio.style.top = `${limitar(ty + y * k - premio.offsetHeight / 2, arriba, punteria.offsetTop - 130)}px`;
     }
   }
 
