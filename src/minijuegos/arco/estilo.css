@@ -1,2 +1,0 @@
-/* Lo común a todas las partidas está en nucleo/escena.css. */
-.barrigon .altura .pomo::before { inset: 7px 10px 9px; background: var(--azul); clip-path: polygon(50% 0, 100% 40%, 0 40%, 0 60%, 100% 60%, 50% 100%, 0 60%, 0 40%); }
