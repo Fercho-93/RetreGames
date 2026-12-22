@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   ALZA_MAXIMA, BOLA, BOLICHE, GIRO_MAXIMO, GRAVEDAD, MANO, PASO, PISTA, PUNTOS_MAXIMOS, SUELOS, TIRADAS,
-  anotar, corregir, crearCondiciones, desvio, hueco, lanzar, pulso, puntosDe, puntuar, simular, velocidadDe, type Condiciones, type Jugada, type Suelo,
+  aconsejar, anotar, crearCondiciones, desvio, hueco, lanzar, pulso, puntosDe, puntuar, simular, velocidadDe, type Condiciones, type Jugada, type Suelo,
 } from '../src/minijuegos/petanca/reglas.ts';
 
 const LLANO: Condiciones = { boliche: { x: 0, z: 8 }, suelo: 'gravilla', caida: 0, piedras: [] };
@@ -117,6 +117,23 @@ test('si pega al boliche se lo lleva por delante, y se mide donde acaba', () => 
   assert.ok(v.camino[choque.i + 1]!.v.z > v.camino[choque.i - 1]!.v.z * 0.9);
 });
 
+test('el golpe al boliche no depende del paso, ni de refilón, y si le cae encima no sale como una bala', () => {
+  const t = { ...LLANO, suelo: 'tierra' as Suelo };
+  for (const x of [0, 0.02, 0.0375, 0.045]) for (const v of [5, 7]) {
+    const { b } = lanzar(0, 5, con(v), 0, { ...t, boliche: { x, z: 7 } }).camino.at(-1)!, { b: q } = lanzar(0, 5, con(v), 0, { ...t, boliche: { x, z: 7 } }, PASO / 16).camino.at(-1)!;
+    assert.ok(Math.hypot(b.x - q.x, b.z - q.z) < 0.05, `${x} ${v} ${b.z} ${q.z}`);
+  }
+  for (const suelo of TODOS) for (const alza of [45, 60, 70]) {
+    const f = con(7.5), { p } = lanzar(0, alza, f, 0, { ...SOLA, suelo }).sucesos[0]!;
+    for (let mas = -0.05; mas < 0.06; mas += 0.004) {
+      const { camino } = lanzar(0, alza, f, 0, { ...LLANO, suelo, boliche: { x: 0.004, z: p.z + mas } });
+      for (let i = 1; i < camino.length; i++) assert.ok(Math.hypot(camino[i]!.b.x - camino[i - 1]!.b.x, camino[i]!.b.z - camino[i - 1]!.b.z) < 0.12, `${suelo} ${alza} ${mas} ${i}`);
+      const { b } = camino.at(-1)!;
+      assert.ok(b.z >= 0 && b.z <= PISTA.fondo && Math.abs(b.x) <= PISTA.ancho);
+    }
+  }
+});
+
 test('pasarse de fuerza en línea recta no se perdona: el boliche se escapa en vez de ir empujado', () => {
   for (const suelo of TODOS) {
     // La fuerza que la deja justo tocando, y luego algo más.
@@ -135,6 +152,13 @@ test('las tablas la devuelven si va baja, y por encima se va fuera y no puntúa'
   for (const v of [alta, lejos]) assert.ok(v.fuera ? v.puntos === 0 : Math.abs(v.camino.at(-1)!.p.x) <= PISTA.ancho);
 });
 
+test('apoyada en la tabla rueda callada: suena el golpe, no el roce', () => {
+  for (let k = 0; k < 40; k++) {
+    const { sucesos } = lanzar(14 - k % 5, 5 + k, 0.4 + k / 100, 0, { ...SOLA, suelo: 'tierra', caida: 2 });
+    assert.ok(sucesos.filter(s => s.tipo === 'tabla').length < 6, `${k}`);
+  }
+});
+
 test('el pulso empeora con la fuerza y con la espera', () => {
   const vaiven = (fuerza: number, de: number) => { const a = Array.from({ length: 400 }, (_, i) => pulso(de + i / 200, fuerza).alza); return Math.max(...a) - Math.min(...a); };
   assert.ok(vaiven(0.3, 0) < vaiven(1, 0) * 0.4);
@@ -147,12 +171,24 @@ test('el desvío dice cuánto se pasa y hacia qué lado', () => {
   assert.ok(a(3, 0).lado > 0.3 && a(-3, 0).lado < -0.3);
 });
 
-test('la corrección que dice el papel, redondeada al medio punto, la arrima', () => {
-  for (const suelo of TODOS) for (const [giro, alza, v] of [[4, 12, 4.4], [-3, 40, 6.5], [2, 60, 6.6]] as const) {
-    const t = { ...LLANO, suelo, caida: 1.5 }, j = anotar(giro, alza, con(v), 0, 0.9), c = corregir(t, j), antes = simular(t, j).distancia;
-    const luego = simular(t, [j[0] + Math.round(c.giro * 2) * 50, j[1], j[2] + Math.round(c.fuerza * 200) * 5, j[3], j[4]]).distancia;
-    assert.ok(luego < Math.min(antes, 0.3), `${suelo} ${alza} ${antes} ${luego}`);
+test('quien obedece al papel se arrima, también si estorba una piedra', () => {
+  for (const suelo of TODOS) for (const [giro, alza, v] of [[4, 12, 4.4], [-3, 40, 6.5], [2, 60, 6.6], [14, 45, 11]] as const) {
+    const t = { ...LLANO, suelo, caida: 1.5 }, j = anotar(giro, alza, con(v), 0, 0.9), otra = aconsejar(t, j)!, luego = simular(t, otra).distancia;
+    assert.ok(luego < Math.min(simular(t, j).distancia, 0.2) && otra[1] === j[1], `${suelo} ${alza} ${luego}`);
+    // Lo que se lee son medios puntos.
+    for (const i of [0, 2] as const) assert.ok(otra[i] === j[i] || otra[i] % (i ? 5 : 50) === 0, JSON.stringify(otra));
+    assert.ok((aconsejar(t, otra) ?? otra).every((n, i) => Math.abs(n - otra[i]!) <= (i === 1 ? 0 : 50)));
   }
+  let tropiezan = 0, salvadas = 0;
+  for (let semilla = 0; semilla < 60; semilla++) {
+    const t = crearCondiciones(semilla), rasa = arrimar(t, 15), v = simular(t, rasa);
+    if (!v.sucesos.some(s => s.tipo === 'piedra') || v.distancia < 0.3) continue;
+    tropiezan++;
+    const otra = aconsejar(t, rasa);
+    if (otra && simular(t, otra).distancia < 0.3) salvadas++;
+  }
+  assert.ok(tropiezan >= 5 && salvadas >= tropiezan * 0.75, `${salvadas} de ${tropiezan}`);
+  assert.equal(aconsejar(LLANO, arrimar(LLANO)), null);
 });
 
 test('las piedras que se ven estorban a ras de suelo y se salvan por alto', () => {

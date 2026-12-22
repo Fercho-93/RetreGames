@@ -122,7 +122,7 @@ export function lanzar(giro: number, alza: number, fuerza: number, retroceso: nu
       const pega = (eje: 'x' | 'z', tope: number, hacia: number) => {
         if ((p[eje] - tope) * hacia <= -BOLA || v[eje] * hacia <= 0) return;
         if (p.y - BOLA / 2 > PISTA.tabla) { fuera ||= (p[eje] - tope) * hacia > BOLA; return; }
-        suceso('tabla', Math.abs(v[eje]));
+        if (Math.abs(v[eje]) > 0.08) suceso('tabla', Math.abs(v[eje]));
         p[eje] = tope - hacia * BOLA;
         v[eje] *= -REBOTE_TABLA;
         const trepa = (g[eje] * hacia - v.y) / (1 + 1 / INERCIA);
@@ -135,17 +135,22 @@ export function lanzar(giro: number, alza: number, fuerza: number, retroceso: nu
     }
 
     // Boliche: pesa sesenta veces menos, así que sale despedido y la bola ni se entera. El suelo no lo deja hundirse: se va por lo llano.
-    const nx = b.x - p.x, ny = BOLICHE - p.y, nz = b.z - p.z, n = Math.sqrt(nx * nx + ny * ny + nz * nz);
-    if (n < BOLA + BOLICHE && n > 0) {
-      const choca = ((v.x - vb.x) * nx + v.y * ny + (v.z - vb.z) * nz) / n, llano = Math.hypot(nx, nz) || 1e-9;
+    const nx = b.x - p.x, ny = BOLICHE - p.y, nz = b.z - p.z, junto = BOLA + BOLICHE, n = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (n < junto && n > 0) {
+      // Se tocaron a mitad de paso: la dirección del golpe es la de ese instante, que de refilón cambia mucho.
+      const ux = v.x - vb.x, uz = v.z - vb.z, u = ux * ux + v.y * v.y + uz * uz || 1e-9, va = ux * nx + v.y * ny + uz * nz;
+      const hace = limitar((Math.sqrt(va * va + u * (junto * junto - n * n)) - va) / u, 0, paso), dx = (nx + ux * hace) / junto, dy = (ny + v.y * hace) / junto, dz = (nz + uz * hace) / junto;
+      const choca = ux * dx + v.y * dy + uz * dz, llano = Math.hypot(nx, nz) || 1e-9;
       if (choca > 0) {
-        const j = (1 + REBOTE_BOLICHE) * choca / (1 / PESO_BOLA + (llano / n) ** 2 / PESO_BOLICHE) / n;
-        v.x -= nx * j / PESO_BOLA; v.z -= nz * j / PESO_BOLA;
-        if (!rueda) v.y -= ny * j / PESO_BOLA;
-        vb.x += nx * j / PESO_BOLICHE; vb.z += nz * j / PESO_BOLICHE;
+        const j = (1 + REBOTE_BOLICHE) * choca / (1 / PESO_BOLA + (dx * dx + dz * dz) / PESO_BOLICHE);
+        v.x -= dx * j / PESO_BOLA; v.z -= dz * j / PESO_BOLA;
+        if (!rueda) v.y -= dy * j / PESO_BOLA;
+        // Si le cae encima, casi todo se lo queda el suelo: no sale como una pepita apretada.
+        const sale = Math.min(j / PESO_BOLICHE, 2 * (1 + REBOTE_BOLICHE) * choca);
+        vb.x += dx * sale; vb.z += dz * sale;
         if (choca > 0.08) suceso('choque', choca);
       }
-      const sobra = Math.max(0, Math.sqrt((BOLA + BOLICHE) ** 2 - ny * ny) - llano);
+      const sobra = Math.max(0, Math.sqrt(junto * junto - ny * ny) - llano);
       b.x += nx / llano * sobra; b.z += nz / llano * sobra;
     }
     if (vb.x || vb.z) {
@@ -153,7 +158,7 @@ export function lanzar(giro: number, alza: number, fuerza: number, retroceso: nu
       pisar(vb, gb, INERCIA_BOLICHE, GRAVEDAD * paso, suyo);
       b.x += vb.x * paso; b.z += vb.z * paso;
       if (Math.abs(b.x) > PISTA.ancho - BOLICHE) { b.x = Math.sign(b.x) * (PISTA.ancho - BOLICHE); vb.x *= -REBOTE_TABLA; gb.x = 0; }
-      if (b.z > PISTA.fondo - BOLICHE) { b.z = PISTA.fondo - BOLICHE; vb.z *= -REBOTE_TABLA; gb.z = 0; }
+      if (b.z < 0 || b.z > PISTA.fondo - BOLICHE) { b.z = limitar(b.z, 0, PISTA.fondo - BOLICHE); vb.z *= -REBOTE_TABLA; gb.z = 0; }
     }
 
     // Piedras clavadas: medias esferas a ras de tierra. La bola tropieza, salta y se desvía; el boliche rebota.
@@ -222,17 +227,29 @@ export function desvio({ camino }: Vuelo, { boliche }: Condiciones): { largo: nu
   return { largo: p.x * ux + p.z * uz - lejos, lado: p.x * uz - p.z * ux };
 }
 
-/** Lo que habría que añadir a la fuerza y al giro, sin tocar lo demás, para dejarla tocando el boliche si no hay piedras por medio. */
-export function corregir(t: Condiciones, [giro, alza, fuerza, retroceso, aguante]: Jugada): { giro: number; fuerza: number } {
-  const libre = { ...t, piedras: [], boliche: { x: t.boliche.x, z: -9 } }, p = pulso(aguante / 1000, fuerza / 1000), junto = 2 * Math.sqrt(BOLA * BOLICHE);
-  let g = giro / 100, f = fuerza / 1000;
-  const mira = () => desvio(lanzar(g + p.giro, alza / 100 + p.alza, f, retroceso / 100, libre), t);
-  for (let vez = 0; vez < 3; vez++) {
-    let a = 0, b = 1;
-    for (let i = 0; i < 11; i++) { f = (a + b) / 2; if (mira().largo > -junto) b = f; else a = f; }
-    g -= mira().lado / t.boliche.z / RAD;
+/**
+ * La tirada que la arrimaría, al medio punto: lleva cerca, y los últimos centímetros los pone la mano. Lo que ya está casi bien no lo toca.
+ * Si estorba una piedra, prueba a pasarla más alta. Nada, si no gana al menos un centímetro.
+ */
+export function aconsejar(t: Condiciones, jugada: Jugada): Jugada | null {
+  const [giro, alza, fuerza, retroceso, aguante] = jugada, libre = { ...t, piedras: [], boliche: { x: t.boliche.x, z: -9 } }, p = pulso(aguante / 1000, fuerza / 1000);
+  const junto = 2 * Math.sqrt(BOLA * BOLICHE), cerca = (n: number, era: number, medio: number) => Math.abs(n - era) < medio / 2 ? era : Math.round(n / medio) * medio;
+  const ahora = simular(t, jugada);
+  let mejor: Jugada | null = null, deja = (ahora.fuera ? Infinity : ahora.distancia) - 0.01;
+  for (const sube of [0, 1500, 3000, 4500]) {
+    const alta = sube ? Math.min(ALZA_MAXIMA * 100, Math.round((alza + sube) / 500) * 500) : alza;
+    let g = giro / 100, f = 0;
+    const mira = () => desvio(lanzar(g + p.giro, alta / 100 + p.alza, f, retroceso / 100, libre), t);
+    for (let vez = 0; vez < 2; vez++) {
+      let a = 0, b = 1;
+      for (let i = 0; i < 11; i++) { f = (a + b) / 2; if (mira().largo > -junto) b = f; else a = f; }
+      g -= mira().lado / t.boliche.z / RAD;
+    }
+    const otra = anotar(cerca(g * 100, giro, 50) / 100, alta / 100, cerca(f * 1000, fuerza, 5) / 1000, retroceso / 100, aguante / 1000), v = simular(t, otra);
+    if (!v.fuera && v.distancia < deja) { mejor = otra; deja = v.distancia; }
+    if (deja < 0.3) break;
   }
-  return { giro: g - giro / 100, fuerza: f - fuerza / 1000 };
+  return mejor;
 }
 
 /** Vale la mejor tirada. */
