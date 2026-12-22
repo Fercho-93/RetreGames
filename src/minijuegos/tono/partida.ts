@@ -263,15 +263,15 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   /** Cuánto se ha ido y hacia dónde: los dos tonos en una regla, con la nota en el centro. Si es poco, la regla se acerca. */
   function pintarFicha(): void {
-    const desvio = error(), cerca = Math.abs(desvio) <= 50, tope = cerca ? 50 : PERDIDA, raya = cerca ? 10 : 100;
-    const ancho = Math.min(w - 24, 340), alto = 146, medio = ancho / 2, X = (d: number) => medio + limitar(d / tope, -1, 1) * (medio - 26), y = 62, menor = letra.replace('700 13px', '600 12px');
+    const desvio = error(), cerca = Math.abs(desvio) <= 50, tope = cerca ? 50 : PERDIDA, raya = cerca ? 10 : 100, tumbado = h < 450;
+    const ancho = Math.min(w - 24, 340), alto = tumbado ? 94 : 146, medio = ancho / 2, X = (d: number) => medio + limitar(d / tope, -1, 1) * (medio - 26), y = 62, menor = letra.replace('700 13px', '600 12px');
     c.save();
     c.translate((w - ancho) / 2, botones.offsetTop - 12 - alto);
     c.globalAlpha = ficha * 0.98;
     papel(c, ancho, alto);
     c.fillStyle = c.strokeStyle = TINTA;
     c.font = letra; c.textAlign = 'center';
-    c.fillText((Math.abs(desvio) <= CLAVADA ? '¡Clavada!' : `${semitonos(desvio)} semitonos por ${desvio < 0 ? 'debajo' : 'arriba'}`) + (repeticiones ? `, y −${COSTE * repeticiones} por repetir` : ''), medio, 25, ancho - 24);
+    c.fillText((Math.abs(desvio) <= CLAVADA ? '¡Clavada!' : `${semitonos(desvio)} semitonos por ${desvio < 0 ? 'debajo' : 'arriba'}`) + (repeticiones ? `${Math.abs(desvio) <= CLAVADA ? ' Y' : ', y'} −${COSTE * repeticiones} por repetir` : ''), medio, 25, ancho - 24);
     c.lineWidth = 1.5; c.globalAlpha = ficha * 0.45;
     c.beginPath(); c.moveTo(X(-tope), y); c.lineTo(X(tope), y);
     for (let d = -tope; d <= tope; d += raya) { c.moveTo(X(d), y - 5); c.lineTo(X(d), y + 5); }
@@ -285,6 +285,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.font = menor; c.globalAlpha = ficha * 0.75;
     c.fillText(cerca ? 'cada raya, una décima' : 'cada raya, un semitono', medio, y + 21, ancho - 120);
     c.textAlign = 'left'; c.fillText('grave', 16, y + 21); c.textAlign = 'right'; c.fillText('agudo', ancho - 16, y + 21);
+    if (tumbado) { c.restore(); return; }
     c.globalAlpha = ficha; c.textAlign = 'center';
     const pie = (rotulo: string, texto: string, x: number, color = TINTA) => {
       c.fillStyle = color;
@@ -319,9 +320,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     const texto = tocado ? hercios(altura).padStart(7) : '   —   ';
     cifras.forEach((n, i) => poner(n, texto[i]!));
     cinta.style.backgroundPositionX = `calc(50% + ${giro % 50}px)`;
-    poner(ayuda, dormido ? 'Toca la pantalla para que suene' : !afina ? 'Escucha la nota' : !aprendido ? 'Arrastra arriba o abajo para buscarla' : aprendido === 1 ? 'Ajústala con la rueda' : 'Cuando sea esa, pulsa «¡Ahí!»');
+    poner(ayuda, dormido ? 'Toca la pantalla para que suene' : !afina ? 'Escucha la nota' : !aprendido ? 'Arrastra arriba o abajo' : aprendido === 1 ? 'Ajústala con la rueda' : '¿Es esa? Pulsa «¡Ahí!»');
     premio.style.left = `${w / 2}px`;
-    premio.style.top = `${(oy + (PINTURA.cableY + 4 * PINTURA.salto) * e + botones.offsetTop - 158) / 2}px`;
+    premio.style.top = `${oy + (PINTURA.cableY + 4 * PINTURA.salto) * e - 28}px`;
   }
 
   const mide = new ResizeObserver(medir);

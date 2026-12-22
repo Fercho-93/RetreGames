@@ -19,7 +19,7 @@
 .tono .datos span:last-child { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
 .tono .datos .prisa { color: #a83224; }
 .tono .ensena:not(.arrastra, .gira) .dedo { display: none; }
-.tono .dedo { left: calc(50% + 100px); top: 58%; animation-name: subir-dedo; }
+.tono .dedo { left: calc(50% + 100px); top: 50%; animation-name: subir-dedo; }
 .tono .gira .dedo { left: calc(50% - 60px); top: auto; bottom: calc(env(safe-area-inset-bottom) + 86px); animation-name: girar-dedo; }
 @keyframes subir-dedo { 0% { opacity: 0; transform: none; } 15% { opacity: 1; transform: none; } 65% { opacity: 1; transform: translateY(-110px); } 80%, 100% { opacity: 0; transform: translateY(-110px) scale(1.5); } }
 @keyframes girar-dedo { 0% { opacity: 0; transform: none; } 15% { opacity: 1; transform: none; } 65% { opacity: 1; transform: translateX(90px); } 80%, 100% { opacity: 0; transform: translateX(90px) scale(1.5); } }
