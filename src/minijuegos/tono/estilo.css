@@ -9,7 +9,7 @@
 .tono .cinta { flex: 1; height: 26px; background: linear-gradient(90deg, rgb(74 56 44 / .85) 2px, transparent 2px) 50% 50% / 50px 100% repeat-x, linear-gradient(90deg, rgb(74 56 44 / .5) 1.5px, transparent 1.5px) 50% 50% / 10px 50% repeat-x; -webkit-mask: linear-gradient(90deg, transparent, #000 25% 75%, transparent); mask: linear-gradient(90deg, transparent, #000 25% 75%, transparent); }
 /* Los hercios mandan; debajo, en pequeño, cómo quedó la anterior. */
 .tono .punteria { bottom: calc(env(safe-area-inset-bottom) + 134px); grid-template-columns: auto; justify-items: center; width: max-content; padding: 1px 16px 5px; }
-.tono .punteria > div { min-width: 0; padding: 0; border: 0; }
+.tono .columna .punteria > div { min-width: 0; padding: 0; border: 0; }
 .tono .punteria > div > :empty { display: none; }
 .tono .punteria .valor { display: flex; align-items: baseline; font-size: 42px; line-height: 1.15; }
 .tono .punteria .valor span { width: .63em; text-align: center; }
