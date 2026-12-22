@@ -144,8 +144,8 @@ function preparar(c: AudioContext): void {
   }
 }
 
-/** `brillo`: hasta qué frecuencia pasa. Devuelve su volumen, para poder pararlo. */
-function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, retraso = 0, ritmo = 1, brillo = 12000, desde = 0): GainNode {
+/** Suena en el segundo `t` del reloj de sonido. `brillo`: hasta qué frecuencia pasa. Devuelve su volumen, para poder pararlo. */
+function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, t: number, ritmo: number, brillo: number, desde = 0): GainNode {
   const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
   s.buffer = datos;
   s.playbackRate.value = ritmo;
@@ -154,20 +154,21 @@ function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, retraso =
   f.Q.value = 0;
   f.frequency.value = brillo;
   s.connect(f).connect(g).connect(salidas(c).sala);
-  s.start(c.currentTime + retraso, desde);
+  s.start(t, desde);
   return g;
 }
 
 /** El último golpe de cada lámina: la maza, al volver a dar, para lo que quedaba. */
 const vibrando = new Map<number, GainNode>();
-function golpear(nota: number, volumen: number, retraso = 0): GainNode | undefined {
+/** `cero`: el segundo del que parte `retraso`. Se fija una vez, porque el reloj sigue andando mientras se prepara el golpe. */
+function golpear(nota: number, volumen: number, retraso = 0, cero = ctx?.currentTime ?? 0): GainNode | undefined {
   if (!activo || !ctx || ctx.state !== 'running') return;
   // Dos golpes de verdad nunca son iguales.
-  const vol = volumen * (0.92 + Math.random() * 0.12), brillo = 5500 + Math.random() * 4500, lejos = (x: Grabacion) => Math.abs(Math.log(nota / x.nota));
+  const t = cero + retraso, vol = volumen * (0.92 + Math.random() * 0.12), brillo = 5500 + Math.random() * 4500, lejos = (x: Grabacion) => Math.abs(Math.log(nota / x.nota));
   // La grabación más cercana, estirada hasta la nota: nunca más de tres semitonos, para que siga sonando a la misma madera.
   const real = XILOFONO.reduce((a, b) => lejos(b) < lejos(a) ? b : a);
-  const g = real.datos ? muestra(ctx, real.datos, vol * real.volumen, retraso, nota / real.nota, brillo, real.desde) : muestra(ctx, calcular(ctx, `lamina ${Math.round(nota)}`, hz => lamina(nota, hz)), vol, retraso, 1, brillo);
-  vibrando.get(nota)?.gain.setTargetAtTime(0, ctx.currentTime + retraso, 0.012);
+  const g = real.datos ? muestra(ctx, real.datos, vol * real.volumen, t, nota / real.nota, brillo, real.desde) : muestra(ctx, calcular(ctx, `lamina ${Math.round(nota)}`, hz => lamina(nota, hz)), vol, t, 1, brillo);
+  vibrando.get(nota)?.gain.setTargetAtTime(0, t, 0.012);
   vibrando.set(nota, g);
   return g;
 }
@@ -188,7 +189,7 @@ export interface Melodia {
 /** Deja puestas de antemano en el reloj de sonido láminas que dan en el segundo `en`: así ningún tirón de la pantalla mueve una nota. */
 export function tocarMelodia(notas: { nota: number; en: number }[]): Melodia {
   if (!activo || !ctx || ctx.state !== 'running') return { cero: performance.now(), parar() {} };
-  const c = ctx, cero = c.currentTime + 0.02, golpes = notas.map(({ nota, en }) => golpear(nota, 0.7, cero + en - c.currentTime));
+  const c = ctx, cero = c.currentTime + 0.02, golpes = notas.map(({ nota, en }) => golpear(nota, 0.7, en, cero));
   return { cero: seOye(c, cero), parar: () => golpes.forEach(g => g?.gain.setTargetAtTime(0, c.currentTime, 0.012)) };
 }
 

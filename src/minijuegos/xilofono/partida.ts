@@ -22,7 +22,7 @@ const PRISA = 3;
 /** Lo que se pinta ahora se ve un fotograma después. */
 const PANTALLA = 16;
 /** El alto de los papeles que van sobre las láminas. */
-const FICHA = 112, TIRA = 38;
+const FICHA = 126, TIRA = 38;
 
 const BIEN = ['¡Eso suena!', '¡Bien!', '¡Qué oído!'], MAL = ['¡Eso es reguetón!', '¡Eso no es música, es una mudanza!', '¡Los vecinos, por favor!'];
 const nombreDe = (n: number) => NOTAS[n]! + (n === 0 ? ' grave' : n === 7 ? ' agudo' : '');
@@ -75,8 +75,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   let estado: Estado = 'llega', t = 0, tiro = 0, puntos = 0;
   let cancion = programa[0]!, tramos = cancion.tramos, vuelta = 0, sitio = 0, jugada: Jugada = [], ratos: number[] = [];
-  /** El instante del último toque y lo que se lleva sin tocar. */
-  let ultimo = 0, espera = 0, repaso: Repaso | null = null, marcada = -1, aviso = '';
+  /** El instante del último toque, o el de empezar el turno. */
+  let ultimo = 0, repaso: Repaso | null = null, marcada = -1, avisos: string[] = [];
   /** Los golpes de la maza y el último de cada lámina, en instantes de `performance.now`. */
   let golpes: { n: number; t: number }[] = [], melodia = tocarMelodia([]);
   const dio = NOTAS.map(() => -1e9);
@@ -84,11 +84,14 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const meta = () => tramos[vuelta]!, antes = () => tramos[vuelta - 1] ?? 0;
   function pasar(a: Estado): void { estado = a; t = 0; colocar(); }
   function decir(texto: string): void { if (texto) globo.textContent = texto; globo.classList.toggle('ver', !!texto); }
-  /** Los letreros van encima de lo que haya sobre las láminas. */
+  /** Los letreros van encima de lo que haya sobre las láminas. Si no caben los dos, se queda el premio. */
   function colocar(): void {
-    const suelo = techo - (estado === 'golpe' ? FICHA : TIRA) - 18, { offsetTop, offsetHeight } = datos.parentElement!;
+    const suelo = techo - (estado === 'golpe' ? FICHA : TIRA) - 18, cielo = datos.parentElement!.offsetTop + datos.parentElement!.offsetHeight, caben = suelo - cielo > 110;
     globo.style.top = `${suelo}px`;
-    premio.style.top = `${(offsetTop + offsetHeight + suelo - 40) / 2}px`;
+    // Al saltar baja algo más de su alto: se cuenta para que quede en medio del hueco.
+    premio.style.top = `${(cielo + suelo - (caben ? 40 : 0)) / 2 - 55}px`;
+    raiz.classList.toggle('justo', estado === 'golpe' && suelo < cielo);
+    if (estado === 'golpe' && !caben) decir('');
   }
 
   /** La maza toca estas notas: `en`, segundos desde ahora. */
@@ -137,7 +140,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     dio[n] = performance.now();
     const ms = sitio ? cuando - ultimo : 0;
     ultimo = cuando;
-    espera = 0;
     jugada = anotar(jugada, n, ms);
     if (n !== cancion.notas[sitio]) { parar(); return; }
     if (sitio) ratos.push(ms);
@@ -162,8 +164,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     tablero.rotular(tiro, puntos);
     titulo.textContent = cancion.nombre;
     marcada = peor?.sitio ?? -1;
-    aviso = entera ? '¡Entera!' : fallo ? `Era ${nombreDe(era)}, no ${nombreDe(fallo.tocada)}.` : `${ESPERA} segundos sin tocar: era ${nombreDe(era)}.`;
-    if (ratos.length > 1) aviso += ` Compás, ${Math.round(compas * 100)} %${peor ? `: ▲ más ${peor.corta ? 'larga' : 'corta'}` : ''}`;
+    avisos = [entera ? '¡Entera!' : fallo ? `Era ${nombreDe(era)}, no ${nombreDe(fallo.tocada)}.` : `${ESPERA} segundos sin tocar: era ${nombreDe(era)}.`];
+    if (ratos.length > 1) avisos.push(`Compás, ${Math.round(compas * 100)} %${peor ? `: ▲ más ${peor.corta ? 'larga' : 'corta'}` : ''}`);
     decir(fallo ? elegir(MAL) : '');
     if (gana) {
       premio.textContent = `+${gana}`;
@@ -203,10 +205,10 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     for (const g of golpes) if (g.t <= ahora) dio[g.n] = Math.max(dio[g.n]!, g.t);
     if (estado === 'llega' && t > 0.8) escuchar();
     else if (estado === 'escucha' && ahora > golpes.at(-1)!.t + TURNO * 1000) {
-      espera = 0;
+      ultimo = ahora;
       decir(tiro || !vuelta ? 'Te toca' : 'Tócalo todo, desde el principio');
       pasar('toca');
-    } else if (estado === 'toca') { if ((espera += dt) >= ESPERA) parar(); } else if (estado === 'bien' && t > 0.4) { vuelta++; escuchar(); } else if (estado === 'golpe' && t > 5) siguiente();
+    } else if (estado === 'toca') { if (ahora - ultimo >= ESPERA * 1000) parar(); } else if (estado === 'bien' && t > 0.4) { vuelta++; escuchar(); } else if (estado === 'golpe' && t > 5) siguiente();
   }
 
   // ---- Dibujo ----
@@ -287,20 +289,21 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       x += cancion.figuras[i]! * u;
     }
     // El tiempo que queda, cuando empieza a apretar.
+    const espera = (ahora - ultimo) / 1000;
     if (estado === 'toca' && espera > PRISA) { c.fillStyle = CORAL; c.fillRect(12, TIRA - 9, (ancho - 24) * (1 - (espera - PRISA) / (ESPERA - PRISA)), 5); }
     c.restore();
   }
 
   /** La canción en su pentagrama, hasta donde se ha llegado: con aspa la que se tocó, en hueco la que era y con un triángulo la que más se fue del compás. */
   function pintarFicha(): void {
-    const ancho = Math.min(w - 16, 350), linea = 7, suelo = 84, columnaDe = (i: number) => 40 + (i + 0.5) * (ancho - 62) / NOTAS_POR_CANCION, { fallo } = repaso!;
+    const ancho = Math.min(w - 16, 350), linea = 7, suelo = 99, columnaDe = (i: number) => 40 + (i + 0.5) * (ancho - 62) / NOTAS_POR_CANCION, { fallo } = repaso!;
     c.save();
     c.translate((w - ancho) / 2, techo - FICHA - 8);
     c.globalAlpha = limitar(t * 5);
     papel(c, ancho, FICHA);
     c.fillStyle = c.strokeStyle = TINTA;
     c.font = letra; c.textAlign = 'center';
-    c.fillText(aviso, ancho / 2, 24, ancho - 24);
+    avisos.forEach((a, i) => c.fillText(a, ancho / 2, 24 + i * 18, ancho - 24));
     c.lineWidth = 1; c.globalAlpha /= 2;
     for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(14, suelo - i * linea); c.lineTo(ancho - 14, suelo - i * linea); c.stroke(); }
     c.globalAlpha *= 2;

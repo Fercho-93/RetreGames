@@ -6,3 +6,5 @@
 .xilofono .premio { left: 50%; }
 .xilofono .globo { left: 50%; max-width: none; white-space: nowrap; transform: translate(-50%, -100%) scale(0); transform-origin: 50% 100%; }
 .xilofono .globo.ver { transform: translate(-50%, -100%); }
+/* Con el móvil tumbado no hay sitio para la ficha y lo de arriba. */
+.xilofono.justo :is(.datos, .premio) { visibility: hidden; }
