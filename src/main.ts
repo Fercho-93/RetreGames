@@ -8,7 +8,7 @@ import { idNuevo, semillaDe, semillaNueva } from './nucleo/azar.ts';
 import type { Marca, Minijuego } from './nucleo/contrato.ts';
 import { apuntarIntento, intentoHecho } from './nucleo/intentos.ts';
 import {
-  HORAS_DE_RETO, MAX_PERSONAS, aEnlace, clasificar, desdeEnlace, diaDeHoy, juntarMarcas, limpiarNombre,
+  HORAS_DE_RETO, MAX_PERSONAS, aEnlace, clasificar, desdeEnlace, diaDeHoy, epoca, juntarMarcas, limpiarNombre,
   puestoDe, vencido, venceEn, type Reto,
 } from './nucleo/retos.ts';
 import { alternarSonido, despertarSonido, sonidoActivo } from './nucleo/sonido.ts';
@@ -38,6 +38,7 @@ const boton = (texto: string, clase: string, onclick: () => void) =>
 function pantalla(...hijos: Hijo[]): void {
   app.replaceChildren(h('div', { className: 'pantalla' }, ...hijos));
   scrollTo(0, 0);
+  void buscarVersion();
 }
 
 /** Todo menos el inicio: una hoja sobre el paisaje. `encima` queda en su borde de arriba. */
@@ -49,7 +50,7 @@ function avisar(texto: string): void {
   document.querySelector('.aviso')?.remove();
   const a = h('div', { className: 'aviso', role: 'status' }, texto);
   document.body.append(a);
-  setTimeout(() => a.remove(), 3200);
+  setTimeout(() => a.remove(), 4500);
 }
 
 function campoNombre(alCambiar?: () => void): HTMLElement {
@@ -96,11 +97,18 @@ function plazo(r: Reto): string {
   return horas ? `Quedan ${horas} h` : `Quedan ${Math.ceil(falta / 60_000)} min`;
 }
 
-function abrirEnlace(texto: string): boolean {
+const DE_OTRA = {
+  antiguo: 'Este reto es de una versión anterior y ya no se puede jugar. Pide que te manden uno nuevo.',
+  futuro: 'Este reto es de una versión más nueva. Cierra la app, vuelve a abrirla y prueba otra vez.',
+};
+
+/** Abre el reto de un enlace. Si no se puede, devuelve por qué. */
+function abrirEnlace(texto: string): string {
   const reto = desdeEnlace(texto, MINIJUEGOS);
-  if (!reto) return false;
+  if (!reto) return 'Ese enlace no vale o está incompleto. Cópialo entero o pide que te lo manden otra vez.';
+  if (typeof reto === 'string') return DE_OTRA[reto];
   verReto(guardarReto(reto));
-  return true;
+  return '';
 }
 
 // ---------- Pantallas ----------
@@ -141,7 +149,8 @@ function inicio(): void {
         className: 'pegar',
         onsubmit: e => {
           e.preventDefault();
-          if (!abrirEnlace(enlace.value)) avisar('Ese enlace no es de un reto. Cópialo entero y prueba otra vez.');
+          const pega = abrirEnlace(enlace.value);
+          if (pega) avisar(pega);
         },
       }, enlace, h('button', { className: 'boton suave' }, 'Abrir'))),
     h('section', { className: 'tarjeta' }, campoNombre()),
@@ -151,7 +160,7 @@ function inicio(): void {
 
 function filaReto(r: Reto): HTMLElement {
   const lider = clasificar(r.marcas)[0];
-  const estado = !heJugado(r) && !vencido(r) ? 'Te toca' : plazo(r);
+  const estado = vencido(r) ? plazo(r) : epoca(r, MINIJUEGOS) !== 'vale' ? 'Otra versión' : heJugado(r) ? plazo(r) : 'Te toca';
   return h('li', {}, h('button', { type: 'button', onclick: () => verReto(r) },
     h('span', {},
       h('strong', {}, juegoDe(r.juego)?.nombre ?? 'Reto'),
@@ -168,11 +177,12 @@ function tabla(r: Reto): HTMLElement {
 }
 
 function verReto(r: Reto): void {
-  const juego = juegoDe(r.juego)!;
+  const cuando = epoca(r, MINIJUEGOS), juego = juegoDe(r.juego);
+  const vivo = juego && cuando === 'vale' && !vencido(r);
   const mejor = mejorDe(r.marcas);
   const jugado = heJugado(r);
-  const puedo = !jugado && !vencido(r) && r.marcas.length < MAX_PERSONAS && r.version === juego.version;
-  let titulo = juego.nombre, texto = plazo(r);
+  const puedo = vivo && !jugado && r.marcas.length < MAX_PERSONAS;
+  let titulo = juego?.nombre ?? 'Reto', texto = plazo(r);
   if (puedo && mejor) {
     titulo = `${mejor.nombre} te reta`;
     texto = `Ha hecho ${mejor.puntos} puntos en ${juego.nombre}. ${plazo(r)} y tienes un solo intento.`;
@@ -180,21 +190,20 @@ function verReto(r: Reto): void {
     const lider = clasificar(r.marcas)[0];
     titulo = lider?.id === yo.id ? '¡Has ganado!' : `Gana ${lider?.nombre ?? 'nadie'}`;
     texto = jugado ? 'Reto terminado.' : 'Se acabó el plazo. Constas como no presentado.';
-  } else if (!jugado && r.marcas.length >= MAX_PERSONAS) texto = `Este reto ya está completo: caben ${MAX_PERSONAS} personas.`;
-  else if (!jugado && r.version !== juego.version) texto = 'El juego ha cambiado desde que se creó este reto. Pide que te manden uno nuevo.';
+  } else if (cuando !== 'vale') texto = DE_OTRA[cuando];
+  else if (!jugado && r.marcas.length >= MAX_PERSONAS) texto = `Este reto ya está completo: caben ${MAX_PERSONAS} personas.`;
 
   hoja(volver(),
     h('h1', { className: 'titulo' }, titulo),
     h('p', {}, texto),
     tabla(r),
     puedo && boton('Aceptar el reto', 'principal', () => previa(juego, { tipo: 'reto', reto: r })),
-    jugado && !vencido(r) && compartir(r),
+    vivo && jugado && compartir(r, juego),
   );
 }
 
-function compartir(r: Reto): HTMLElement {
+function compartir(r: Reto, juego: Minijuego): HTMLElement {
   const mia = r.marcas.find(m => m.id === yo.id)!;
-  const juego = juegoDe(r.juego)!;
   const enlace = aEnlace(r, location.origin + location.pathname);
   const texto = r.marcas.length > 1
     ? `Voy ${puestoDe(r.marcas, mia.puntos)}.º con ${mia.puntos} puntos en ${juego.nombre}. Así está el reto: ${enlace}`
@@ -247,7 +256,8 @@ function botonJugar(texto: string, juego: Minijuego, modo: Modo): HTMLButtonElem
     } catch {
       b.disabled = false;
       b.textContent = texto;
-      avisar('No se ha podido cargar el juego. Mira la conexión y prueba otra vez.');
+      // Tras publicar, los trozos de la versión abierta ya no están: entonces ya ha salido el botón de actualizar.
+      if (!document.querySelector('.actualizar')) avisar('No se ha podido cargar el juego. Mira la conexión y prueba otra vez.');
     }
   };
   // El sonido solo se puede despertar dentro del propio toque.
@@ -337,7 +347,7 @@ function resultado(juego: Minijuego, modo: Modo, puntos: number, reto: Reto | nu
     modo.tipo === 'dia' && h('p', { className: 'nota' }, 'El ranking general llegará cuando conectemos el servidor. Tu resultado de hoy queda guardado en este móvil.'),
     modo.tipo === 'practica' && h('p', {}, `Tu mejor marca: ${mejor}`),
     reto && reto.marcas.length > 1 && tabla(reto),
-    reto && !vencido(reto) && compartir(reto),
+    reto && !vencido(reto) && compartir(reto, juego),
     modo.tipo === 'practica' && botonJugar('Otra vez', juego, modo),
     modo.tipo !== 'nuevo' && modo.tipo !== 'reto' && boton('Retar a alguien', 'amarillo', () => previa(juego, { tipo: 'nuevo' })),
     boton('Volver al inicio', 'suave', inicio),
@@ -355,21 +365,28 @@ function avisoInstalar(): HTMLElement | null {
   return caja;
 }
 
+/** En la portada, sin nada a medio escribir, se actualiza sola: una vez por versión, por si la página aún llega vieja. En lo demás sale un botón. */
 async function buscarVersion(): Promise<void> {
-  if (!import.meta.env.PROD || document.querySelector('.actualizar')) return;
+  if (!import.meta.env.PROD) return;
   try {
     const { version } = await (await fetch('./version.json', { cache: 'no-store' })).json() as { version: string };
-    if (version !== __VERSION__) document.body.append(h('button', { type: 'button', className: 'actualizar', onclick: () => location.reload() }, 'Hay una versión nueva. Actualizar'));
+    if (version === __VERSION__) return;
+    if (document.querySelector('.cabecera') && !document.querySelector('input:focus, .pegar input:not(:placeholder-shown)') && leer('recargada', '') !== version) {
+      guardar('recargada', version);
+      location.reload();
+    } else if (!document.querySelector('.actualizar')) document.body.append(h('button', { type: 'button', className: 'actualizar', onclick: () => location.reload() }, 'Hay una versión nueva. Actualizar'));
   } catch { /* sin conexión */ }
 }
 
 function arrancar(): void {
   const conReto = location.hash.startsWith('#reto=');
   const enlace = location.hash;
-  if (conReto) history.replaceState(null, '', location.pathname + location.search);
-  if (conReto && abrirEnlace(enlace)) return;
+  const pega = conReto && abrirEnlace(enlace);
+  // El de una versión más nueva se queda puesto: al actualizarse la app, se abre.
+  if (conReto && pega !== DE_OTRA.futuro) history.replaceState(null, '', location.pathname + location.search);
+  if (pega === '') return;
   inicio();
-  if (conReto) avisar('Este enlace está incompleto o no vale. Pide que te lo manden otra vez.');
+  if (pega) avisar(pega);
 }
 
 addEventListener('hashchange', () => {
@@ -378,5 +395,4 @@ addEventListener('hashchange', () => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void buscarVersion(); });
 arrancar();
-void buscarVersion();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {});
