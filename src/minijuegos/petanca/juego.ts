@@ -12,16 +12,16 @@ async function cargar(): Promise<void> {
 
 export const petancaJuego: Minijuego = {
   id: 'petanca',
-  version: 2,
+  version: 3,
   nombre: 'Petanca',
   categoria: 'Puntería',
-  resumen: 'Arrima la bola al boliche mientras te juzga el barrio.',
+  resumen: 'Arrima la bola al boliche: rodando, a media altura o por alto.',
   instrucciones: [
     'Apunta: arrastra el dedo por la pantalla. Rasa rueda mucho; bombeada cae y se para antes.',
-    'Fuerza: tira de la barra de la derecha y suelta para lanzar. Cuanto más fuerte, más tiembla el pulso.',
+    'Fuerza: tira de la barra de la derecha y suelta para lanzar. Despacio, afina. Cuanto más fuerte, más se mueve el pulso.',
     'Retroceso: a la izquierda. Un golpe de muñeca que frena la bola al caer.',
-    'Mira el suelo: en tierra dura corre, en arena se clava. La caída del terreno se la lleva hacia su lado.',
-    'La primera bola es de prueba. Luego tiras tres y cuenta la mejor. Pegada al boliche, 100.',
+    'Mira el suelo: en tierra dura corre, en arena se clava y en gravilla hay que saltar las piedras. La caída se la lleva hacia su lado.',
+    'La primera bola es de prueba. Luego tiras tres y cuenta la mejor. Pegada al boliche, 100; a medio metro, 50.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,
   preparar: () => (cargando ??= cargar().catch(e => { cargando = null; throw e; })),
