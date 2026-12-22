@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Prueba de arco · Retre Games</title>
+  <meta name="theme-color" content="#8ec5e3">
+  <link rel="icon" href="data:,">
+  <style>
+    :root { --tinta: #6b4a40; --crema: #fffaf0; --coral: #ee8f86; }
+    * { box-sizing: border-box; margin: 0; }
+    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #8ec5e3; }
+    body { font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; color: var(--tinta); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    [hidden] { display: none !important; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    .papel, .arriba, .barra, .globo, .premio, .pista { position: fixed; pointer-events: none; }
+    .papel { inset: 0; }
+    .arriba { top: calc(env(safe-area-inset-top) + 14px); left: 0; right: 0; display: grid; justify-items: center; gap: 8px; }
+    .puntos { font-size: 46px; font-weight: 800; line-height: 1; color: var(--crema); -webkit-text-stroke: 5px #6f9fc0; paint-order: stroke fill; font-variant-numeric: tabular-nums; }
+    .cuenta { display: flex; gap: 6px; }
+    .bolita { width: 8px; height: 8px; border-radius: 50%; background: rgb(255 250 240 / .6); box-shadow: 0 0 0 1.5px rgb(107 74 64 / .2); transition: transform .2s, background .2s; }
+    .bolita:nth-child(3n+1):not(:first-child) { margin-left: 8px; }
+    .bolita.ahora { transform: scale(1.4); background: var(--crema); }
+    .bolita.dio { background: var(--coral); }
+    .bolita.nada { background: rgb(107 74 64 / .4); }
+    .datos { display: flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 99px; background: rgb(255 250 240 / .82); font-size: 14px; font-weight: 700; }
+    .datos span:first-child { padding-right: 8px; border-right: 1.5px solid rgb(107 74 64 / .25); }
+    .veleta { width: 18px; height: 10px; background: var(--coral); clip-path: polygon(0 35%, 55% 35%, 55% 0, 100% 50%, 55% 100%, 55% 65%, 0 65%); }
+    .barra { right: calc(env(safe-area-inset-right) + 16px); top: 46%; display: grid; justify-items: center; gap: 6px; opacity: 0; transition: opacity .25s .5s; }
+    .barra.ver { opacity: 1; transition-delay: 0s; }
+    .carril { position: relative; width: 12px; height: 150px; border-radius: 9px; background: rgb(255 250 240 / .7); }
+    .relleno { position: absolute; inset: 2px; border-radius: 7px; background: var(--coral); transform-origin: bottom; }
+    .marca { position: absolute; left: -5px; right: -5px; height: 3px; margin-bottom: -1px; border-radius: 2px; background: var(--tinta); }
+    .grados { min-width: 40px; padding: 2px 6px; border-radius: 99px; background: rgb(255 250 240 / .82); text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .globo { max-width: 134px; border: 2px solid #7d4f42; padding: 8px 13px; border-radius: 16px 16px 16px 4px; background: var(--crema); font-size: 15px; font-weight: 700; line-height: 1.2; transform: translateY(-100%) scale(0); transform-origin: 0 100%; transition: transform .22s cubic-bezier(.3, 1.5, .5, 1); }
+    .globo.ver { transform: translateY(-100%); }
+    .premio { font-size: 40px; font-weight: 800; color: var(--crema); -webkit-text-stroke: 6px var(--tinta); paint-order: stroke fill; opacity: 0; transform: translate(-50%, -50%); }
+    .premio.ver { animation: subir 1.3s ease-out forwards; }
+    .premio.oro { color: #fbd876; font-size: 54px; }
+    @keyframes subir { 0% { opacity: 0; transform: translate(-50%, 20%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, 60%) scale(1.1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 30%); } }
+    .pista { left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 18px); display: grid; justify-items: center; transition: opacity .3s; }
+    .pista p { padding: 7px 15px; border-radius: 99px; background: rgb(255 250 240 / .88); font-size: 15px; font-weight: 700; }
+    .pista.fuera { opacity: 0; }
+    .dedo { position: absolute; bottom: 190px; width: 30px; height: 30px; border-radius: 50%; background: rgb(255 250 240 / .8); animation: tirar 2.2s ease-in-out infinite; }
+    @keyframes tirar { 0% { opacity: 0; transform: none; } 15% { opacity: 1; transform: none; } 65% { opacity: 1; transform: translateY(120px); } 80%, 100% { opacity: 0; transform: translateY(120px) scale(1.5); } }
+    .tarjeta { position: fixed; left: 50%; top: 50%; width: min(300px, 84vw); padding: 24px; border-radius: 28px; background: var(--crema); text-align: center; transform: translate(-50%, -40%); opacity: 0; visibility: hidden; transition: .3s; }
+    .tarjeta.ver { transform: translate(-50%, -50%); opacity: 1; visibility: visible; }
+    .rotulo { font-weight: 700; opacity: .7; }
+    .total { font-size: 76px; font-weight: 800; line-height: 1.05; color: var(--coral); }
+    .resumen { margin: 4px 0 18px; font-weight: 600; }
+    .otra { width: 100%; min-height: 50px; border: 0; border-radius: 99px; background: #9ccb86; color: #33502f; font: inherit; font-size: 18px; font-weight: 800; }
+    @media (prefers-reduced-motion: reduce) { .dedo { animation: none; } .globo { transition: none; } }
+  </style>
+</head>
+<body>
+  <main id="prueba"></main>
+  <script type="module" src="/src/prueba/arco.ts"></script>
+</body>
+</html>

@@ -30,5 +30,6 @@ function sinConexion(): Plugin {
 export default defineConfig({
   base: './',
   define: { __VERSION__: JSON.stringify(version) },
+  build: { rolldownOptions: { input: ['index.html', 'prueba/index.html'] } },
   plugins: [sinConexion()],
 });
