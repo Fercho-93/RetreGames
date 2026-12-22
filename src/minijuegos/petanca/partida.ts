@@ -8,7 +8,7 @@ import urlBoliche from './arte/boliche.webp';
 import urlPaisaje from './arte/paisaje.webp';
 import './estilo.css';
 import {
-  ALZA_MAXIMA, ALZA_MINIMA, BOLA, BOLICHE, FUERZA_MINIMA, GIRO_MAXIMO, PASO, PEGADA, PISTA, SUELOS, TIRADAS, anotar, corregir, crearCondiciones, desvio,
+  ALZA_MAXIMA, ALZA_MINIMA, BOLA, BOLICHE, FUERZA_MINIMA, GIRO_MAXIMO, PASO, PEGADA, PISTA, SUELOS, TIRADAS, aconsejar, anotar, crearCondiciones, desvio,
   lanzar, pulso, simular, velocidadDe, type Estado as Foto, type Jugada, type Piedra, type Plano, type Punto, type Vuelo,
 } from './reglas.ts';
 
@@ -19,13 +19,18 @@ import {
 const GRADOS = 0.05, GRADOS_ALZA = 0.12;
 /** Puntos de dedo, como poco, para la fuerza entera: en pantallas bajas el carril mide la mitad y no dejaría afinar. */
 const TIRON = 190;
-/** Con el dedo despacio, la fuerza anda a la quinta parte: unos 3 cm de pista por punto en vez de 13. En puntos por segundo. */
-const FINO = 0.2, DESPACIO = 20, DEPRISA = 130;
+/**
+ * La fuerza sigue al dedo hasta que frena. Desde ahí, si va despacio anda a la quinta parte: unos 3 cm de pista por punto en vez de 13.
+ * Tirar despacio desde el principio no la encoge, que en pantallas bajas no daría la mano. En puntos por segundo.
+ */
+const FINO = 0.2, QUIETO = 12, DESPACIO = 20, DEPRISA = 130;
+/** Lo que tarda el dedo en despegarse, en ms: lo que ruede entretanto no cuenta. */
+const DESPEGA = 70;
 /** Lo que se acerca la cámara cuando la bola llega al boliche: ahí se decide por centímetros. */
 const ACERCA = 2.4;
 /** Lo que tarda el brazo en pasar de atrás a adelante, y lo que tarda la bola en salir de la mano a la pista. */
 const BRAZO = 0.13, SALE = 0.34;
-/** Cómo está pintado el parque: horizonte, distancia focal, altura de los ojos y metros que quedan por detrás del círculo. */
+/** Cómo está pintado el paisaje: horizonte, distancia focal, altura de los ojos y metros que quedan por detrás del círculo. */
 const PINTURA = { ancho: 1080, alto: 1920, horizonte: 690, focal: 2200, ojo: 1.9, atras: 0.8 };
 type Estado = 'lista' | 'tensa' | 'suelta' | 'vuela' | 'golpe';
 type V3 = [number, number, number];
@@ -38,11 +43,24 @@ const suave = (k: number) => k * k * (3 - 2 * k);
 /** Por debajo del centímetro, en milímetros: ahí aún hay once puntos. */
 const medida = (n: number) => n < 0.0095 ? `${Math.round(n * 1000)} mm` : largo(n);
 
-let arte: Record<'parque' | 'bola' | 'boliche', HTMLImageElement>;
+/** El valor que marcaba el dedo justo antes de despegarse. Si en ese rato ha cambiado mucho es que era adrede. */
+function firme(tope: number) {
+  let rastro: [number, number][] = [];
+  return {
+    empezar(v: number): void { rastro = [[-Infinity, v]]; },
+    llevar(v: number): number { rastro.push([performance.now(), v]); return v; },
+    acabar(v: number): number {
+      const limite = performance.now() - DESPEGA, antes = rastro.filter(([ms]) => ms <= limite).at(-1)?.[1] ?? v;
+      return Math.abs(antes - v) <= tope ? antes : v;
+    },
+  };
+}
+
+let arte: Record<'paisaje' | 'bola' | 'boliche', HTMLImageElement>;
 export async function montar(): Promise<void> {
   await montarEscena();
-  const [parque, bola, boliche] = await laminas(urlPaisaje, urlBola, urlBoliche) as [HTMLImageElement, HTMLImageElement, HTMLImageElement];
-  arte = { parque, bola, boliche };
+  const [paisaje, bola, boliche] = await laminas(urlPaisaje, urlBola, urlBoliche) as [HTMLImageElement, HTMLImageElement, HTMLImageElement];
+  arte = { paisaje, bola, boliche };
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
@@ -57,7 +75,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   crear('', datos, 'span').textContent = `${coma(Math.abs(caida))} %`;
   const mandoEfecto = tablero.mando('retroceso izquierda', 'Retroceso'), mandoFuerza = tablero.mando('fuerza', 'Fuerza'), velocidad = crear('velocidad', mandoFuerza.zona);
 
-  // ---- Cámara: la misma con la que está pintado el parque ----
+  // ---- Cámara: la misma con la que está pintado el paisaje ----
 
   let w = 1, h = 1, ppp = 1, e = 1, ox = 0, oy = 0, reposo = 0;
   function medir(): void {
@@ -150,24 +168,20 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     pasar('suelta');
   }
 
-  /** Cuánto y hacia dónde ha fallado, y qué número tocar. */
+  /** A cuánto se ha quedado, por qué, y qué números poner en la siguiente. */
   function explicar(): [string, string] {
     const { fuera, distancia, sucesos } = vuelo!;
-    if (fuera) return ['Se ha salido de la pista', 'Menos fuerza'];
-    if (distancia <= PEGADA) return ['¡Pegada al boliche!', ''];
-    const d = desvio(vuelo!, condiciones), movido = sucesos.some(s => s.tipo === 'choque'), partes: string[] = [];
-    // De borde a borde, como puntúa: que aquí y junto al boliche no salgan dos medidas. Si lo ha movido, desde donde estaba.
-    const k = movido ? 1 : distancia / Math.hypot(d.largo, d.lado), hacia = Math.abs(d.largo * k), aparta = Math.abs(d.lado * k);
-    if (movido) partes.push('Lo ha movido');
-    if (hacia >= 0.015) partes.push(`${largo(hacia)} ${d.largo > 0 ? 'larga' : 'corta'}`);
-    if (aparta >= 0.015) partes.push(`${largo(aparta)} a la ${d.lado > 0 ? 'derecha' : 'izquierda'}`);
-    const dicho = partes.slice(0, 2).join(' · ') || `A ${medida(distancia)}`;
-    if (sucesos.some(s => s.tipo === 'piedra')) return [dicho, 'Ha tropezado con una piedra'];
-    // Al medio punto: lleva cerca, y los últimos centímetros los pone la mano.
-    const c = corregir(condiciones, tirada), f = redondo(c.fuerza * 100, 2), g = redondo(c.giro, 2), toca: string[] = [];
-    if (f) toca.push(`Fuerza ${f > 0 ? '+' : '−'}${coma(Math.abs(f))} %`);
-    if (g) toca.push(`${f ? 'giro' : 'Giro'} ${coma(Math.abs(g))}° a la ${g > 0 ? 'derecha' : 'izquierda'}`);
-    return [dicho, toca.join(' · ')];
+    if (distancia <= PEGADA && !fuera) return ['¡Pegada al boliche!', ''];
+    const d = desvio(vuelo!, condiciones), a = Math.abs(d.largo), b = Math.abs(d.lado), hubo = (tipo: string) => sucesos.some(s => s.tipo === tipo), hacia: string[] = [];
+    if (a > Math.max(0.015, b / 4)) hacia.push(d.largo > 0 ? 'larga' : 'corta');
+    if (b > Math.max(0.015, a / 4)) hacia.push(`a la ${d.lado > 0 ? 'derecha' : 'izquierda'}`);
+    const causa = hubo('choque') ? 'ha movido el boliche' : hubo('piedra') ? 'tropezó en una piedra' : hacia.join(' y '), dicho = fuera ? 'Se ha salido de la pista' : `A ${[medida(distancia), causa].filter(Boolean).join(' · ')}`;
+    const otra = tiro < TIRADAS && aconsejar(condiciones, tirada), toca: string[] = [];
+    if (!otra) return [dicho, ''];
+    if (otra[2] !== tirada[2]) toca.push(`fuerza ${coma(otra[2] / 10)} %`);
+    if (otra[0] !== tirada[0]) toca.push(`giro ${coma(Math.abs(otra[0]) / 100)}°${lado(otra[0])}`);
+    // Con la inclinación son tres números: en el papel no cabe además «Prueba».
+    return [dicho, otra[1] !== tirada[1] ? [`Inclina a ${coma(otra[1] / 100)}°`, ...toca].join(' · ') : `Prueba ${toca.join(' · ')}`];
   }
 
   function parar(): void {
@@ -197,18 +211,26 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     return seMueve();
   };
 
-  let desde = { ...quiere }, recorrido = 1, bruta = 0, ultimo = 0, cuando = 0, rapidez = 0, marcado: { ms: number; fuerza: number }[] = [];
+  // Cada dedo lleva su propia cuenta. Uno que venía de antes del tiro ya no manda: daría un salto.
+  let desde = { ...quiere, tiro }, gesto = { ...quiere, tiro }, recorrido = 1, bruta = 0, ultimo = 0, cuando = 0, rapidez = 0, afina = false;
+  const quedaGiro = firme(0.3), quedaAlza = firme(0.7), quedaFuerza = firme(0.012);
   arrastrar(lienzo, signal, puede, {
-    empezar: () => { desde = { ...quiere }; },
+    empezar: () => { desde = { ...quiere, tiro }; quedaGiro.empezar(quiere.giro); quedaAlza.empezar(quiere.alza); },
     llevar: (dx, dy) => {
-      quiere.giro = redondo(limitar(desde.giro + dx * GRADOS, -GIRO_MAXIMO, GIRO_MAXIMO), 10);
-      quiere.alza = redondo(limitar(desde.alza - dy * GRADOS_ALZA, ALZA_MINIMA, ALZA_MAXIMA), 2);
+      if (desde.tiro !== tiro) return;
+      quiere.giro = quedaGiro.llevar(redondo(limitar(desde.giro + dx * GRADOS, -GIRO_MAXIMO, GIRO_MAXIMO), 10));
+      quiere.alza = quedaAlza.llevar(redondo(limitar(desde.alza - dy * GRADOS_ALZA, ALZA_MINIMA, ALZA_MAXIMA), 2));
       if (Math.hypot(dx, dy) > 30) apuntado = true;
+    },
+    acabar: () => {
+      if (!seMueve() || desde.tiro !== tiro) return;
+      quiere.giro = quedaGiro.acabar(quiere.giro);
+      quiere.alza = quedaAlza.acabar(quiere.alza);
     },
   });
   arrastrar(mandoEfecto.zona, signal, puede, {
-    empezar: () => { desde = { ...quiere }; },
-    llevar: (_, dy) => { quiere.retroceso = redondo(limitar(desde.retroceso + dy / mandoEfecto.carril.clientHeight), 20); },
+    empezar: () => { gesto = { ...quiere, tiro }; },
+    llevar: (_, dy) => { if (gesto.tiro === tiro) quiere.retroceso = redondo(limitar(gesto.retroceso + dy / mandoEfecto.carril.clientHeight), 20); },
   });
   arrastrar(mandoFuerza.zona, signal, puede, {
     empezar: y => {
@@ -216,24 +238,24 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       recorrido = limitar(raiz.getBoundingClientRect().bottom - 24 - y, 70, Math.max(TIRON, mandoFuerza.carril.clientHeight));
       quiere.fuerza = aguante = bruta = ultimo = 0;
       rapidez = DEPRISA;
+      afina = false;
       cuando = performance.now();
-      marcado = [];
+      quedaFuerza.empezar(0);
       pasar('tensa');
     },
     llevar: (_, dy) => {
       if (estado !== 'tensa') return;
       const ahora = performance.now(), ms = Math.max(1, ahora - cuando), da = dy - ultimo;
       rapidez = mezclar(rapidez, Math.abs(da) / ms * 1000, 1 - Math.exp(-ms / 60));
-      bruta = limitar(bruta + da / recorrido * mezclar(FINO, 1, limitar((rapidez - DESPACIO) / (DEPRISA - DESPACIO))));
+      afina ||= bruta > FUERZA_MINIMA && rapidez < QUIETO;
+      // De vuelta al principio siempre queda en nada: es la manera de arrepentirse.
+      bruta = limitar(bruta + da / recorrido * (afina ? mezclar(FINO, 1, limitar((rapidez - DESPACIO) / (DEPRISA - DESPACIO))) : 1), 0, limitar(dy / 40));
       ultimo = dy; cuando = ahora;
-      quiere.fuerza = redondo(bruta, 1000);
-      marcado.push({ ms: ahora, fuerza: quiere.fuerza });
+      quiere.fuerza = quedaFuerza.llevar(redondo(bruta, 1000));
     },
     acabar: suelta => {
       if (estado !== 'tensa') return;
-      // Al levantar el dedo se escurre un pelo: vale lo que marcaba un instante antes, salvo que siguiera tirando.
-      const antes = marcado.filter(m => m.ms < performance.now() - 70).at(-1);
-      if (antes && Math.abs(antes.fuerza - quiere.fuerza) < 0.012) quiere.fuerza = antes.fuerza;
+      quiere.fuerza = quedaFuerza.acabar(quiere.fuerza);
       if (suelta) soltar(); else aflojar();
     },
   });
@@ -331,11 +353,11 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   // ---- Dibujo ----
 
   const mano = (): [number, number, number] => {
-    const entra = 1 - (1 - llega) ** 3, atras = estado === 'suelta' ? fuerza * (1 - suave(limitar(t / BRAZO)) * 1.5) : fuerza, p = estado === 'tensa' ? pulso(aguante, fuerza) : { giro: 0, alza: 0 };
+    const entra = 1 - (1 - llega) ** 3, atras = estado === 'suelta' ? fuerza * (1 - suave(limitar(t / BRAZO)) * 1.5) : estado === 'vuela' ? -fuerza / 2 : fuerza, p = estado === 'tensa' ? pulso(aguante, fuerza) : { giro: 0, alza: 0 };
     const r = w * 0.098 * (1 + atras * 0.16);
     return [w / 2 + (giro * 0.0035 + p.giro * 0.008) * w, reposo + h * (atras * 0.055 + (1 - entra) * 0.3) - p.alza * h * 0.005 + Math.sin(reloj * 1.6) * 1.5, r];
   };
-  /** Dónde se ve la bola `s` segundos después de soltarla, y con qué radio: sale de la mano y se une a la perspectiva del parque. */
+  /** Dónde se ve la bola `s` segundos después de soltarla, y con qué radio: sale de la mano y se une a la perspectiva del paisaje. */
   function situar({ p }: Foto, s: number): [number, number, number] {
     const [x, y] = P(p.x, p.y, p.z), r = BOLA * escala(p.z);
     if (s >= SALE) return [x, y, r];
@@ -456,17 +478,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.beginPath(); c.ellipse(sx - a * 0.25, sy - a * 0.5, a * 0.5, a * 0.3, -0.4, 0, 7); c.fillStyle = '#b4b1b0'; c.fill();
   }
 
-  /** Si la bola tapa el boliche, su silueta se ve a través. */
-  function asomar(b: Plano, foto: Foto): void {
-    const [x, y] = P(b.x, BOLICHE, b.z), [px, py, pr] = situar(foto, 9), r = BOLICHE * escala(b.z);
-    if (Math.hypot(x - px, y - py) > pr + r * 0.3) return;
-    c.save();
-    c.beginPath(); c.arc(px, py, pr, 0, 7); c.clip();
-    c.globalAlpha = limitar(t * 2) * 0.55;
-    c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = CORAL; c.fill();
-    c.restore();
-  }
-
   /** El rastro en el aire. */
   function pintarEstela(): void {
     const { camino, sucesos } = vuelo!, tope = Math.min(paso, sucesos[0]?.i ?? paso), viejo = Math.max(0, (paso - tope) * PASO);
@@ -480,7 +491,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   /** A la izquierda, el tiro visto de lado y a escala; a la derecha, el boliche visto desde arriba. */
   function pintarFicha(): void {
-    const ancho = 256, alto = 122, corte = 166, { camino, sucesos, distancia, fuera } = vuelo!, { p, b } = camino[paso]!, suelto = alto - 20;
+    const ancho = 256, alto = 122, corte = 166, { camino, sucesos, distancia } = vuelo!, { p, b } = camino[paso]!, suelto = alto - 20;
     const final = camino.at(-1)!.p.z, m = Math.min((corte - 26) / (Math.max(final, sitio.z) + 0.4), (suelto - 45) / Math.max(1.6, cima)), X = (z: number) => 14 + z * m, Y = (y: number) => suelto - y * m;
     c.save();
     c.setTransform(ppp, 0, 0, ppp, 0, 0);
@@ -498,12 +509,12 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.fillStyle = TINTA;
     c.beginPath(); c.arc(X(p.z), Y(p.y) - 2.6, 3.4, 0, 7); c.fill();
 
-    // Desde arriba: la escala se elige una vez, según dónde vaya a parar.
-    const lado = ancho - corte, cx = corte + lado / 2 - 3, cy = 78, radio = 31, alcance = distancia < 0.3 ? 0.4 : distancia < 0.8 ? 1 : 2.2, f = radio / alcance;
+    // Desde arriba: la escala se elige una vez, según dónde vaya a parar. De cerca, bola y boliche van a su tamaño y se ve el hueco.
+    const lado = ancho - corte, cx = corte + lado / 2 - 3, cy = 80, radio = 33, alcance = distancia < 0.1 ? 0.18 : distancia < 0.3 ? 0.4 : distancia < 0.8 ? 1 : 2.2, f = radio / alcance;
     c.save();
     c.beginPath(); c.arc(cx, cy, radio, 0, 7); c.fillStyle = '#e6c28a'; c.fill(); c.clip();
     c.strokeStyle = 'rgb(74 56 44 / .28)'; c.lineWidth = 1;
-    for (const r of [0.25, 0.5, 1, 2]) { c.beginPath(); c.arc(cx, cy, r * f, 0, 7); c.stroke(); }
+    for (const r of [0.1, 0.25, 0.5, 1, 2]) { c.beginPath(); c.arc(cx, cy, r * f, 0, 7); c.stroke(); }
     // Lo que cae más lejos se queda asomando por el borde, en su dirección.
     const punto = (q: Plano, r: number, color: string) => {
       const qx = (q.x - b.x) * f, qy = (b.z - q.z) * f, k = Math.min(1, (radio - 3) / (Math.hypot(qx, qy) || 1));
@@ -525,11 +536,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       const lejos = (q: Plano) => Math.hypot(q.x, q.z), bota = lejos(sucesos[0]!.p), rueda = lejos(camino.at(-1)!.p) - bota;
       c.font = letra.replace('13px', '11px');
       c.fillText(rueda < 0.05 ? `Bota a ${coma(bota, 1)} m` : `Bota a ${coma(bota, 1)} m · rueda ${coma(rueda, 1)}`, corte / 2 + 2, alto - 6, corte - 14);
-      if (!fuera) {
-        c.font = letra.replace('13px', '11px');
-        c.lineWidth = 3.5; c.strokeStyle = '#fbeccb';
-        c.strokeText(medida(distancia), cx, alto - 7); c.fillText(medida(distancia), cx, alto - 7);
-      }
     }
     c.restore();
   }
@@ -541,7 +547,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     const ty = limitar(mezclar(mira[1], h * 0.5, zoom) - mira[1] * k, h - (oy + PH) * k, -oy * k);
     const enPantalla = ([x, y]: [number, number]): [number, number] => [tx + x * k, ty + y * k];
     c.setTransform(ppp * k, 0, 0, ppp * k, tx * ppp, ty * ppp);
-    c.drawImage(arte.parque, ox, oy, PA, PH);
+    c.drawImage(arte.paisaje, ox, oy, PA, PH);
     pintarSuelo();
 
     const foto = vuelo && estado !== 'suelta' ? vuelo.camino[paso]! : null, b = foto?.b ?? sitio;
@@ -558,7 +564,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     // De lejos a cerca, que cada cosa tape lo que tiene detrás.
     const cosas: [number, () => void][] = [...condiciones.piedras.map(s => [s.z, () => pintarPiedra(s)] as [number, () => void]), [b.z, () => pintarBoliche(b)], [foto?.p.z ?? 0, bola]];
     for (const [, dibuja] of cosas.sort((m, n) => n[0] - m[0])) dibuja();
-    if (foto && foto.p.z <= b.z && estado === 'golpe') asomar(b, foto);
     pintarMotas();
 
     if (!foto) {
@@ -590,7 +595,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     mandoEfecto.pomo.style.top = `${retroceso * 100}%`;
     poner(mandoEfecto.valor, quiere.retroceso ? `${Math.round(quiere.retroceso * 100)} %` : 'Sin');
     poner(mandoFuerza.valor, `${coma(redondo(quiere.fuerza * 100, 10), 1)} %`);
-    poner(velocidad, `${coma(velocidadDe(quiere.fuerza), 1)} m/s`);
+    poner(velocidad, tirada[2] ? `antes ${coma(tirada[2] / 10, 1)}` : `${coma(velocidadDe(quiere.fuerza), 1)} m/s`);
     poner(verAlza.valor, `${coma(quiere.alza, 1)}°`);
     poner(verGiro.valor, `${coma(Math.abs(quiere.giro), 1)}°${lado(quiere.giro)}`);
     poner(ayuda, apuntado ? 'Tira de la barra y suelta' : 'Arrastra para apuntar');

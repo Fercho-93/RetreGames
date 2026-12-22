@@ -1,5 +1,7 @@
 /* Lo común a todas las partidas está en nucleo/escena.css. */
 .petanca .datos span:nth-child(2) { padding-right: 8px; border-right: 1.5px solid rgb(74 56 44 / .25); }
+/* Sitio para «antes 45,1»: si el papel cambia de ancho, la barra se corre. */
+.petanca .fuerza .valor { min-width: 84px; }
 /* La flecha cae hacia donde baja el terreno. */
 .petanca .veleta { rotate: 22deg; }
 .petanca .veleta.izda { rotate: 158deg; }
