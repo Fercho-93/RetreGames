@@ -3,7 +3,7 @@ import {
   CORAL, TINTA, animar, arrastrar, calma, coma, crear, elegir, lado, laminas, largo, limitar, mezclar, montarEscena, montarTablero, papel, poner, redondo,
 } from '../../nucleo/escena.ts';
 import { sonidos } from '../../nucleo/sonido.ts';
-import urlAzotea from './arte/azotea.webp';
+import urlPaisaje from './arte/paisaje.webp';
 import urlGlobos from './arte/globos.webp';
 import urlHorqueta from './arte/horqueta.webp';
 import urlRopa from './arte/ropa.webp';
@@ -60,13 +60,13 @@ const CHORROS = Array.from({ length: 11 }, (_, i) => ({ x: (i * 0.618 + 0.2) % 1
 let arte: Record<'azotea' | 'globos' | 'horqueta' | 'ropa' | 'vecino', HTMLImageElement>;
 export async function montar(): Promise<void> {
   await montarEscena();
-  const [azotea, globos, horqueta, ropa, vecino] = await laminas(urlAzotea, urlGlobos, urlHorqueta, urlRopa, urlVecino) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
+  const [azotea, globos, horqueta, ropa, vecino] = await laminas(urlPaisaje, urlGlobos, urlHorqueta, urlRopa, urlVecino) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
   arte = { azotea, globos, horqueta, ropa, vecino };
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const condiciones = crearCondiciones(op.semilla), { globos, ropa, viento } = condiciones, jugadas: Jugada[] = [];
-  const tablero = montarTablero(caja, 'tirachinas', urlAzotea, op, TIRADAS, ['Altura', 'Dirección'], true);
+  const tablero = montarTablero(caja, 'tirachinas', urlPaisaje, op, TIRADAS, ['Altura', 'Dirección'], true);
   const { raiz, columna, datos, punteria, lecturas: [verAlza, verGiro], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
   const c = lienzo.getContext('2d', { alpha: false })!, familia = letra.slice(letra.indexOf('px') + 3);

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   ALTURA_MAXIMA, ALTURA_MINIMA, ALZA_MAXIMA, GIRO_MAXIMO, GRAVEDAD, PASO, PUNTOS_MAXIMOS, PUNTOS_OMBLIGO, TIRADAS, VELOCIDAD,
   anotar, crearCondiciones, desvio, direccion, pulso, puntuar, simular, vientoA, volar, type Condiciones, type Jugada,
-} from '../src/minijuegos/barrigon/reglas.ts';
+} from '../src/minijuegos/arco/reglas.ts';
 
 const CALMA: Condiciones = { distancia: 8, viento: 0 };
 

@@ -4,7 +4,7 @@ import { sonarEnSilencio, sonidoActivo, sonidos } from '../../nucleo/sonido.ts';
 import urlCabra from './arte/cabra.webp';
 import urlListon from './arte/liston.webp';
 import urlMaza from './arte/maza.webp';
-import urlQuiosco from './arte/quiosco.webp';
+import urlPaisaje from './arte/paisaje.webp';
 import urlTeclas from './arte/teclas.webp';
 import './estilo.css';
 import {
@@ -45,13 +45,13 @@ interface Suelta { x: number; y: number; vx: number; vy: number; t: number; colo
 let arte: Record<'quiosco' | 'cabra' | 'teclas' | 'maza' | 'liston', HTMLImageElement>;
 export async function montar(): Promise<void> {
   await montarEscena();
-  const [quiosco, cabra, teclas, maza, liston] = await laminas(urlQuiosco, urlCabra, urlTeclas, urlMaza, urlListon) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
+  const [quiosco, cabra, teclas, maza, liston] = await laminas(urlPaisaje, urlCabra, urlTeclas, urlMaza, urlListon) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
   arte = { quiosco, cabra, teclas, maza, liston };
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const programa = crearPrograma(op.semilla), jugadas: Jugada[] = [];
-  const tablero = montarTablero(caja, 'xilofono', urlQuiosco, op, CANCIONES_QUE_CUENTAN, ['Notas', 'Compás']);
+  const tablero = montarTablero(caja, 'xilofono', urlPaisaje, op, CANCIONES_QUE_CUENTAN, ['Notas', 'Compás']);
   const { raiz, columna, datos, punteria, lecturas: [verNotas, verCompas], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
   sonarEnSilencio(true);
@@ -196,7 +196,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     if (entera) {
       sonidos.fanfarria();
       if (!calma) for (let n = 0; n < 8; n++) soltar(n, 3);
-    } else sonidos.balido();
+    } else sonidos.fallo();
     pasar('golpe');
   }
 

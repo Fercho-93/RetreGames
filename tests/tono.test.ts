@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALTURAS, COSTE, PERDIDA, PUNTOS_MAXIMOS, centesimasPorPunto, crearPrograma, frecuencia, nombreDe, puntosDe, puntuar, valorar, type Canto } from '../src/minijuegos/gallo/reglas.ts';
+import { ALTURAS, COSTE, PERDIDA, PUNTOS_MAXIMOS, centesimasPorPunto, crearPrograma, frecuencia, nombreDe, puntosDe, puntuar, valorar, type Canto } from '../src/minijuegos/tono/reglas.ts';
 
 test('las alturas están afinadas: el La es 440 y cada octava dobla', () => {
   assert.ok(Math.abs(frecuencia(900) - 440) < 1e-9);

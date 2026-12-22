@@ -13,7 +13,7 @@ async function cargar(): Promise<void> {
 export const tirachinasJuego: Minijuego = {
   id: 'tirachinas',
   version: 2,
-  nombre: 'Guerra de Azoteas',
+  nombre: 'Tirachinas',
   categoria: 'Puntería',
   resumen: 'Revienta con el tirachinas los globos de agua del vecino.',
   instrucciones: [

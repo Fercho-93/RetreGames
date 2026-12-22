@@ -5,7 +5,7 @@ import {
 import { sonidos } from '../../nucleo/sonido.ts';
 import urlBola from './arte/bola.webp';
 import urlBoliche from './arte/boliche.webp';
-import urlParque from './arte/parque.webp';
+import urlPaisaje from './arte/paisaje.webp';
 import './estilo.css';
 import {
   ALZA_MAXIMA, ALZA_MINIMA, BOLA, BOLICHE, FUERZA_MINIMA, GIRO_MAXIMO, PASO, PEGADA, PISTA, SUELOS, TIRADAS, anotar, crearCondiciones, desvio,
@@ -49,13 +49,13 @@ const suave = (k: number) => k * k * (3 - 2 * k);
 let arte: Record<'parque' | 'bola' | 'boliche', HTMLImageElement>;
 export async function montar(): Promise<void> {
   await montarEscena();
-  const [parque, bola, boliche] = await laminas(urlParque, urlBola, urlBoliche) as [HTMLImageElement, HTMLImageElement, HTMLImageElement];
+  const [parque, bola, boliche] = await laminas(urlPaisaje, urlBola, urlBoliche) as [HTMLImageElement, HTMLImageElement, HTMLImageElement];
   arte = { parque, bola, boliche };
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const condiciones = crearCondiciones(op.semilla), { boliche: sitio, suelo, caida } = condiciones, jugadas: Jugada[] = [];
-  const tablero = montarTablero(caja, 'petanca', urlParque, op, TIRADAS, ['Inclinación', 'Giro']);
+  const tablero = montarTablero(caja, 'petanca', urlPaisaje, op, TIRADAS, ['Inclinación', 'Giro']);
   const { raiz, columna, datos, punteria, lecturas: [verAlza, verGiro], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
   const c = lienzo.getContext('2d', { alpha: false })!;

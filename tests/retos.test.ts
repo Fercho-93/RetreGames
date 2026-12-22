@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import type { Minijuego } from '../src/nucleo/contrato.ts';
 import { aEnlace, desdeEnlace, diaDeHoy, juntarMarcas, puestoDe, vencido, type Reto } from '../src/nucleo/retos.ts';
 
-const juegos = [{ id: 'barrigon', version: 1, puntosMaximos: 1200 }] as Minijuego[];
+const juegos = [{ id: 'arco', version: 1, puntosMaximos: 1200 }] as Minijuego[];
 const marca = (n: number, puntos: number, nombre = `J${n}`) => ({ id: n.toString(16).padStart(16, '0'), nombre, puntos });
 const reto = (marcas = [marca(1, 640, 'Iñaki Peña')]): Reto =>
-  ({ id: 'a'.repeat(16), juego: 'barrigon', version: 1, semilla: 4294967295, creado: 1_000_000, marcas });
+  ({ id: 'a'.repeat(16), juego: 'arco', version: 1, semilla: 4294967295, creado: 1_000_000, marcas });
 
 test('un reto va y vuelve por el enlace, también dentro de un mensaje', () => {
   const enlace = aEnlace(reto(), 'https://ejemplo.es/');

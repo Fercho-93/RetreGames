@@ -1,7 +1,7 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
 import { CORAL, TINTA, animar, arrastrar, calma, coma, crear, elegir, laminas, limitar, mezclar, montarEscena, montarTablero, papel, poner } from '../../nucleo/escena.ts';
 import { crearCoro, despertarSonido, sonarEnSilencio, sonidoDormido, sonidos } from '../../nucleo/sonido.ts';
-import urlCorral from './arte/corral.webp';
+import urlPaisaje from './arte/paisaje.webp';
 import urlGallo from './arte/gallo.webp';
 import urlGorrion from './arte/gorrion.webp';
 import './estilo.css';
@@ -49,13 +49,13 @@ interface Gorrion { sitio: number; mira: number; x: number; y: number; vx: numbe
 let arte: Record<'corral' | 'gallo' | 'gorrion', HTMLImageElement>;
 export async function montar(): Promise<void> {
   await montarEscena();
-  const [corral, gallo, gorrion] = await laminas(urlCorral, urlGallo, urlGorrion) as [HTMLImageElement, HTMLImageElement, HTMLImageElement];
+  const [corral, gallo, gorrion] = await laminas(urlPaisaje, urlGallo, urlGorrion) as [HTMLImageElement, HTMLImageElement, HTMLImageElement];
   arte = { corral, gallo, gorrion };
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const programa = crearPrograma(op.semilla), jugadas: Jugada[] = [], coro = crearCoro();
-  const tablero = montarTablero(caja, 'gallo', urlCorral, op, NOTAS_QUE_CUENTAN, ['Tu tono', 'Nota']);
+  const tablero = montarTablero(caja, 'gallo', urlPaisaje, op, NOTAS_QUE_CUENTAN, ['Tu tono', 'Nota']);
   const { raiz, columna, datos, lecturas: [verTono, verNota], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
   const c = lienzo.getContext('2d', { alpha: false })!;
@@ -172,7 +172,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     }
     if (lejos <= CLAVADA * 2) sonidos.fanfarria();
     else if (lejos > 250) {
-      sonidos.cacareo();
+      sonidos.fallo();
       gorriones.forEach((g, i) => { g.vuela = true; g.vx = (i - 1) * 90 + 40; g.vy = -150 - i * 30; });
     }
   }

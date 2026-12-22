@@ -13,7 +13,7 @@ async function cargar(): Promise<void> {
 export const petancaJuego: Minijuego = {
   id: 'petanca',
   version: 2,
-  nombre: 'Petanca de Jubilados',
+  nombre: 'Petanca',
   categoria: 'Puntería',
   resumen: 'Arrima la bola al boliche mientras te juzga el barrio.',
   instrucciones: [

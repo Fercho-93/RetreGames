@@ -10,10 +10,10 @@ async function cargar(): Promise<void> {
   modulo = m;
 }
 
-export const galloJuego: Minijuego = {
-  id: 'gallo',
+export const tonoJuego: Minijuego = {
+  id: 'tono',
   version: 1,
-  nombre: 'Soltar un Gallo',
+  nombre: 'Afinar de Oído',
   categoria: 'Oído',
   resumen: 'El gallo canta una nota y tú la clavas de oído.',
   instrucciones: [

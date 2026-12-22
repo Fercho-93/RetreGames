@@ -11,10 +11,10 @@ async function cargar(): Promise<void> {
   modulo = m;
 }
 
-export const barrigonJuego: Minijuego = {
-  id: 'barrigon',
-  version: 7,
-  nombre: 'Tiro al Barrigón',
+export const arcoJuego: Minijuego = {
+  id: 'arco',
+  version: 1,
+  nombre: 'Tiro con Arco',
   categoria: 'Puntería',
   resumen: 'Clávale un desatascador en el ombligo.',
   instrucciones: [

@@ -13,7 +13,7 @@ async function cargar(): Promise<void> {
 export const xilofonoJuego: Minijuego = {
   id: 'xilofono',
   version: 2,
-  nombre: 'La Cabra Maestra',
+  nombre: 'Xilófono',
   categoria: 'Memoria',
   resumen: 'Repite la canción al xilófono, cada vez más larga.',
   instrucciones: [
