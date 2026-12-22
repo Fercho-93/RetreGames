@@ -58,7 +58,7 @@ export async function montar(): Promise<void> {
 /** El paisaje mide 720 × 1280, con el horizonte a 520, y se mira desde 80 cm por detrás del arco y 29 por encima. */
 const ANCHO = 720, ALTO = 1280, HORIZONTE = 520, CENTRO = 373, ATRAS = 0.8, OJO = ALTURA + 0.29;
 /** La diana, en su lámina: puntos por metro y dónde caen su eje y el suelo. */
-const LAMINA = { metro: 560, x: 481, suelo: 1164 };
+const LAMINA = { metro: 760, x: 653, suelo: 1600 };
 
 function encuadrar(w: number, h: number) {
   const s = Math.max(w / 2 / (ANCHO - CENTRO), h / ALTO), y0 = (h - ALTO * s) * 0.4, horizonte = y0 + HORIZONTE * s;
@@ -76,6 +76,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   crear('', datos, 'span').textContent = `${lejos} m`;
   crear('veleta', datos, 'span').style.transform = viento < 0 ? 'scaleX(-1)' : '';
   crear('', datos, 'span').textContent = `${coma(Math.abs(viento))} m/s`;
+
+  // «antes 0,44° dcha.» no cabe en la mitad de la columna.
+  punteria.style.width = 'max-content';
 
   let vista: ReturnType<typeof encuadrar>, ppp = 1;
   function medir(): void {
@@ -96,7 +99,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const quiere = { giro: 0, alza: 6, tension: 0 };
   let tension = 0, aguante = 0, crujido = 0, llega = 0;
   let vuelo: Vuelo | null = null, ficha = 0, aviso: string[] = [], estela = 0, clavadas: Clavada[] = [];
-  let zoom = 0, vibra = 9, fuerzaSuelta = 0, apuntado = false;
+  let zoom = 0, arrima = 0, vibra = 9, fuerzaSuelta = 0, apuntado = false;
 
   function pasar(e: Estado): void { estado = e; t = 0; }
 
@@ -187,17 +190,19 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     return seMueve();
   };
 
-  let desde = { ...quiere }, recorrido = 1;
+  let desde = { ...quiere, tiro }, recorrido = 1;
   const quedaGiro = firme(0.08), quedaAlza = firme(0.08), quedaFuerza = firme(0.02);
   arrastrar(lienzo, signal, puede, {
-    empezar: () => { desde = { ...quiere }; quedaGiro.empezar(quiere.giro); quedaAlza.empezar(quiere.alza); },
+    empezar: () => { desde = { ...quiere, tiro }; quedaGiro.empezar(quiere.giro); quedaAlza.empezar(quiere.alza); },
     llevar: (dx, dy) => {
+      // Un dedo que venía apuntando desde antes del tiro ya no manda: daría un salto.
+      if (desde.tiro !== tiro) return;
       quedaGiro.llevar(quiere.giro = redondo(limitar(desde.giro + dx * GRADOS, -GIRO_MAXIMO, GIRO_MAXIMO), 50));
       quedaAlza.llevar(quiere.alza = redondo(limitar(desde.alza - dy * GRADOS, ALZA_MINIMA, ALZA_MAXIMA), 50));
       if (Math.hypot(dx, dy) > 30) apuntado = true;
     },
     acabar: () => {
-      if (!seMueve()) return;
+      if (!seMueve() || desde.tiro !== tiro) return;
       quiere.giro = quedaGiro.acabar(quiere.giro);
       quiere.alza = quedaAlza.acabar(quiere.alza);
     },
@@ -231,7 +236,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
     if (estado === 'tensa') {
       tension = limitar(quiere.tension, tension - dt * 4, tension + dt * 3);
-      if (tension >= TENSION_MINIMA) aguante += dt;
+      aguante += dt;
       if (tension < crujido) crujido = tension;
       if (tension - crujido > 0.09) { crujido = tension; sonidos.crujido(tension); }
     } else if (estado === 'lista') tension = Math.max(0, tension - dt * 5);
@@ -245,8 +250,10 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
     if (seMueve()) estela = Math.max(0, estela - dt / 1.3);
     ficha = estado === 'golpe' || estado === 'vuela' || (estado === 'lista' && t < 2) ? 1 : Math.max(0, ficha - dt * 4);
-    const cerca = estado === 'golpe' || (estado === 'vuela' && !calma) ? 1 : 0;
-    zoom = calma ? cerca : zoom + (cerca - zoom) * (1 - Math.exp(-dt * (cerca ? 5 : 7)));
+    // En el vuelo cabe el papel entero, y al dar se arrima hasta el golpe, sin perder de vista el centro. Si acaba en la hierba, se aparta para verla.
+    const cerca = (estado === 'golpe' && vuelo!.donde !== 'suelo') || (estado === 'vuela' && !calma) ? 1 : 0, llegar = (v: number, a: number, prisa: number) => calma ? a : v + (a - v) * (1 - Math.exp(-dt * prisa));
+    zoom = llegar(zoom, cerca, cerca ? 5 : 7);
+    arrima = llegar(arrima, estado === 'golpe' ? 1 : 0, cerca ? 6 : 7);
   }
 
   // ---- Dibujo ----
@@ -328,38 +335,29 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.globalAlpha = 1;
   }
 
-  /** La diana, y encima la bandera de reglamento: cuelga con poco viento y se tiende con mucho. */
   function blanco(): void {
-    const e = vista.escala(lejos), k = e / LAMINA.metro, [x, y] = P({ x: 0, y: 0, z: lejos }), mastil = y - 2.62 * e, cae = Math.atan2(4, viento ** 2), lejosX = Math.cos(cae) * 0.36 * e * Math.sign(viento), abajo = Math.sin(cae) * 0.36 * e;
-    c.lineWidth = Math.max(1, 0.018 * e); c.strokeStyle = '#6b4a2c';
-    c.beginPath(); c.moveTo(x, y - 1.9 * e); c.lineTo(x, mastil); c.stroke();
-    const onda = (f: number) => calma ? 0 : Math.sin(reloj * (3 + Math.abs(viento) * 1.6) - f * 5) * 0.035 * e * f;
-    c.fillStyle = CORAL;
-    c.beginPath();
-    for (let i = 0; i <= 8; i++) c.lineTo(x + lejosX * i / 8, mastil + abajo * i / 8 + onda(i / 8));
-    for (let i = 8; i >= 0; i--) c.lineTo(x + lejosX * i / 8, mastil + abajo * i / 8 + onda(i / 8) + 0.24 * e * (1 - i / 14));
-    c.fill();
+    const k = vista.escala(lejos) / LAMINA.metro, [x, y] = P({ x: 0, y: 0, z: lejos });
     c.drawImage(diana, x - LAMINA.x * k, y - LAMINA.suelo * k, diana.width * k, diana.height * k);
   }
 
-  function pintarEstela(hasta: number): void {
+  function pintarEstela(hasta: number, k: number): void {
     const { camino } = vuelo!;
     c.lineCap = 'butt';
     for (let i = 3; i <= hasta; i += 3) {
       const p = camino[i]!.p, viejo = (hasta - i) / camino.length;
       c.strokeStyle = `rgb(255 250 232 / ${estela * 0.55 * Math.max(0, 1 - viejo * 1.3)})`;
-      c.lineWidth = limitar(vista.escala(p.z) * 0.012, 1, 4);
+      c.lineWidth = limitar(vista.escala(p.z) * 0.012, 1.5 / k, 4 / k);
       c.beginPath(); c.moveTo(...P(camino[i - 3]!.p)); c.lineTo(...P(p)); c.stroke();
     }
   }
 
-  /** A donde se mira por encima de la punta. Si queda fuera del cuadro, una flecha dice por dónde. */
+  /** A donde se mira por encima de la punta. Si queda fuera del cuadro, una cuña en el borde dice por dónde. */
   function pintarMira(giro: number, alza: number): void {
-    const [x, y] = P(mira(giro, alza, lejos)), arriba = datos.getBoundingClientRect().bottom - raiz.getBoundingClientRect().top + 16, fuera = y < arriba;
+    const [mx, my] = P(mira(giro, alza, lejos)), x = limitar(mx, 18, vista.w - 18), y = Math.max(my, datos.offsetTop + datos.offsetHeight + 18), hacia = x === mx && y === my ? null : Math.atan2(my - y, mx - x);
     for (const [ancho, color] of [[4, 'rgb(60 42 28 / .75)'], [1.8, '#fff6dc']] as const) {
       c.lineWidth = ancho; c.strokeStyle = color; c.lineCap = c.lineJoin = 'round';
       c.beginPath();
-      if (fuera) { c.moveTo(x - 9, arriba + 9); c.lineTo(x, arriba); c.lineTo(x + 9, arriba + 9); } else {
+      if (hacia !== null) for (const g of [2.4, 0, -2.4]) c.lineTo(x + (g ? 13 * Math.cos(hacia + g) : 0), y + (g ? 13 * Math.sin(hacia + g) : 0)); else {
         c.arc(x, y, 9, 0, 7);
         for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { c.moveTo(x + i * 6, y + j * 6); c.lineTo(x + i * 13, y + j * 13); }
         c.moveTo(x, y); c.lineTo(x, y + 0.01);
@@ -370,12 +368,13 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   /** El mismo vuelo visto de lado y a escala, y qué corregir. */
   function perfil(hasta: number): void {
-    const ancho = 256, alto = 96, m = (ancho - 40) / (lejos + 3), { camino } = vuelo!, X = (z: number) => 18 + z * m, Y = (y: number) => alto - 13 - y * m;
+    const ancho = Math.min(256, vista.w - 12), alto = 96, { camino } = vuelo!, m = Math.min((ancho - 40) / (lejos + 3), (alto - 60) / Math.max(...camino.map(e => e.p.y))), X = (z: number) => 18 + z * m, Y = (y: number) => alto - 13 - y * m;
     c.save();
     c.setTransform(ppp, 0, 0, ppp, 0, 0);
     c.translate((vista.w - ancho) / 2, punteria.offsetTop - alto - 8);
     c.globalAlpha = ficha * 0.95;
     papel(c, ancho, alto);
+    c.beginPath(); c.rect(0, 0, ancho, alto); c.clip();
     c.fillStyle = '#a9be6c'; c.fillRect(0, Y(0), ancho, alto);
     c.lineCap = 'round';
     const inclina = (y: number) => X(lejos + (y - DIANA.y) * Math.tan(DIANA.inclina));
@@ -398,11 +397,11 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.restore();
   }
 
-  /** Lo que se acerca el encuadre para ver el golpe: hasta que el papel ocupa tres cuartos del ancho. */
+  /** Lo que se acerca el encuadre para ver el golpe. */
   let acerca = 1;
   function pintar(): void {
-    const { w, h, s, x0, y0 } = vista, de = P({ x: 0, y: DIANA.y, z: lejos });
-    acerca = Math.min(w * 0.75, h * 0.4) / (2 * DIANA.radio * vista.escala(lejos));
+    const { w, h, s, x0, y0 } = vista, de = P({ x: 0, y: DIANA.y, z: lejos }), dio = vuelo?.puntos ? Math.hypot(vuelo.dx, vuelo.dy) : 1;
+    acerca = Math.min(w * 0.375, h * 0.2) / mezclar(DIANA.radio, limitar(dio * 1.2, 0.28, DIANA.radio), arrima) / vista.escala(lejos);
     const k = 1 + zoom * (acerca - 1), ax = mezclar(de[0], w / 2, zoom), ay = mezclar(de[1], h * 0.45, zoom);
     c.setTransform(ppp * k, 0, 0, ppp * k, ppp * (ax - de[0] * k), ppp * (ay - de[1] * k));
     c.drawImage(paisaje, x0, y0, ANCHO * s, ALTO * s);
@@ -424,8 +423,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     for (const f of clavadas) if (detras(f.p.z)) clavar(f);
     if (enVuelo && detras(enVuelo.p.z)) suelta();
     blanco();
+    if (vuelo && estela > 0 && estado !== 'suelta') pintarEstela(i, k);
     for (const f of clavadas) if (!detras(f.p.z)) clavar(f);
-    if (vuelo && estela > 0 && estado !== 'suelta') pintarEstela(i);
     if (enVuelo && !detras(enVuelo.p.z)) suelta();
 
     const p = estado === 'tensa' || estado === 'suelta' ? pulso(aguante, tension) : { giro: 0, alza: 0, fuerza: 0 };
@@ -450,7 +449,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       const [x, y] = P(ultima.p);
       premio.style.left = `${ax + (x - de[0]) * k}px`;
       // Por encima de la flecha, que no tape el golpe.
-      premio.style.top = `${ay + (y - de[1]) * k - 74}px`;
+      premio.style.top = `${Math.max(h * 0.2, ay + (y - de[1]) * k - 170)}px`;
     }
   }
 

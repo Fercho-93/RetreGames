@@ -130,7 +130,7 @@ test('el desvío dice cuánto y hacia dónde, también cuando no llega', () => {
   const [giro, alza, ...resto] = apuntar(CALMA), a = (dg: number, da: number) => desvio(simular(CALMA, [giro + dg * 100, alza + da * 100, ...resto]), 40);
   assert.ok(Math.abs(a(1, 0).x - 0.7) < 0.06 && Math.abs(a(1, 0).y) < 0.02);
   assert.ok(Math.abs(a(0, 0.5).y - 0.34) < 0.05 && Math.abs(a(0, 0.5).x) < 0.02);
-  assert.ok(a(4, 0).x > 2.5 && a(4, 0).corta === 0);
+  assert.ok(a(2.5, 0).x > 1.6 && a(2.5, 0).corta === 0);
   assert.ok(desvio(simular(CALMA, anotar(0, 5, 0.4, 0)), 40).corta > 10);
 });
 
@@ -169,7 +169,7 @@ test('vale la mejor de las tres tiradas, y se recalcula con la semilla', () => {
 });
 
 test('una jugada trucada no pasa de los límites ni rompe el recuento', () => {
-  assert.deepEqual(anotar(999, -999, 50, -3), [600, -200, 1000, 0]);
+  assert.deepEqual(anotar(999, -999, 50, -3), [300, -200, 1000, 0]);
   const puntos = puntuar(3, [[], [NaN, NaN, NaN, NaN], [1e9, 1e9, 1e9, 1e9, 1e9], [-1e9, 0, 0, Infinity]]);
   assert.ok(Number.isInteger(puntos) && puntos >= 0 && puntos <= PUNTOS_MAXIMOS);
   assert.ok(puntuar(3, Array(50).fill(apuntar(crearCondiciones(3)))) <= PUNTOS_MAXIMOS);
@@ -183,4 +183,10 @@ test('lo que dice que hay que mover cada mando lleva la flecha al centro', () =>
     assert.ok(v.puntos >= 980, `${distancia} ${g} ${a}: ${v.puntos}`);
   }
   assert.equal(corregir({ distancia: 50, viento: 0 }, [0, 0, 400, 1500]), null);
+});
+
+test('un tirón rápido no es repetible: 20 ms de más o de menos lo sacan del oro', () => {
+  const [g, a] = centrar(CALMA, (x, y) => simular(CALMA, anotar(x, y, 1, 0.13))), rapido = [0.11, 0.15].map(s => simular(CALMA, anotar(g, a, 1, s)).puntos);
+  const [gc, ac] = centrar(CALMA, (x, y) => simular(CALMA, anotar(x, y, 0.8, 1.5))), sereno = [1.48, 1.52].map(s => simular(CALMA, anotar(gc, ac, 0.8, s)).puntos);
+  assert.ok(Math.max(...rapido) < 900 && Math.min(...sereno) > 1050, `${rapido} ${sereno}`);
 });

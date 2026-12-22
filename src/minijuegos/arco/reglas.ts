@@ -30,7 +30,8 @@ export const SUELTA = ((Math.PI / 2) * RECORRIDO) / VELOCIDAD;
 export const ALTURA = 1.5;
 /** Por debajo de esta tensión la flecha no sale. */
 export const TENSION_MINIMA = 0.4;
-export const GIRO_MAXIMO = 6, ALZA_MINIMA = -2, ALZA_MAXIMA = 20;
+/** Con el peor viento basta con grado y medio de giro. */
+export const GIRO_MAXIMO = 3, ALZA_MINIMA = -2, ALZA_MAXIMA = 20;
 
 export interface Flecha { masa: number; largo: number; radio: number; inercia: number; freno: number; empuje: number; endereza: number }
 /**
@@ -71,15 +72,15 @@ export function mira(giro: number, alza: number, distancia: number): Punto {
 }
 
 /**
- * El brazo se asienta en el primer segundo, deriva despacio y acaba cansándose. Cerca del tope tiembla.
+ * El tirón sacude el arco, el brazo se asienta en un segundo, deriva despacio y acaba cansándose. Cerca del tope tiembla.
  * La mano de la cuerda tampoco está quieta: cede o tira medio punto, y con poca fuerza eso pesa más en la caída.
  */
 export function pulso(s: number, tension: number): { giro: number; alza: number; fuerza: number } {
   const asienta = 1 + 1.5 * Math.exp(-s / 0.5), cansa = Math.max(0, Math.min(1, (s - 6 + 2.5 * tension) / 3));
-  const deriva = (0.03 + 0.2 * tension ** 4) * asienta, temblor = 0.1 * tension ** 6 + 0.12 * tension * cansa;
+  const sacude = 0.7 * tension * Math.exp(-s / 0.28), deriva = (0.03 + 0.2 * tension ** 4) * asienta, temblor = 0.1 * tension ** 6 + 0.12 * tension * cansa;
   return {
-    giro: deriva * (Math.sin(s * 1.9) * 0.6 + Math.sin(s * 3.1 + 1) * 0.4) + temblor * Math.sin(s * 57) * Math.cos(s * 5.3),
-    alza: deriva * (Math.sin(s * 1.5 + 2) * 0.7 + Math.sin(s * 3.7) * 0.3) + temblor * Math.sin(s * 53 + 1) * Math.cos(s * 4.1),
+    giro: deriva * (Math.sin(s * 1.9) * 0.6 + Math.sin(s * 3.1 + 1) * 0.4) + temblor * Math.sin(s * 57) * Math.cos(s * 5.3) + sacude * Math.sin(s * 41 + 2),
+    alza: deriva * (Math.sin(s * 1.5 + 2) * 0.7 + Math.sin(s * 3.7) * 0.3) + temblor * Math.sin(s * 53 + 1) * Math.cos(s * 4.1) + sacude * Math.cos(s * 37),
     fuerza: 0.006 * asienta * (Math.sin(s * 2.3 + 0.5) * 0.6 + Math.sin(s * 4.3) * 0.4) - 0.012 * cansa,
   };
 }
