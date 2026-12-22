@@ -15,6 +15,7 @@ function arrimar(t: Condiciones, alza = 25, retroceso = 0, aguante = 0.5): Jugad
   let giro = 0, fuerza = 0.5;
   for (let i = 0; i < 50; i++) {
     const { largo, lado } = desvio(simular(t, anotar(giro, alza, fuerza, retroceso, aguante)), t);
+    if (Math.hypot(largo, lado) < 0.02) break;
     fuerza = Math.max(0.05, Math.min(1, fuerza - largo * 0.04));
     giro -= lado * 180 / Math.PI / t.boliche.z * 0.6;
   }
@@ -76,6 +77,17 @@ test('si pega al boliche se lo lleva por delante, y se mide donde acaba', () => 
   assert.ok(v.camino[choque.i + 1]!.v.z > v.camino[choque.i - 1]!.v.z * 0.9);
 });
 
+test('pasarse de fuerza en línea recta no se perdona: el boliche se escapa en vez de ir empujado', () => {
+  for (const suelo of ['tierra', 'gravilla', 'arena'] as Suelo[]) {
+    // La fuerza que la deja justo tocando, y luego algo más.
+    let justa = 0, sobra = 1;
+    for (let i = 0; i < 24; i++) { const f = (justa + sobra) / 2; if (fin({ ...SOLA, suelo }, 0, 25, f).p.z < 8 - 2 * Math.sqrt(BOLA * BOLICHE)) justa = f; else sobra = f; }
+    const t = { ...LLANO, suelo }, a = (mas: number, giro = 0) => lanzar(giro, 25, justa + mas, 0, t).puntos;
+    assert.ok(a(0) >= 99, `${suelo} ${a(0)}`);
+    for (const mas of [0.02, 0.03, 0.05, 0.08, 0.12]) assert.ok(a(mas) < 98 && a(mas, 0.2) < 93, `${suelo} ${mas} ${a(mas)} ${a(mas, 0.2)}`);
+  }
+});
+
 test('las tablas la devuelven si va baja, y por encima se va fuera y no puntúa', () => {
   const baja = lanzar(0, 8, 1, 0, { ...SOLA, suelo: 'tierra' }), alta = lanzar(12, 45, 1, 0, { ...SOLA, boliche: { x: 1.9, z: 9 } });
   assert.ok(baja.sucesos.some(s => s.tipo === 'tabla') && !baja.fuera && baja.camino.at(-1)!.p.z < PISTA.fondo);
@@ -102,7 +114,7 @@ test('con cualquier semilla se puede arrimar, y hay más de una manera', () => {
       const j = arrimar(t, alza, retro);
       // Lo que se consigue con los pasos que dan los mandos: medio por ciento de fuerza y décimas de grado.
       let mejor = 0;
-      for (let f = -4; f <= 4; f++) for (let g = -4; g <= 4; g++) mejor = Math.max(mejor, simular(t, anotar(Math.round(j[0] / 10 + g) / 10, alza, Math.round(j[2] / 5 + f) / 200, retro, 0.5)).puntos);
+      for (let f = -4; f <= 4 && mejor < 88; f++) for (let g = -4; g <= 4 && mejor < 88; g++) mejor = Math.max(mejor, simular(t, anotar(Math.round(j[0] / 10 + g) / 10, alza, Math.round(j[2] / 5 + f) / 200, retro, 0.5)).puntos);
       assert.ok(mejor >= 88, JSON.stringify({ semilla, alza, mejor, t, j }));
       assert.ok(Math.abs(j[0]) < GIRO_MAXIMO * 90 && j[2] > 90 && j[2] < 1000, JSON.stringify({ semilla, j }));
     }

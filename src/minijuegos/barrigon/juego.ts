@@ -13,7 +13,7 @@ async function cargar(): Promise<void> {
 
 export const barrigonJuego: Minijuego = {
   id: 'barrigon',
-  version: 6,
+  version: 7,
   nombre: 'Tiro al Barrigón',
   categoria: 'Puntería',
   resumen: 'Clávale un desatascador en el ombligo.',

@@ -59,6 +59,17 @@ test('la altura del arco cuenta por su lado: sube el tiro lo mismo que sube el a
   assert.ok(apuntar(CALMA, 1, 0.5, ALTURA_MINIMA)[1] > apuntar(CALMA, 1, 0.5, ALTURA_MAXIMA)[1] + 200);
 });
 
+test('el golpe se cuenta donde toca, no donde acaba el paso: subir un pelo la puntería sube un pelo el golpe', () => {
+  const [giro, alza] = apuntar(CALMA), dy = Array.from({ length: 80 }, (_, i) => volar(giro / 100, alza / 100 - 0.6 + i * 0.02, 1, 1.6, CALMA)).map(v => {
+    const { p } = v.camino.at(-1)!;
+    assert.ok(v.donde !== 'suelo' && Math.abs(p.y - 1.634 - v.dy) < 1e-9 && p.z >= CALMA.distancia - 1e-9);
+    if (v.donde === 'ombligo') assert.ok(p.z < CALMA.distancia + 0.012, `${p.z}`);
+    return v.dy;
+  });
+  // Dos centésimas de grado son unos tres milímetros a ocho metros. Antes había saltos de más de un centímetro hacia atrás.
+  for (let i = 1; i < dy.length; i++) assert.ok(dy[i]! > dy[i - 1]! && dy[i]! - dy[i - 1]! < 0.006, `${i} ${dy[i]! - dy[i - 1]!}`);
+});
+
 test('una flecha lenta y alta sufre más el viento que una rápida y tensa', () => {
   assert.ok(vientoA(4, 3) > vientoA(1.6, 3) && vientoA(1.6, 3) === 3 && vientoA(0.2, 3) < 3);
   const t = { distancia: 10, viento: 3 };

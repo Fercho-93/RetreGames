@@ -24,6 +24,8 @@ import {
 
 /** Grados que gira la puntería por punto de dedo, y lo que quedan los ojos por encima del arco. */
 const GRADOS = 0.05, OJOS = 0.29;
+/** Puntos de dedo, como poco, para tensar del todo: en pantallas bajas el carril mide la mitad y no dejaría afinar. */
+const TIRON = 190;
 
 const FRASES: Record<Donde | 'centro', string[]> = {
   ombligo: ['¡Mi ombligo!', '¡Hasta el fondo!', '¡Eso no es un timbre!'],
@@ -101,7 +103,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   }
 
   function cargar(): void {
-    tension = 0;
+    tension = quiere.tension = 0;
     gesto = 'normal';
     globo.classList.toggle('ver', tiro === 1);
     if (tiro === 1) globo.textContent = '¡Ahora sí que cuenta!';
@@ -122,9 +124,16 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     cargar();
   }
 
+  /** Sin disparar: la cuerda vuelve a su sitio. */
+  function aflojar(): void {
+    quiere.tension = 0;
+    pasar('lista');
+  }
+
   function soltar(): void {
-    tension = redondo(tension, 100);
-    if (tension < TENSION_MINIMA) { pasar('lista'); return; }
+    // Cuenta lo que marca el dedo, aunque el arco aún venga detrás: un tirón rápido vale lo mismo que uno lento.
+    if (quiere.tension < TENSION_MINIMA) { aflojar(); return; }
+    tension = quiere.tension;
     // Se tira con la jugada ya redondeada: así el recálculo da exactamente lo mismo.
     const jugada = anotar(quiere.giro, quiere.alza, tension, aguante, quiere.altura), p = pulso(jugada[3] / 1000, jugada[2] / 1000, jugada[4] / 100);
     giro = quiere.giro + p.giro;
@@ -153,11 +162,11 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   /** Cuánto y hacia dónde ha fallado, para saber qué mando tocar. */
   function explicar(): string {
-    if (vuelo!.donde === 'ombligo') return '¡En todo el ombligo!';
-    const { x, y, corta } = desvio(vuelo!, lejos);
+    // En el ombligo cada centímetro son siete puntos: también se dice hacia dónde queda el centro.
+    const { x, y, corta } = desvio(vuelo!, lejos), desde = vuelo!.donde === 'ombligo' ? 0.015 : 0.03;
     if (corta) return `Se queda corta por ${largo(corta)}`;
-    const alta = Math.abs(y) >= 0.03 ? `${largo(y)} ${y > 0 ? 'alta' : 'baja'}` : '', ladeada = Math.abs(x) >= 0.03 ? `${largo(x)} a la ${x > 0 ? 'derecha' : 'izquierda'}` : '';
-    return [alta, ladeada].filter(Boolean).join(' · ');
+    const alta = Math.abs(y) >= desde ? `${largo(y)} ${y > 0 ? 'alta' : 'baja'}` : '', ladeada = Math.abs(x) >= desde ? `${largo(x)} a la ${x > 0 ? 'derecha' : 'izquierda'}` : '';
+    return [alta, ladeada].filter(Boolean).join(' · ') || '¡En todo el ombligo!';
   }
 
   function impactar(): void {
@@ -196,7 +205,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   /** Un toque tras el golpe pasa ya a la siguiente. */
   const puede = (alTocar: boolean) => {
-    if (alTocar && estado === 'golpe' && t > 0.7 && tiro < TIRADAS) siguiente();
+    if (alTocar && estado === 'golpe' && t > 0.5 && tiro < TIRADAS) siguiente();
     return seMueve();
   };
 
@@ -219,13 +228,15 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   arrastrar(mandoFuerza.zona, signal, puede, {
     empezar: y => {
       // Si empieza muy abajo queda poco sitio: el mismo tirón en menos recorrido.
-      recorrido = limitar(raiz.getBoundingClientRect().bottom - 24 - y, 70, mandoFuerza.carril.clientHeight);
+      recorrido = limitar(raiz.getBoundingClientRect().bottom - 24 - y, 70, Math.max(TIRON, mandoFuerza.carril.clientHeight));
       quiere.tension = aguante = crujido = 0;
       pasar('tensa');
     },
-    llevar: (_, dy) => { quiere.tension = redondo(limitar(dy / recorrido), 100); },
-    acabar: suelta => { if (estado === 'tensa') { if (suelta) soltar(); else pasar('lista'); } },
+    llevar: (_, dy) => { if (estado === 'tensa') quiere.tension = redondo(limitar(dy / recorrido), 200); },
+    acabar: suelta => { if (estado === 'tensa') { if (suelta) soltar(); else aflojar(); } },
   });
+  // Si la aplicación pasa a segundo plano a medio tirar, no se dispara al volver.
+  document.addEventListener('visibilitychange', () => { if (document.hidden && estado === 'tensa') aflojar(); }, { signal });
 
   // ---- Avance ----
 
@@ -526,8 +537,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     mandoFuerza.relleno.style.height = mandoFuerza.pomo.style.top = `${tension * 100}%`;
     mandoAltura.pomo.style.top = arribaDe(altura);
     poner(mandoAltura.valor, `${coma(quiere.altura, 2)} m`);
-    poner(mandoFuerza.valor, `${Math.round(tension * 100)} %`);
-    poner(velocidad, `${coma(tension * VELOCIDAD, 1)} m/s`);
+    poner(mandoFuerza.valor, `${coma(redondo(quiere.tension * 100, 2), 1)} %`);
+    poner(velocidad, `${coma(quiere.tension * VELOCIDAD, 1)} m/s`);
     poner(verAlza.valor, `${coma(quiere.alza, 1)}°`);
     poner(verGiro.valor, `${coma(Math.abs(quiere.giro), 1)}°${lado(quiere.giro)}`);
     poner(ayuda, apuntado ? 'Tira de la barra y suelta' : 'Arrastra para apuntar');

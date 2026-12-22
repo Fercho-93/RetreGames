@@ -65,6 +65,9 @@ function toca(x: number, y: number): boolean {
   });
 }
 
+/** El punto que queda a `f` del camino entre dos. */
+const entre = (a: Punto, b: Punto, f: number): Punto => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f });
+
 const RAD = Math.PI / 180;
 export const direccion = (giro: number, alza: number): Punto => ({
   x: Math.sin(giro * RAD) * Math.cos(alza * RAD), y: Math.sin(alza * RAD), z: Math.cos(giro * RAD) * Math.cos(alza * RAD),
@@ -103,18 +106,24 @@ export function volar(giro: number, alza: number, tension: number, altura: numbe
     e = { p: np, v: nv, d: { x: dx, y: dy, z: Math.sqrt(Math.max(0.01, 1 - dx * dx - dy * dy)) } };
     camino.push(e);
 
-    const x = np.x, y = np.y - BARRIGA.y, lejos = Math.hypot(x, y), hondo = np.z - distancia;
-    const fin = (donde: Donde, puntos = 0): Vuelo => ({ camino, donde, puntos, dx: x, dy: y });
-    if (np.y <= 0.02) return fin('suelo');
+    // En un paso avanza seis centímetros: el golpe se cuenta donde toca, no donde acaba el paso.
+    const x = np.x, hondo = np.z - distancia;
+    const fin = (falta: number, sobra: number, mira: (lejos: number) => [Donde, number?]): Vuelo => {
+      const q = falta > 0 ? entre(p, np, falta / (falta + sobra)) : np, dx = q.x, dy = q.y - BARRIGA.y, [donde, puntos = 0] = mira(Math.hypot(dx, dy));
+      camino[camino.length - 1] = { ...e, p: q };
+      return { camino, donde, puntos, dx, dy };
+    };
+    if (np.y <= 0.02) return fin(p.y - 0.02, 0.02 - np.y, () => ['suelo']);
     // Barriga redonda: el borde queda más al fondo que el ombligo.
-    const rt = Math.hypot(x - TRIPA.x, np.y - TRIPA.y) / TRIPA.r;
-    if (rt < 1 && hondo < 0.5 && hondo >= 0.3 * (1 - Math.sqrt(1 - rt * rt))) {
-      if (lejos <= OMBLIGO) return fin('ombligo', PUNTOS_MAXIMOS - Math.round((PUNTOS_MAXIMOS - PUNTOS_OMBLIGO) * lejos / OMBLIGO));
-      return lejos <= DIANA ? fin('barriga', Math.max(10, Math.round(100 * (1 - lejos / DIANA)))) : fin('cuerpo');
-    }
+    const dentro = (q: Punto) => q.z - distancia - 0.3 * (1 - Math.sqrt(Math.max(0, 1 - ((q.x - TRIPA.x) ** 2 + (q.y - TRIPA.y) ** 2) / TRIPA.r ** 2)));
+    if (Math.hypot(x - TRIPA.x, np.y - TRIPA.y) < TRIPA.r && hondo < 0.5 && dentro(np) >= 0) return fin(-dentro(p), dentro(np), lejos => {
+      if (lejos <= OMBLIGO) return ['ombligo', PUNTOS_MAXIMOS - Math.round((PUNTOS_MAXIMOS - PUNTOS_OMBLIGO) * lejos / OMBLIGO)];
+      return lejos <= DIANA ? ['barriga', Math.max(10, Math.round(100 * (1 - lejos / DIANA)))] : ['cuerpo'];
+    });
     if (hondo >= 0.2 && hondo < 0.45) {
-      if (Math.hypot(x - CARA.x, np.y - CARA.y) < CARA.r) return fin('cara');
-      if (toca(x, np.y)) return fin('cuerpo');
+      const falta = distancia + 0.2 - p.z;
+      if (Math.hypot(x - CARA.x, np.y - CARA.y) < CARA.r) return fin(falta, hondo - 0.2, () => ['cara']);
+      if (toca(x, np.y)) return fin(falta, hondo - 0.2, () => ['cuerpo']);
     }
   }
   return { camino, donde: 'suelo', puntos: 0, dx: 0, dy: 0 };
@@ -144,8 +153,10 @@ export function simular(condiciones: Condiciones, jugada: readonly number[]): Vu
 /** Por dónde ha pasado respecto al ombligo, o cuántos metros le han faltado para llegar. */
 export function desvio({ camino, donde, dx, dy }: Vuelo, distancia: number): { x: number; y: number; corta: number } {
   if (donde !== 'suelo') return { x: dx, y: dy, corta: 0 };
-  const p = camino.find(e => e.p.z >= distancia)?.p;
-  return p ? { x: p.x, y: p.y - BARRIGA.y, corta: 0 } : { x: dx, y: dy, corta: distancia - camino.at(-1)!.p.z };
+  const i = camino.findIndex(e => e.p.z >= distancia);
+  if (i < 0) return { x: dx, y: dy, corta: distancia - camino.at(-1)!.p.z };
+  const a = camino[i - 1]!.p, b = camino[i]!.p, p = entre(a, b, (distancia - a.z) / (b.z - a.z));
+  return { x: p.x, y: p.y - BARRIGA.y, corta: 0 };
 }
 
 /** Vale la mejor tirada. */

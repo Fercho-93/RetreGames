@@ -122,7 +122,7 @@ export function lanzar(giro: number, alza: number, fuerza: number, retroceso: nu
     if (!fuera) {
       const pega = (eje: 'x' | 'z', tope: number, hacia: number) => {
         if ((p[eje] - tope) * hacia <= -BOLA || v[eje] * hacia <= 0) return;
-        if (p.y - BOLA / 2 > PISTA.tabla) { fuera = (p[eje] - tope) * hacia > BOLA; return; }
+        if (p.y - BOLA / 2 > PISTA.tabla) { fuera ||= (p[eje] - tope) * hacia > BOLA; return; }
         suceso('tabla', Math.abs(v[eje]));
         p[eje] = tope - hacia * BOLA;
         v[eje] *= -REBOTE_TABLA;
@@ -144,8 +144,9 @@ export function lanzar(giro: number, alza: number, fuerza: number, retroceso: nu
       const llano = Math.hypot(nx, nz) || 1, sobra = Math.max(0, Math.sqrt((BOLA + BOLICHE) ** 2 - ny * ny) - llano);
       b.x += nx / llano * sobra; b.z += nz / llano * sobra;
     }
-    // Tan pequeño, cada china le cuesta: rueda peor que la bola.
-    const vm = Math.hypot(vb.x, vb.z), cede = (frena * 1.8 + 0.06) * GRAVEDAD * PASO, queda = vm > cede ? 1 - cede / vm : 0;
+    // Tan pequeño, cada china le cuesta algo más que a la bola. Poco: si frenara mucho, ella lo alcanzaría y se lo llevaría
+    // pegado, y pasarse de fuerza en línea recta daría siempre 100.
+    const vm = Math.hypot(vb.x, vb.z), cede = (frena * 1.1 + 0.01) * GRAVEDAD * PASO, queda = vm > cede ? 1 - cede / vm : 0;
     vb.x *= queda; vb.z *= queda;
     b.x += vb.x * PASO; b.z += vb.z * PASO;
     if (Math.abs(b.x) > PISTA.ancho - BOLICHE) { b.x = Math.sign(b.x) * (PISTA.ancho - BOLICHE); vb.x *= -REBOTE_TABLA; }
