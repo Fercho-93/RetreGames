@@ -33,8 +33,6 @@ export const GLOBOS: Record<Clase, { nombre: string; puntos: number; radio: numb
 };
 /** Por cada globo de más con la misma china. La última china vale el doble. */
 export const CARAMBOLA = 20;
-/** Segundos: a partir de aquí el pulso ya no cambia. */
-export const AGUANTE_MAXIMO = 60;
 /** Dos carambolas de mediano y garrucha, una de ellas al final, más el dorado y los dos pequeños. */
 export const PUNTOS_MAXIMOS = 350;
 /** Por debajo la goma no lanza nada. */
@@ -84,12 +82,12 @@ export const direccion = (giro: number, alza: number): Punto => ({
   x: Math.sin(giro * RAD) * Math.cos(alza * RAD), y: Math.sin(alza * RAD), z: Math.cos(giro * RAD) * Math.cos(alza * RAD),
 });
 
-/** Pulso de verdad: el brazo deriva despacio y, si aguantas mucho la goma, tiembla. A tope la deriva se dispara: recta, pero difícil de sujetar. */
+/** Pulso de verdad: el tirón sacude el brazo, que tarda medio segundo en asentarse; luego deriva despacio y, si aguantas mucho la goma, tiembla. A tope la deriva se dispara: recta, pero difícil de sujetar. */
 export function pulso(s: number, fuerza: number): { giro: number; alza: number } {
-  const deriva = 0.05 + 1.1 * fuerza ** 4, cansancio = (0.03 + 0.4 * fuerza) * limitar((s - 3) / 3, 0, 1);
+  const deriva = 0.05 + 1.1 * fuerza ** 4, cansancio = (0.03 + 0.4 * fuerza) * limitar((s - 3) / 3, 0, 1), sacude = 1.5 * fuerza * Math.exp(-s / 0.2);
   return {
-    giro: deriva * (Math.sin(s * 1.7) * 0.6 + Math.sin(s * 2.9 + 1) * 0.4) + cansancio * Math.sin(s * 47) * Math.sin(s * 5.3),
-    alza: deriva * (Math.sin(s * 1.4 + 2) * 0.7 + Math.sin(s * 3.3) * 0.3) + cansancio * Math.sin(s * 53 + 1) * Math.sin(s * 4.1),
+    giro: deriva * (Math.sin(s * 1.7) * 0.6 + Math.sin(s * 2.9 + 1) * 0.4) + cansancio * Math.sin(s * 47) * Math.sin(s * 5.3) + sacude * Math.sin(s * 41 + 2),
+    alza: deriva * (Math.sin(s * 1.4 + 2) * 0.7 + Math.sin(s * 3.3) * 0.3) + cansancio * Math.sin(s * 53 + 1) * Math.sin(s * 4.1) + sacude * Math.cos(s * 37),
   };
 }
 
@@ -224,7 +222,7 @@ export function anotar(giro: number, alza: number, fuerza: number, aguante: numb
   const entero = (n: number, a: number, b: number) => limitar(Math.round(Number(n) || 0), a, b);
   return [
     entero(giro * 100, -GIRO_MAXIMO * 100, GIRO_MAXIMO * 100), entero(alza * 100, ALZA_MINIMA * 100, ALZA_MAXIMA * 100),
-    entero(fuerza * 1000, FUERZA_MINIMA * 1000, 1000), entero(aguante * 1000, 0, AGUANTE_MAXIMO * 1000), entero(instante * 1000, 0, 864e5),
+    entero(fuerza * 1000, FUERZA_MINIMA * 1000, 1000), entero(aguante * 1000, 0, 864e5), entero(instante * 1000, 0, 864e5),
   ];
 }
 

@@ -113,10 +113,14 @@ test('los de la garrucha van y vienen sin salirse de los postes', () => {
   }
 });
 
-test('el pulso empeora con la goma y con la espera', () => {
+test('el pulso empeora con la goma y con la espera, y no hay truco: ni soltar de golpe ni aguantar un minuto lo quitan', () => {
   const vaiven = (fuerza: number, de: number) => { const a = Array.from({ length: 400 }, (_, i) => pulso(de + i / 200, fuerza).alza); return Math.max(...a) - Math.min(...a); };
-  assert.ok(vaiven(0.3, 0) < vaiven(1, 0) * 0.4);
-  assert.ok(vaiven(0.7, 6) > vaiven(0.7, 0) * 1.5);
+  assert.ok(vaiven(0.3, 1) < vaiven(1, 1) * 0.4);
+  assert.ok(vaiven(0.7, 6) > vaiven(0.7, 1) * 1.5 && vaiven(0.7, 300) > vaiven(0.7, 1) * 1.5);
+  assert.deepEqual([anotar(0, 8, 1, 61, 0)[3], anotar(0, 8, 1, 300, 0)[3]], [61000, 300000]);
+  // Un tirón de una décima no sale siempre igual; medio segundo después ya se ha asentado.
+  const cambia = (s: number) => Math.max(...[0.03, 0.06].map(d => Math.hypot(pulso(s + d, 0.8).giro - pulso(s, 0.8).giro, pulso(s + d, 0.8).alza - pulso(s, 0.8).alza)));
+  assert.ok(cambia(0.1) > 0.7 && cambia(0.7) < 0.12, `${cambia(0.1)} ${cambia(0.7)}`);
 });
 
 test('con cualquier semilla se puede dar a todos los globos y nada se pisa, se meza como se meza', () => {
