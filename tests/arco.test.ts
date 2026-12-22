@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ALTURA, ALZA_MAXIMA, DIANA, FLECHA, GIRO_MAXIMO, GRAVEDAD, PASO, PATA, PUNTOS_MAXIMOS, TIRADAS, VELOCIDAD,
+  ALTURA, ALZA_MAXIMA, DIANA, FLECHA, FUERZA_BUENA, GIRO_MAXIMO, GRAVEDAD, PASO, PATA, PUNTOS_MAXIMOS, TIRADAS, VELOCIDAD,
   anotar, corregir, crearCondiciones, desvio, mira, mover, pata, pulso, puntuar, simular, valorar, vientoA, volar, type Condiciones, type Cuerpo, type Jugada,
 } from '../src/minijuegos/arco/reglas.ts';
 
@@ -92,6 +92,8 @@ test('fuera del papel están la paja y las patas del caballete, que no puntúan'
   assert.deepEqual([a0(0.65, 0).donde, a0(0.65, 0).puntos], ['paja', 0]);
   const v = a0(pata(0.45), -0.85);
   assert.ok(v.donde === 'madera' && Math.abs(Math.abs(v.dx) - pata(v.camino.at(-1)!.p.y)) < PATA + FLECHA.radio);
+  assert.deepEqual([a0(0, -0.74).donde, a0(0.4, -0.74).donde], ['madera', 'madera']);
+  assert.deepEqual([a0(pata(2.02), 0.735).donde, a0(0, 0.735).donde], ['madera', 'suelo']);
   assert.equal(a0(0, -0.95).donde, 'suelo');
   assert.equal(a0(2, 0).donde, 'suelo');
 });
@@ -177,12 +179,15 @@ test('una jugada trucada no pasa de los límites ni rompe el recuento', () => {
 
 test('lo que dice que hay que mover cada mando lleva la flecha al centro', () => {
   for (const distancia of [30, 40, 50]) for (const [g, a] of [[0.5, 0.3], [-1.2, -0.4], [1.8, 1.5], [0, -1]] as const) {
-    const t = { distancia, viento: 3 }, bien = apuntar(t), mal: Jugada = [bien[0] + g * 100, bien[1] + a * 100, bien[2], bien[3]], falta = corregir(t, mal);
-    if (!falta) { assert.ok(desvio(simular(t, mal), distancia).corta > 0); continue; }
-    const v = simular(t, [mal[0] + falta.giro * 100, mal[1] + falta.alza * 100, mal[2], mal[3]]);
-    assert.ok(v.puntos >= 980, `${distancia} ${g} ${a}: ${v.puntos}`);
+    const t = { distancia, viento: 3 }, bien = apuntar(t), mal: Jugada = [bien[0] + g * 100, bien[1] + a * 100, bien[2], bien[3]], j = corregir(t, mal);
+    assert.equal(j[2], mal[2]);
+    assert.ok(simular(t, j).puntos >= 1080, `${distancia} ${g} ${a}: ${simular(t, j).puntos}`);
   }
-  assert.equal(corregir({ distancia: 50, viento: 0 }, [0, 0, 400, 1500]), null);
+  // Desde cualquier tiro, por corto o desviado que sea. Si con esa fuerza no se llega, propone la buena.
+  for (const distancia of [30, 40, 50]) for (const viento of [-4, 4]) for (const g of [-300, 0, 300]) for (const a of [-200, 600, 2000]) for (const f of [400, 700, 1000]) {
+    const t = { distancia, viento }, j = corregir(t, [g, a, f, 1500]);
+    assert.ok(simular(t, j).puntos >= 1080 && (j[2] === f || (j[2] === FUERZA_BUENA * 1000 && f < 1000)), `${distancia} ${viento} ${g} ${a} ${f}: ${j}`);
+  }
 });
 
 test('un tirón rápido no es repetible: 20 ms de más o de menos lo sacan del oro', () => {

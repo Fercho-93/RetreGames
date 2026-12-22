@@ -48,8 +48,9 @@ export const vientoA = (y: number, viento: number) => viento * Math.log(Math.max
 
 /** Diana de reglamento: papel de 122 cm con diez anillos, centro a 1,30 m y echada 12 grados hacia atrás, sobre un disco de paja. */
 export const DIANA = { y: 1.3, radio: 0.61, anillo: 0.061, paja: 0.68, inclina: 12 * Math.PI / 180 };
-/** Dónde está la pata delantera del caballete a cada altura, y su medio grueso. */
+/** Dónde está la pata delantera del caballete a cada altura, y su medio grueso. Asoma por encima de la paja, y un travesaño une las dos. */
 export const pata = (y: number) => 0.62 - 0.27 * y, PATA = 0.03;
+const enMadera = ({ x, y }: Punto, r = FLECHA.radio) => (y > 0 && y < 2.06 && Math.abs(Math.abs(x) - pata(y)) < PATA + r) || (Math.abs(y - 0.575) < 0.034 + r && Math.abs(x) < 0.53 + r);
 /** Cada anillo son cien puntos y dentro se afina de uno en uno: 870 es un ocho a punto de ser nueve. */
 export const PUNTOS_MAXIMOS = 1100;
 /** Manda el borde del astil más cercano al centro: así, la flecha que toca la raya se lleva el anillo mejor, como en el reglamento. */
@@ -127,11 +128,11 @@ export function volar(giro: number, alza: number, tension: number, { distancia, 
       return { camino, donde, puntos: donde === 'diana' ? valorar(Math.hypot(dx, dy)) : 0, dx, dy, cruza };
     };
     if (cruza < 0 && b <= 0) {
-      const f = a / (a - b), q = mas(antes, mas(ahora.p, antes, -1), f), y = enPapel(q), lejos = Math.hypot(q.x, y);
+      const f = a / (a - b), q = mas(antes, mas(ahora.p, antes, -1), f), lejos = Math.hypot(q.x, enPapel(q));
       cruza = camino.length - 1;
       if (valorar(lejos)) return acabar(f, 'diana');
       if (lejos <= DIANA.paja) return acabar(f, 'paja');
-      if (y < 0 && q.y > 0 && Math.abs(Math.abs(q.x) - pata(q.y)) < PATA + FLECHA.radio) return acabar(f, 'madera');
+      if (enMadera(q)) return acabar(f, 'madera');
     }
     if (ahora.p.y <= 0) return acabar(antes.y / (antes.y - ahora.p.y), 'suelo');
   }
@@ -165,13 +166,21 @@ export function desvio({ camino, donde, dx, dy, cruza }: Vuelo, distancia: numbe
   return { x: p.x, y: enPapel(p), corta: 0 };
 }
 
-/** Grados que faltan en el giro y en la inclinación, con la misma fuerza y el mismo pulso, para dar en el centro. Nada si no llega. */
-export function corregir(condiciones: Condiciones, [giro, alza, ...resto]: Jugada): { giro: number; alza: number } | null {
-  const pasa = (g: number, a: number) => desvio(simular(condiciones, [giro + g, alza + a, ...resto]), condiciones.distancia), { x, y, corta } = pasa(0, 0);
-  if (corta) return null;
-  // Se tantea sin salirse de los límites del mando.
-  const g = giro > 0 ? -10 : 10, a = alza > ALZA_MAXIMA * 100 - 10 ? -10 : 10;
-  return { giro: -x * g / 100 / (pasa(g, 0).x - x), alza: -y * a / 100 / (pasa(0, a).y - y) };
+/** Llega a cualquier distancia sin que la mira se salga por arriba. */
+export const FUERZA_BUENA = 0.9;
+/** La misma jugada, movida hasta dar en el centro. Si con esa fuerza no se llega, con la buena. */
+export function corregir(condiciones: Condiciones, [giro, alza, tension, aguante]: Jugada): Jugada {
+  const { distancia } = condiciones, grados = 100 / RAD / distancia;
+  for (const fuerza of [tension, FUERZA_BUENA * 1000]) {
+    let j: Jugada = [giro, alza, fuerza, aguante];
+    for (let i = 0; i < 20; i++) {
+      const { x, y, corta } = desvio(simular(condiciones, j), distancia);
+      if (!corta && Math.hypot(x, y) < 0.01) return j;
+      if (corta && j[1] === ALZA_MAXIMA * 100) break;
+      j = anotar((corta ? giro : j[0] - x * grados) / 100, (corta ? j[1] + 200 : j[1] - y * grados) / 100, fuerza / 1000, aguante / 1000);
+    }
+  }
+  return [giro, alza, tension, aguante];
 }
 
 /** Vale la mejor tirada. */
