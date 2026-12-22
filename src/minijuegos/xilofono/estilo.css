@@ -1,0 +1,6 @@
+/* Lo común a todas las partidas está en nucleo/escena.css. */
+.xilofono canvas { cursor: pointer; }
+/* Aquí no se arrastra nada: la ayuda ocupa el sitio de los números mientras dura la prueba. */
+.xilofono .ensena .dedo { display: none; }
+.xilofono .ensena .punteria { opacity: 0; }
+.xilofono .pista { bottom: calc(env(safe-area-inset-bottom) + 24px); }

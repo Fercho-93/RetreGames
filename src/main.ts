@@ -7,6 +7,7 @@ import urlCaras from './minijuegos/barrigon/arte/caras.webp';
 import { MINIJUEGOS } from './minijuegos/index.ts';
 import urlCorro from './minijuegos/petanca/arte/corro.webp';
 import urlRemojon from './minijuegos/tirachinas/arte/remojon.webp';
+import urlConcierto from './minijuegos/xilofono/arte/concierto.webp';
 import { guardar, leer } from './nucleo/almacen.ts';
 import { idNuevo, semillaDe, semillaNueva } from './nucleo/azar.ts';
 import type { Marca, Minijuego } from './nucleo/contrato.ts';
@@ -47,7 +48,8 @@ function pantalla(...hijos: Hijo[]): void {
 /** Todo menos el inicio: una hoja sobre el paisaje. `encima` queda en su borde de arriba. */
 const hoja = (encima: Hijo, ...hijos: Hijo[]) => pantalla(encima, h('div', { className: 'hoja' }, ...hijos));
 
-const LAMINAS: Record<string, string> = { petanca: urlCorro, tirachinas: urlRemojon };
+const LAMINAS: Record<string, string> = { petanca: urlCorro, tirachinas: urlRemojon, xilofono: urlConcierto };
+
 /** Los personajes solo salen al acabar su partida. El barrigón, si te ha ido mal, se ríe de ti. */
 function mascota(juego: Minijuego, parte: number): HTMLElement {
   const lamina = LAMINAS[juego.id];

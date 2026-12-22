@@ -86,7 +86,7 @@ Un reto guarda la versión con la que se creó: si cambia la dificultad, los ret
 | --- | --- | --- |
 | Puntería | Puntos | Tiro a la diana en la barriga, petanca, tirachinas |
 | Velocidad | Tiempo | Desenrollar el papel sin romperlo |
-| Memoria | Aciertos seguidos | Repetir una secuencia que crece |
+| Memoria | Aciertos seguidos | Repetir una canción que crece, al xilófono |
 | Cálculo | Aciertos en 60 segundos | Cuentas rápidas |
 | Lógica | Tiempo y fallos | Un puzle corto |
 
@@ -166,6 +166,20 @@ en cada suelo: esos valores son plausibles, ajustados para que se comporte de fo
 El reloj de los globos es el mismo con el que se calcula el tiro, y el instante de cada disparo va en la jugada: por eso se
 puede repetir la partida exacta. Si fallas, el vecino te tira un globo a la pantalla; es una broma y no quita puntos.
 
+**La Cabra Maestra** (versión 1), el xilófono de memoria:
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Láminas | Ocho, de Do5 a Do6, afinadas de verdad. Cada una lleva su nombre, su color y su largo |
+| Canción | Dieciocho notas de una melodía popular o de dominio público, con su ritmo. Hay trece y no se repiten en una partida |
+| Vueltas | Suenan tres notas nuevas y se toca todo desde el principio: 3, 6, 9… hasta 18 |
+| Fallo | El primero acaba la canción, igual que siete segundos sin tocar. Se enseña la nota que era y suena |
+| Puntos | 5 por nota seguida y hasta 10 más por el compás. Máximo, 100 |
+| Compás | Cuenta la proporción entre notas, no la velocidad: cada cual toca al ritmo que quiera. Hasta un 25 % de error no resta |
+
+La de prueba tiene seis notas. Recordar siempre vale más que el ritmo: el compás desempata. Como suena algo nuevo en cada vuelta,
+una captura de pantalla no sirve. Sin sonido se puede jugar mirando qué lámina se enciende.
+
 ### Estilo visual
 
 Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo de una película de animación clásica.
@@ -174,7 +188,7 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
 - Pocas cosas en pantalla y ninguna de adorno: el paisaje, el personaje y lo que se maneja.
 - **Cada minijuego, en su lugar.** El barrigón, en la pradera; la petanca, en un parque de barrio español: pista de tierra con
   tablas, plátanos de sombra, bancos verdes, farola de fundición, bloques con toldos y vecinos mirando;
-  el tirachinas, en una azotea con ropa tendida sobre los tejados del pueblo.
+  el tirachinas, en una azotea con ropa tendida sobre los tejados del pueblo; el xilófono, ante el quiosco de música de la plaza.
 - Todo lo que sale en una escena viene de **la misma ilustración**, recortada en láminas (carpeta `arte/` de cada minijuego).
   Mezclar dibujos de distinto origen es lo que hacía que no convenciera.
 - Tinta marrón sobre papel crema, teja para lo principal y dorado para lo que destaca. Los colores están en

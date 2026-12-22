@@ -120,5 +120,14 @@ export const sonidos = {
     for (let i = 0; i < 6; i++) tono('sine', 500 + Math.random() * 700, 900 + Math.random() * 700, 0.05, 0.08, 0.35 + i * 0.12);
   },
   trapo: () => { ruido('lowpass', 900, 200, 0.14, 0.7); ruido('bandpass', 420, 260, 0.2, 0.25, 0.05, 1.5, 0.05); },
+  /** Una lámina de madera: la nota, su doceava y un armónico alto que se apagan enseguida, y el toc de la maza. */
+  lamina: (nota: number) => {
+    tono('sine', nota, nota, 0.95, 0.34);
+    tono('sine', nota * 3, nota * 3, 0.22, 0.12);
+    tono('sine', nota * 6.3, nota * 6.2, 0.05, 0.05);
+    ruido('bandpass', 1500, 900, 0.025, 0.4, 0, 2);
+  },
+  /** Una cabra ofendida: la voz tiembla. */
+  balido: () => { for (let i = 0; i < 9; i++) { const f = 430 - i * 13 + (i % 2) * 34; tono('sawtooth', f, f * 0.93, 0.085, 0.07, 0.1 + i * 0.07); tono('square', f * 2.02, f * 1.9, 0.07, 0.018, 0.1 + i * 0.07); } },
   fanfarria: () => [523, 659, 784, 1047].forEach((f, i) => tono('triangle', f, f, 0.16, 0.2, 0.12 + i * 0.07)),
 };
