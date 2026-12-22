@@ -42,25 +42,31 @@ export function aEnlace(reto: Reto, base: string): string {
 const esId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
 const esEntero = (v: unknown, max: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
 
-/** Lee un reto de un enlace, o de un mensaje que lo contenga. Devuelve null si no es válido. */
-export function desdeEnlace(texto: string, juegos: Minijuego[], ahora = Date.now()): Reto | null {
+/** Si se puede jugar aquí, o de cuándo es: los juegos que ya no están también son de antes. */
+export function epoca(r: Pick<Reto, 'juego' | 'version'>, juegos: Minijuego[]): 'vale' | 'antiguo' | 'futuro' {
+  const version = juegos.find(j => j.id === r.juego)?.version;
+  return version === r.version ? 'vale' : version !== undefined && r.version > version ? 'futuro' : 'antiguo';
+}
+
+/** Lee un reto de un enlace, o de un mensaje que lo contenga. Si es de otra versión solo dice de cuál, y null si no es válido. */
+export function desdeEnlace(texto: string, juegos: Minijuego[], ahora = Date.now()): Reto | 'antiguo' | 'futuro' | null {
   const codigo = /#reto=([\w-]+)/.exec(texto)?.[1];
   if (!codigo) return null;
   try {
     const bytes = Uint8Array.from(atob(codigo.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
     const [formato, id, juego, version, semilla, creado, lista] = JSON.parse(new TextDecoder().decode(bytes)) as unknown[];
-    const j = juegos.find(x => x.id === juego);
-    if (formato !== 1 || !j || !esId(id) || !esEntero(version, 9999) || !esEntero(semilla, 0xffffffff)) return null;
+    if (formato !== 1 || typeof juego !== 'string' || !esId(id) || !esEntero(version, 9999) || !esEntero(semilla, 0xffffffff)) return null;
     if (!esEntero(creado, ahora + 3_600_000) || !Array.isArray(lista) || !lista.length || lista.length > MAX_PERSONAS) return null;
-    const marcas: Marca[] = [];
-    // Los de otra versión se abren igual, para poder explicar que hace falta uno nuevo.
+    const cuando = epoca({ juego, version }, juegos);
+    if (cuando !== 'vale') return cuando;
+    const marcas: Marca[] = [], max = juegos.find(j => j.id === juego)!.puntosMaximos;
     for (const m of lista as unknown[]) {
       if (!Array.isArray(m)) return null;
       const [quien, nombre, puntos] = m as unknown[];
-      if (!esId(quien) || typeof nombre !== 'string' || !esEntero(puntos, version === j.version ? j.puntosMaximos : 99_999)) return null;
+      if (!esId(quien) || typeof nombre !== 'string' || !esEntero(puntos, max)) return null;
       marcas.push({ id: quien, nombre: limpiarNombre(nombre) || 'Anónimo', puntos });
     }
-    return { id, juego: j.id, version, semilla, creado, marcas: juntarMarcas([], marcas) };
+    return { id, juego, version, semilla, creado, marcas: juntarMarcas([], marcas) };
   } catch {
     return null;
   }

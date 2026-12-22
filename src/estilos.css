@@ -65,6 +65,9 @@ input[type=text] { border: 0 solid transparent; border-image: url(./arte/hueco.w
 .tarjeta, .hoja, .instalar, .pregunta { display: grid; gap: 14px; padding: 0 18px 20px; }
 .hoja { padding: 0 20px 24px; gap: 16px; }
 .volver + .hoja { margin-top: 6px; }
+/* El resultado no lleva «Inicio» encima: se baja para que quepa el rótulo. */
+.hoja:first-child { margin-top: 26px; }
+.hoja:first-child > p { text-align: center; }
 
 /* Los encabezados son tablones clavados en el borde del papel, cada uno con su inclinación. */
 h2, .titulo { position: relative; justify-self: start; max-width: 100%; margin: -17px 0 0 -6px; padding: 6px 26px 7px; color: var(--crema); font-size: 21px; line-height: 1.2; transform: rotate(-1.4deg); }
@@ -123,13 +126,13 @@ input::placeholder { color: #7d6a59; opacity: 1; }
 .campo input { font-weight: 500; }
 .tarjeta > .campo { padding-top: 16px; }
 
-.tabla li { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; padding: 10px 16px; }
+.tabla li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; padding: 10px 16px; }
 .tabla span { overflow-wrap: anywhere; }
 .tabla strong { font-size: 20px; }
 
 .instrucciones { display: grid; gap: 10px; padding-left: 20px; list-style: disc; font-size: 17px; }
 .instrucciones ::marker { color: var(--coral); }
-.marca { justify-self: center; padding: 6px 18px; font-weight: 800; overflow-wrap: anywhere; }
+.marca { justify-self: center; padding: 6px 18px; font-weight: 800; text-align: center; overflow-wrap: anywhere; }
 .puntos { font-weight: 800; font-size: 88px; line-height: 1; color: var(--teja); }
 .puntos small { font-size: 22px; margin-left: 10px; color: var(--tinta); }
 .acciones { display: grid; gap: 12px; }

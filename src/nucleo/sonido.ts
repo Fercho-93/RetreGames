@@ -17,11 +17,19 @@ export function alternarSonido(): void {
 
 /** iPhone solo deja sonar tras un toque: se llama al empezar cada partida. */
 export function despertarSonido(): void {
+  if (!activo) return;
   try {
-    if (!ctx) { ctx = new AudioContext(); if (activo) preparar(ctx); }
-    if (ctx.state !== 'running') void ctx.resume();
+    if (!ctx) { ctx = new AudioContext(); preparar(ctx); }
+    reanudar();
   } catch { /* sin audio */ }
 }
+
+/** Una llamada, Siri o salir de la app lo dejan parado (`interrupted`): se reanuda al volver y, si el iPhone pide un toque, en el siguiente. */
+function reanudar(): void {
+  if (activo && ctx && ctx.state !== 'running') ctx.resume().catch(() => { /* al próximo toque */ });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) reanudar(); });
+document.addEventListener('pointerup', reanudar, true);
 
 /** El sonido está puesto pero el móvil aún no lo deja salir: hace falta un toque. */
 export const sonidoDormido = () => activo && ctx !== null && ctx.state !== 'running';

@@ -99,9 +99,12 @@ interface Arrastre { empezar(y: number): void; llevar(dx: number, dy: number): v
 /** Cada mando sigue a su propio dedo: se puede apuntar con una mano mientras la otra tira. `puede` se mira al tocar y al mover. */
 export function arrastrar(zona: HTMLElement, signal: AbortSignal, puede: (alTocar: boolean) => boolean, { empezar, llevar, acabar }: Arrastre): void {
   let id: number | null = null, x = 0, y = 0;
+  const cortar = () => { if (id !== null) { id = null; acabar?.(false); } };
   zona.addEventListener('pointerdown', ev => {
+    // El primer dedo de la pantalla: si aquí constaba otro, se fue sin que el móvil avisara.
+    if (ev.isPrimary) cortar();
     if (id !== null || !puede(true)) return;
-    zona.setPointerCapture(ev.pointerId);
+    try { zona.setPointerCapture(ev.pointerId); } catch { return; /* ya se ha levantado */ }
     id = ev.pointerId;
     x = ev.clientX;
     y = ev.clientY;
@@ -116,6 +119,9 @@ export function arrastrar(zona: HTMLElement, signal: AbortSignal, puede: (alToca
   zona.addEventListener('pointerup', fin, { signal });
   zona.addEventListener('pointercancel', fin, { signal });
   zona.addEventListener('lostpointercapture', fin, { signal });
+  // Al salir de la app o bajar el centro de control, el iPhone puede no decir que el dedo se ha ido.
+  document.addEventListener('visibilitychange', cortar, { signal });
+  window.addEventListener('blur', cortar, { signal });
 }
 
 /** Llama a `paso` en cada fotograma, con los segundos que han pasado, hasta que se corta. */
