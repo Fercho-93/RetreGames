@@ -19,10 +19,10 @@
 .barrigon .casilla.nada { background: rgb(28 52 88 / .75); color: var(--crema); }
 .barrigon .casilla.mejor { background: var(--dorado); }
 .barrigon .casilla.dio:first-child { opacity: .65; }
-.barrigon .datos { display: flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 99px; background: var(--velo); font-size: 14px; font-weight: 700; }
+.barrigon .datos { display: flex; align-items: center; gap: 8px; padding: 5px 13px; font-size: 14px; font-weight: 700; }
 .barrigon .datos span:first-child { padding-right: 8px; border-right: 1.5px solid rgb(74 56 44 / .25); }
 .barrigon .veleta { width: 18px; height: 10px; background: var(--coral); clip-path: polygon(0 35%, 55% 35%, 55% 0, 100% 50%, 55% 100%, 55% 65%, 0 65%); }
-.barrigon .batir { max-width: 88%; padding: 4px 13px; border-radius: 99px; background: var(--dorado); font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barrigon .batir { max-width: 88%; padding: 4px 15px; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Los mandos se apartan durante el vuelo. */
 .barrigon :is(.mando, .punteria) { opacity: 0; transition: opacity .25s; }
@@ -31,28 +31,30 @@
 .barrigon .mando.altura { left: env(safe-area-inset-left); }
 .barrigon .mando.fuerza { right: env(safe-area-inset-right); }
 .barrigon .rotulo { font-size: 12px; font-weight: 700; line-height: 1.3; }
-.barrigon .mando > :not(.carril) { padding: 1px 8px; background: var(--velo); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.barrigon .mando > .rotulo { margin-bottom: 20px; border-radius: 99px; }
-.barrigon .mando .valor { margin-top: 20px; border-radius: 99px; }
+.barrigon .mando > :not(.carril) { padding: 2px 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.barrigon .mando > .rotulo { margin-bottom: 21px; }
+.barrigon .mando .valor { margin-top: 21px; }
 .barrigon .valor { font-size: 15px; font-weight: 800; line-height: 1.35; }
-.barrigon .fuerza .valor { border-radius: 12px 12px 0 0; min-width: 62px; text-align: center; }
-.barrigon .velocidad { min-width: 62px; border-radius: 0 0 12px 12px; text-align: center; font-size: 12px; font-weight: 700; line-height: 1.3; }
-.barrigon .carril { position: relative; flex: 1; width: 14px; border-radius: 9px; background: var(--velo); }
+.barrigon .mando .valor { min-width: 64px; text-align: center; }
+/* La velocidad comparte papel con la fuerza. */
+.barrigon .fuerza .valor { padding-bottom: 17px; }
+.barrigon .velocidad { position: relative; margin-top: -19px; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.barrigon .carril { position: relative; flex: 1; width: 14px; border-radius: 9px; background: url(./arte/palo.webp) center / 100% 100%; box-shadow: 0 2px 5px rgb(40 48 30 / .4); }
 .barrigon .relleno { position: absolute; inset: 0 2.5px auto; border-radius: 7px; background: linear-gradient(#e9a13f, #c9452f); }
 .barrigon .altura .relleno { display: none; }
 .barrigon .previo { position: absolute; left: -7px; right: -7px; height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--tinta); opacity: 0; }
 .barrigon .repite .previo { opacity: 1; }
-.barrigon .pomo { position: absolute; left: 50%; width: 34px; height: 34px; margin: -17px; border: 4px solid var(--crema); border-radius: 50%; background: var(--teja); box-shadow: 0 2px 6px rgb(40 30 20 / .35); }
-.barrigon .altura .pomo { background: var(--azul); }
-.barrigon .pomo::before { content: ""; position: absolute; inset: 8px 7px; background: var(--crema); clip-path: polygon(0 20%, 50% 60%, 100% 20%, 100% 50%, 50% 95%, 0 50%); }
-.barrigon .altura .pomo::before { inset: 5px 8px; clip-path: polygon(50% 0, 100% 40%, 0 40%, 0 60%, 100% 60%, 50% 100%, 0 60%, 0 40%); }
+.barrigon .pomo { position: absolute; left: 50%; width: 34px; height: 34px; margin: -17px; background: url(../../arte/rodaja.webp) center / 112%; }
+.barrigon .pomo::before { content: ""; position: absolute; inset: 9px 8px 10px; background: var(--teja); clip-path: polygon(0 20%, 50% 60%, 100% 20%, 100% 50%, 50% 95%, 0 50%); }
+.barrigon .altura .pomo::before { inset: 7px 10px 9px; background: var(--azul); clip-path: polygon(50% 0, 100% 40%, 0 40%, 0 60%, 100% 60%, 50% 100%, 0 60%, 0 40%); }
 
-.barrigon .punteria { left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); display: grid; grid-template-columns: 1fr 1fr; padding: 5px 4px; border-radius: 18px; background: var(--crema); text-align: center; white-space: nowrap; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
-.barrigon .punteria > div { min-width: 100px; padding: 0 10px; }
+.barrigon .punteria { left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); display: grid; grid-template-columns: 1fr 1fr; padding: 5px 4px; text-align: center; white-space: nowrap; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.barrigon .punteria > div { min-width: 112px; padding: 0 8px; }
 .barrigon .punteria > div + div { border-left: 1.5px solid rgb(74 56 44 / .25); }
 .barrigon .antes { font-size: 12px; font-weight: 600; line-height: 1.2; }
 
-.barrigon .globo { max-width: 134px; padding: 8px 13px; border-radius: 18px 18px 18px 3px; background: var(--crema); font-size: 15px; font-weight: 700; line-height: 1.2; transform: translateY(-100%) scale(0); transform-origin: 0 100%; transition: transform .22s cubic-bezier(.3, 1.5, .5, 1); }
+.barrigon .globo { max-width: 134px; padding: 8px 14px 9px; font-size: 14px; font-weight: 700; line-height: 1.2; transform: translateY(-100%) scale(0); transform-origin: 0 100%; transition: transform .22s cubic-bezier(.3, 1.5, .5, 1); }
+.barrigon .globo::after { content: ""; position: absolute; left: 12px; bottom: -11px; width: 17px; height: 13px; background: #fbeccb; clip-path: polygon(0 0, 100% 0, 15% 100%); }
 .barrigon .globo.ver { transform: translateY(-100%); }
 .barrigon .premio { font-size: 42px; font-weight: 800; color: var(--crema); -webkit-text-stroke: 7px #8f3524; paint-order: stroke fill; opacity: 0; transform: translate(-50%, -50%); }
 .barrigon .premio.ver { animation: subir 1.3s ease-out forwards; }
@@ -60,7 +62,7 @@
 @keyframes subir { 0% { opacity: 0; transform: translate(-50%, 20%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, 60%) scale(1.1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 30%); } }
 
 .barrigon .pista { left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 72px); display: grid; justify-items: center; opacity: 0; transition: opacity .3s; }
-.barrigon .pista p { padding: 7px 15px; border-radius: 99px; background: var(--velo); font-size: 15px; font-weight: 700; }
+.barrigon .pista p { padding: 7px 17px 8px; font-size: 14px; font-weight: 700; }
 .barrigon .ensena .pista { opacity: 1; }
 .barrigon .dedo { display: none; left: calc(50% + 50px); top: 62%; width: 30px; height: 30px; border-radius: 50%; background: rgb(255 246 224 / .85); animation: apuntar 2.6s ease-in-out infinite; }
 .barrigon .ensena .dedo { display: block; }

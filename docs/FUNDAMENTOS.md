@@ -139,6 +139,12 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
   Mezclar dibujos de distinto origen es lo que hacía que no convenciera.
 - Tinta marrón sobre papel crema, teja para lo principal y dorado para lo que destaca. Los colores están en
   `src/estilos.css` y los minijuegos usan los mismos.
+- **La interfaz también está pintada.** Papel para lo que se lee, tablones de madera para los encabezados y tablas de
+  color para los botones. Son láminas de `src/arte/`, sacadas de la madera y el grano de la misma ilustración, con la
+  sombra ya pintada: nada de rectángulos lisos ni sombras de sistema. Un minijuego nuevo usa las clases `retal` y `etiqueta`.
+- **En la portada, solo el paisaje y el título.** Los personajes salen en su juego y en el resultado de su partida.
+- Una sola letra, Playpen Sans (licencia libre, en `src/arte/letra/`), también dentro de los juegos.
+- Las preguntas y avisos son de la app, en papel o madera; nunca las ventanas del navegador.
 - El movimiento lo ponen el viento, la barriga y las caras; la cámara no corta y el tiempo no se frena.
 
 ## Personas

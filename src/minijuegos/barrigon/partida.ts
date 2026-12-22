@@ -1,5 +1,6 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
 import { sonidos } from '../../nucleo/sonido.ts';
+import urlRetal from '../../arte/retal.webp';
 import urlArco from './arte/arco.webp';
 import urlBarrigon from './arte/barrigon.webp';
 import urlCaras from './arte/caras.webp';
@@ -21,7 +22,7 @@ import {
 
 /** Grados que gira la puntería por punto de dedo, y lo que quedan los ojos por encima del arco. */
 const GRADOS = 0.05, OJOS = 0.29;
-const TINTA = '#4a382c', CORAL = '#d9674c', CREMA = '#fff6e0';
+const TINTA = '#4a382c', CORAL = '#d9674c';
 
 const FRASES: Record<Donde | 'centro', string[]> = {
   ombligo: ['¡Mi ombligo!', '¡Hasta el fondo!', '¡Eso no es un timbre!'],
@@ -55,19 +56,19 @@ function crear(clase: string, padre: HTMLElement, etiqueta = 'div'): HTMLElement
 
 /** Abajo, el cuadro, que pinta la tarjeta gráfica; encima irán el arco y las flechas. */
 const cuadro = document.createElement('canvas'), gordo = new Barrigon();
-let arte: Record<'arco' | 'palo' | 'ventosa' | 'pluma' | 'barrigon', HTMLImageElement>, pintor: Pintor | null = null;
+let arte: Record<'arco' | 'palo' | 'ventosa' | 'pluma' | 'barrigon' | 'retal', HTMLImageElement>, pintor: Pintor | null = null;
 
 export async function montar(): Promise<void> {
   if (pintor) return;
-  const [paisaje, aire, barrigon, caras, arco, palo, ventosa, pluma] = await Promise.all(
-    [urlPaisaje, urlViento, urlBarrigon, urlCaras, urlArco, urlPalo, urlVentosa, urlPluma].map(async url => {
+  const [paisaje, aire, barrigon, caras, arco, palo, ventosa, pluma, retal] = await Promise.all(
+    [urlPaisaje, urlViento, urlBarrigon, urlCaras, urlArco, urlPalo, urlVentosa, urlPluma, urlRetal].map(async url => {
       const lamina = new Image();
       lamina.src = url;
       await lamina.decode();
       return lamina;
     }),
-  ) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
-  arte = { arco, palo, ventosa, pluma, barrigon };
+  ) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
+  arte = { arco, palo, ventosa, pluma, barrigon, retal };
   pintor = new Pintor(cuadro, gordo, [paisaje, aire, barrigon, caras]);
 }
 
@@ -78,27 +79,27 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   columna.append(cuadro, lienzo);
   const c = lienzo.getContext('2d')!;
 
-  const arriba = crear('arriba', columna), marcador = crear('marcador', arriba), cuenta = crear('cuenta', arriba), datos = crear('datos', arriba);
+  const arriba = crear('arriba', columna), marcador = crear('marcador', arriba), cuenta = crear('cuenta', arriba), datos = crear('datos retal', arriba);
   /** La de prueba y las que cuentan: cada una se queda con sus puntos. */
   const casillas = Array.from({ length: 1 + TIRADAS }, () => crear('casilla', cuenta));
   const metros = crear('', datos, 'span'), veleta = crear('veleta', datos, 'span'), aire = crear('', datos, 'span');
-  const batir = marca ? crear('batir', arriba) : null;
+  const batir = marca ? crear('batir etiqueta', arriba) : null;
   /** Un carril con su pomo, la marca del tiro anterior y el valor debajo. */
   const mando = (clase: string, rotulo: string) => {
     const zona = crear(`mando ${clase}`, columna);
-    crear('rotulo', zona).textContent = rotulo;
+    crear('rotulo retal', zona).textContent = rotulo;
     const carril = crear('carril', zona);
-    return { zona, carril, relleno: crear('relleno', carril), previo: crear('previo', carril), pomo: crear('pomo', carril), valor: crear('valor', zona) };
+    return { zona, carril, relleno: crear('relleno', carril), previo: crear('previo', carril), pomo: crear('pomo', carril), valor: crear('valor retal', zona) };
   };
   const mandoAltura = mando('altura', 'Altura'), mandoFuerza = mando('fuerza', 'Fuerza'), velocidad = crear('velocidad', mandoFuerza.zona);
-  const punteria = crear('punteria', columna), [verAlza, verGiro] = ['Inclinación', 'Giro'].map(rotulo => {
+  const punteria = crear('punteria retal', columna), [verAlza, verGiro] = ['Inclinación', 'Giro'].map(rotulo => {
     const dato = crear('', punteria);
     crear('rotulo', dato).textContent = rotulo;
     return { valor: crear('valor', dato), antes: crear('antes', dato) };
   }) as [{ valor: HTMLElement; antes: HTMLElement }, { valor: HTMLElement; antes: HTMLElement }];
-  const globo = crear('globo', columna), premio = crear('premio', columna), pista = crear('pista', columna);
+  const globo = crear('globo retal', columna), premio = crear('premio', columna), pista = crear('pista', columna);
   crear('dedo', columna);
-  const ayuda = crear('', pista, 'p');
+  const ayuda = crear('retal', pista, 'p');
 
   let vista: Vista, ppp = 1;
 
@@ -478,9 +479,10 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.setTransform(ppp, 0, 0, ppp, 0, 0);
     c.translate((vista.w - ancho) / 2, punteria.offsetTop - alto - 8);
     c.globalAlpha = ficha * 0.95;
-    c.beginPath(); c.roundRect(0, 0, ancho, alto, 18);
-    c.fillStyle = CREMA; c.fill();
-    c.clip();
+    // La lámina trae 7, 5, 8 y 18 puntos de sombra alrededor del papel.
+    const kx = ancho / 299, ky = alto / 83;
+    c.drawImage(arte.retal, -7 * kx, -5 * ky, 314 * kx, 106 * ky);
+    c.beginPath(); c.roundRect(3, 3, ancho - 6, alto - 6, 14); c.clip();
     c.fillStyle = '#a9be6c'; c.fillRect(0, Y(0), ancho, alto);
     silueta(X(lejos) + 0.45 * m, Y(0), m);
     // Quien tira, con el arco a la altura elegida.

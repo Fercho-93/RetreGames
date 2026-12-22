@@ -1,4 +1,6 @@
-/* Cuento pintado: tinta marrón sobre papel crema, y el paisaje del juego detrás. */
+/* Cuento pintado: tinta marrón sobre papel y tablas de madera, y el paisaje del juego detrás. */
+@font-face { font-family: "Playpen Sans"; src: url(./arte/letra/playpen.woff2) format("woff2"); font-weight: 500 800; font-display: swap; }
+
 :root {
   --tinta: #4a382c;
   --crema: #fff6e0;
@@ -9,7 +11,7 @@
   --azul: #2f6bb0;
   --cielo: #5b93d6;
   --velo: rgb(255 246 224 / .88);
-  --sombra: 0 6px 22px rgb(40 48 30 / .28);
+  --letra: "Playpen Sans", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   color-scheme: light;
 }
 
@@ -21,20 +23,34 @@ body {
   margin: 0;
   min-height: 100dvh;
   color: var(--tinta);
-  font: 500 17px/1.4 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  font: 500 16px/1.4 var(--letra);
   -webkit-tap-highlight-color: transparent;
 }
-/* En una capa aparte: el iPhone no sabe dejar quieto el fondo del cuerpo. */
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: 100lvh; z-index: -1; background: url(./minijuegos/barrigon/arte/paisaje.webp) 52% 40% / cover; }
+/* En una capa aparte: el iPhone no sabe dejar quieto el fondo del cuerpo. Sube un poco para que la letrina asome bajo el título. */
+body::before { content: ""; position: fixed; inset: -12lvh 0 auto; height: 112lvh; z-index: -1; background: url(./minijuegos/barrigon/arte/paisaje.webp) 100% 42% / cover; }
 
 h1, h2, p, ul, ol { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-h1 { font-weight: 800; }
-h2 { font-weight: 800; font-size: 23px; line-height: 1.1; }
+h1, h2 { font-weight: 800; }
 strong { font-weight: 800; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--azul); outline-offset: 3px; }
+
+/* ---- Láminas pintadas ----
+   Cada una se corta en nueve trozos: las esquinas no se deforman y el centro se estira. Están al doble de tamaño y traen
+   su sombra, que es lo que sobresale de la caja. Los minijuegos usan las mismas con estas clases. */
+.tarjeta, .hoja, .instalar, .pregunta { border: 0 solid transparent; border-image: url(./arte/papel.webp) 40 40 56 fill / 20px 20px 28px / 2.5px 4px 9px 3.5px; }
+.retal, .volver, footer { border: 0 solid transparent; border-image: url(./arte/retal.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
+.etiqueta, .marca, .tabla .yo, .lista .toca, .actualizar { border: 0 solid transparent; border-image: url(./arte/etiqueta.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
+.lista button, .tabla { border: 0 solid transparent; border-image: url(./arte/tira.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
+input[type=text] { border: 0 solid transparent; border-image: url(./arte/hueco.webp) 26 28 40 fill / 13px 14px 20px / 2.5px 4px 9px 3.5px; }
+/* Los tablones van enteros, sin cortar: al girarlos se verían las juntas. Los clavos, aparte, para que sigan redondos. */
+:is(h2, .titulo, .aviso)::before { content: ""; position: absolute; inset: -2px -2.5px -6px; z-index: -1; background: url(./arte/clavo.webp) 8px calc(50% - 2px) / 12px no-repeat, url(./arte/clavo.webp) calc(100% - 8px) calc(50% - 2px) / 12px no-repeat, url(./arte/rotulo.webp) 0 0 / 100% 100%; }
+.boton { border: 0 solid transparent; border-image: url(./arte/crudo.webp) 22 24 32 fill / 11px 12px 16px / 2px 2.5px 6px; }
+.principal { border-image-source: url(./arte/teja.webp); }
+.amarillo { border-image-source: url(./arte/dorado.webp); }
+.whatsapp { border-image-source: url(./arte/verde.webp); }
 
 .pantalla {
   max-width: 480px;
@@ -43,92 +59,91 @@ button { cursor: pointer; touch-action: manipulation; }
   padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 36px;
 }
 
-.tarjeta, .hoja { border-radius: 26px; background: var(--crema); box-shadow: var(--sombra); }
-.tarjeta { display: grid; gap: 12px; padding: 18px; }
-.hoja { position: relative; display: flex; flex-direction: column; gap: 16px; padding: 24px 20px; }
+.tarjeta, .hoja, .instalar, .pregunta { display: grid; gap: 14px; padding: 0 18px 20px; }
+.hoja { padding: 0 20px 24px; gap: 16px; }
+.volver + .hoja { margin-top: 6px; }
 
-/* El título va sobre el cielo y el barrigón asoma por detrás de la primera tarjeta. */
-.cabecera { position: relative; height: clamp(196px, 31dvh, 260px); margin-bottom: -14px; }
-.cabecera h1 { padding-top: 4px; font-size: clamp(50px, 15.5vw, 66px); line-height: .92; letter-spacing: -.01em; color: var(--crema); -webkit-text-stroke: 9px var(--azul); paint-order: stroke fill; }
-.cabecera .redondo { position: absolute; top: 0; right: 0; }
-.cabecera .mascota { position: absolute; right: 6px; top: 34px; width: min(208px, 53vw); margin: 0; }
-.cabecera ~ * { position: relative; }
-.mascota { position: relative; flex: none; align-self: center; width: 200px; margin-bottom: -146px; }
+/* Los encabezados son tablones clavados en el borde del papel, cada uno con su inclinación. */
+h2, .titulo { position: relative; justify-self: start; max-width: 100%; margin: -17px 0 0 -6px; padding: 6px 26px 7px; color: var(--crema); font-size: 21px; line-height: 1.2; transform: rotate(-1.4deg); }
+.tarjeta:nth-of-type(even) h2 { transform: rotate(1.1deg); }
+.titulo { justify-self: center; margin: -24px 0 2px; padding: 9px 28px 11px; font-size: clamp(21px, 6.6vw, 26px); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+
+/* La portada es el paisaje con el título en el cielo. */
+.cabecera { position: relative; height: clamp(214px, 45dvh, 440px); }
+.cabecera h1 { line-height: 0; }
+.cabecera h1 img { width: min(290px, 74vw); height: auto; margin: 6px 0 0 -4px; }
+.redondo { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 50px; height: 50px; padding: 0 0 2px; border: 0; background: url(./arte/rodaja.webp) center / 100% no-repeat; }
+.redondo:active { transform: scale(.95); }
+
+.mascota { position: relative; flex: none; align-self: center; width: 200px; margin-bottom: -170px; }
 .mascota img { display: block; width: 100%; height: auto; }
 .mascota i { position: absolute; left: 38.5%; top: 4.75%; width: 27.1%; height: 17.6%; background-size: 400% 100%; }
 .mascota .dolor { background-position: 66.67% 0; }
 .mascota .risa { background-position: 100% 0; }
-
-.titulo { font-size: 34px; line-height: 1.05; overflow-wrap: anywhere; }
+.mascota + .hoja { position: relative; }
+.mascota + .hoja > p { text-align: center; }
 
 .boton {
   display: block;
   width: 100%;
   min-height: 52px;
-  padding: 12px 18px;
-  border: 0;
-  border-radius: 99px;
+  padding: 12px 16px;
+  background: none;
   font-weight: 800;
   text-align: center;
   text-decoration: none;
   color: var(--tinta);
-  background: var(--papel);
 }
-.boton:active { transform: scale(.98); }
+.boton:active { transform: translateY(2px); }
 .boton:disabled { opacity: .5; }
-.principal { background: var(--teja); color: var(--crema); font-size: 19px; }
-.amarillo { background: var(--dorado); }
-.whatsapp { background: #25d366; color: #123d22; }
-.redondo { width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--velo); font-size: 19px; padding: 0; }
-.volver { align-self: flex-start; min-height: 44px; padding: 0 17px 0 13px; border: 0; border-radius: 99px; background: var(--velo); font-weight: 800; }
+.principal { color: var(--crema); font-size: 18px; }
+.whatsapp { color: #1c3a14; }
+.volver { align-self: flex-start; min-height: 44px; padding: 0 18px 0 14px; background: none; font-weight: 800; }
 
-.juego { display: grid; gap: 10px; }
+.juego { display: grid; gap: 12px; }
 .juego strong, .juego span { display: block; }
-.fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.juego strong { font-size: 18px; }
+.fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
-.lista { display: grid; gap: 8px; }
+.lista { display: grid; gap: 10px; }
 .lista button {
   width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--papel);
+  padding: 11px 16px;
+  background: none;
   text-align: left;
 }
 .lista span > * { display: block; overflow-wrap: anywhere; }
-.lista em { flex: none; font-style: normal; font-weight: 800; font-size: 15px; }
-.lista .toca { background: var(--dorado); border-radius: 99px; padding: 3px 11px; }
+.lista em { flex: none; font-style: normal; font-weight: 800; font-size: 14px; }
+.lista .toca { padding: 4px 12px; }
 
-.pegar { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.pegar { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 .pegar .boton { width: auto; }
-input[type=text] { width: 100%; min-width: 0; min-height: 52px; padding: 0 16px; border: 2px solid #d9c59a; border-radius: 18px; background: #fffdf6; }
-input::placeholder { color: #7d6a59; }
-.campo { display: grid; gap: 6px; font-weight: 800; }
+input[type=text] { width: 100%; min-width: 0; min-height: 52px; padding: 0 16px; border-radius: 10px; background: none; }
+input::placeholder { color: #7d6a59; opacity: 1; }
+.campo { display: grid; gap: 8px; font-weight: 800; }
+.campo input { font-weight: 500; }
+.tarjeta > .campo { padding-top: 16px; }
 
-.tabla { border-radius: 18px; background: var(--papel); overflow: hidden; }
-.tabla li { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; padding: 11px 16px; }
-.tabla li + li { border-top: 2px solid var(--crema); }
-.tabla .yo { background: var(--dorado); }
+.tabla li { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; padding: 10px 16px; }
 .tabla span { overflow-wrap: anywhere; }
-.tabla strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.tabla strong { font-size: 20px; }
 
-.instrucciones { display: grid; gap: 10px; padding-left: 20px; list-style: disc; font-size: 18px; }
+.instrucciones { display: grid; gap: 10px; padding-left: 20px; list-style: disc; font-size: 17px; }
 .instrucciones ::marker { color: var(--coral); }
-.marca { align-self: flex-start; background: var(--dorado); border-radius: 99px; padding: 6px 16px; font-weight: 800; }
-.puntos { font-weight: 800; font-size: 92px; line-height: .95; letter-spacing: -.02em; color: var(--teja); font-variant-numeric: tabular-nums; }
-.puntos small { font-size: 22px; letter-spacing: 0; margin-left: 10px; color: var(--tinta); }
-.acciones { display: grid; gap: 10px; }
-.nota, footer { font-size: 15px; }
-footer { align-self: center; padding: 4px 14px; border-radius: 99px; background: var(--velo); }
-.instalar { display: grid; gap: 12px; background: var(--dorado); border-radius: 26px; padding: 16px 18px; box-shadow: var(--sombra); }
-.instalar .boton { background: var(--crema); }
+.marca { justify-self: center; padding: 6px 18px; font-weight: 800; overflow-wrap: anywhere; }
+.puntos { font-weight: 800; font-size: 88px; line-height: 1; color: var(--teja); }
+.puntos small { font-size: 22px; margin-left: 10px; color: var(--tinta); }
+.acciones { display: grid; gap: 12px; }
+.nota, footer { font-size: 14px; }
+footer { align-self: center; padding: 5px 18px; }
+.instalar { padding-top: 18px; }
 
 /* La partida ocupa la pantalla entera y cada minijuego trae su estilo. */
 .partida {
@@ -142,21 +157,28 @@ footer { align-self: center; padding: 4px 14px; border-radius: 99px; background:
   -webkit-touch-callout: none;
 }
 .salir { position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 14px); left: 12px; }
-.salir .volver { padding: 0 16px; }
+.salir .volver { padding: 0 18px; }
 .caja { position: absolute; inset: 0; overflow: hidden; }
+
+.pregunta { width: min(340px, 100% - 40px); margin: auto; background: none; color: inherit; overflow: visible; }
+.pregunta:focus { outline: none; }
+.pregunta:not([open]) { display: none; }
+.pregunta[open] { animation: caer .28s cubic-bezier(.3, 1.4, .5, 1); }
+.pregunta::backdrop { background: rgb(38 46 28 / .5); }
+@keyframes caer { from { opacity: 0; transform: translateY(-18px) rotate(-2deg); } }
 
 .aviso, .actualizar {
   position: fixed;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
   transform: translateX(-50%);
   z-index: 5;
   width: max-content;
   max-width: calc(100% - 32px);
-  padding: 12px 18px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--tinta);
+  padding: 12px 26px 13px;
   color: var(--crema);
   font-weight: 700;
 }
+.actualizar { background: none; color: var(--tinta); }
+
+@media (prefers-reduced-motion: reduce) { .pregunta[open] { animation: none; } }

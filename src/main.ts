@@ -1,4 +1,7 @@
 import './estilos.css';
+import urlSilencio from './arte/silencio.svg';
+import urlSonido from './arte/sonido.svg';
+import urlTitulo from './arte/titulo.webp';
 import urlBarrigon from './minijuegos/barrigon/arte/barrigon.webp';
 import urlCaras from './minijuegos/barrigon/arte/caras.webp';
 import { MINIJUEGOS } from './minijuegos/index.ts';
@@ -42,15 +45,11 @@ function pantalla(...hijos: Hijo[]): void {
 /** Todo menos el inicio: una hoja sobre el paisaje. `encima` queda en su borde de arriba. */
 const hoja = (encima: Hijo, ...hijos: Hijo[]) => pantalla(encima, h('div', { className: 'hoja' }, ...hijos));
 
-/** El barrigón, con una de las caras del juego si se pide. */
-function barrigon(cara?: 'dolor' | 'risa'): HTMLElement {
-  const figura = h('div', { className: 'mascota' }, h('img', { src: urlBarrigon, alt: '', width: 369, height: 569 }));
-  if (cara) {
-    const gesto = h('i', { className: cara });
-    gesto.style.backgroundImage = `url(${urlCaras})`;
-    figura.append(gesto);
-  }
-  return figura;
+/** El barrigón con una de las caras del juego. Solo sale al acabar su partida. */
+function barrigon(cara: 'dolor' | 'risa'): HTMLElement {
+  const gesto = h('i', { className: cara });
+  gesto.style.backgroundImage = `url(${urlCaras})`;
+  return h('div', { className: 'mascota' }, h('img', { src: urlBarrigon, alt: '', width: 369, height: 569 }), gesto);
 }
 
 const volver = () => h('button', { type: 'button', className: 'volver', onclick: inicio }, '‹ Inicio');
@@ -120,19 +119,20 @@ function inicio(): void {
   const delDia = MINIJUEGOS[semillaDe(dia) % MINIJUEGOS.length]!;
   const hecho = intentoHecho(`dia:${dia}:${delDia.id}:${delDia.version}`);
   const retos = misRetos();
-  const sonido = h('button', { type: 'button', className: 'redondo', onclick: () => { alternarSonido(); inicio(); } }, sonidoActivo() ? '🔊' : '🔇');
+  const sonido = h('button', { type: 'button', className: 'redondo', onclick: () => { alternarSonido(); inicio(); } },
+    h('img', { src: sonidoActivo() ? urlSonido : urlSilencio, alt: '', width: 26, height: 26 }));
   sonido.setAttribute('aria-label', sonidoActivo() ? 'Quitar el sonido' : 'Poner el sonido');
 
-  const enlace = h('input', { type: 'text', placeholder: 'Pega aquí el enlace', autocomplete: 'off' });
+  const enlace = h('input', { type: 'text', placeholder: 'Pega el enlace', autocomplete: 'off' });
   enlace.setAttribute('aria-label', 'Enlace de un reto');
 
   pantalla(
-    h('header', { className: 'cabecera' }, h('h1', {}, 'Retre', h('br'), 'Games'), barrigon(), sonido),
-    avisoInstalar(),
+    h('header', { className: 'cabecera' }, h('h1', {}, h('img', { src: urlTitulo, alt: 'Retre Games', width: 1001, height: 515 })), sonido),
     h('section', { className: 'tarjeta dia' },
       h('h2', {}, 'Reto del día'),
       h('p', {}, `${delDia.nombre}. ${hecho === null ? 'El mismo para todos y un solo intento.' : `Hoy has hecho ${hecho} puntos. Mañana, otro.`}`),
       hecho === null && boton('Jugar el reto del día', 'principal', () => previa(delDia, { tipo: 'dia', dia }))),
+    avisoInstalar(),
     h('section', { className: 'tarjeta' },
       h('h2', {}, 'Reta a tu gente'),
       h('p', {}, `Juegas tú primero, mandas el enlace y tienen ${HORAS_DE_RETO} horas para superarte.`),
@@ -288,21 +288,30 @@ function jugar(juego: Minijuego, modo: Modo): void {
     resultado(juego, modo, puntos, reto && guardarReto(reto));
   };
   const caja = h('div', { className: 'caja' });
+  const salir = () => {
+    partida.cerrar();
+    if (clave) acabar(llevo);
+    else inicio();
+  };
+  // Dentro de la partida: si se acaba con la pregunta abierta, se va con ella.
+  const pierdes = h('p');
+  const pregunta = h('dialog', { className: 'pregunta', autofocus: true, tabIndex: -1 },
+    h('h2', {}, '¿Lo dejas?'), pierdes,
+    boton('Seguir jugando', 'principal', () => pregunta.close()),
+    boton('Salir del reto', 'suave', salir));
+  const contar = () => { pierdes.textContent = `Si sales ahora, tu resultado se queda en ${llevo} ${llevo === 1 ? 'punto' : 'puntos'}.`; };
+  contar();
   app.replaceChildren(h('div', { className: 'partida' },
     h('div', { className: 'salir' }, h('button', {
-      type: 'button', className: 'volver', onclick: () => {
-        if (clave && !confirm(`Si sales ahora, tu resultado se queda en ${llevo} puntos. ¿Salir?`)) return;
-        partida.cerrar();
-        if (clave) acabar(llevo);
-        else inicio();
-      },
+      type: 'button', className: 'volver', onclick: () => { if (clave) pregunta.showModal(); else salir(); },
     }, 'Salir')),
-    caja));
+    caja, pregunta));
   const partida = juego.jugar(caja, {
     semilla,
     marca: reto ? mejorDe(reto.marcas) : undefined,
     alAvanzar: r => {
       llevo = r.puntos;
+      contar();
       if (clave) apuntarIntento(clave, r.puntos);
     },
     alTerminar: r => acabar(r.puntos),
