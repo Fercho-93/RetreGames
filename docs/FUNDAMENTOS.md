@@ -93,6 +93,34 @@ Un reto guarda la versión con la que se creó: si cambia la dificultad, los ret
 Para la primera prueba con amigos bastan **tres, muy distintos entre sí**: puntería, memoria y cálculo. Prueban el
 contrato con puntuación, racha y tiempo límite.
 
+### Física y dinámica
+
+Es lo más importante de cada minijuego, por decisión del titular: tiene que ser rigurosa y tener en cuenta todo lo que
+influye en la acción real.
+
+- **Se simula, no se finge.** Unidades reales (metros, segundos, kilos), paso de tiempo fijo y fuerzas durante todo el
+  movimiento. El dibujo solo enseña lo que calcula la simulación.
+- **Quien juega controla lo que controlaría de verdad** y lo ve medido: fuerza, inclinación, dirección, viento, distancia.
+- **Se puede aprender.** Cada fallo dice cuánto y hacia dónde, y hay ocasión de corregir. Nada de azar oculto.
+- **Cada ventaja tiene su coste.** Por ejemplo, más fuerza da un tiro más tenso, pero tiembla más el brazo.
+- **Los tests comprueban la física:** que coincide con la teoría, que cada factor actúa hacia donde debe y que con
+  cualquier semilla se puede conseguir la puntuación máxima.
+
+**Tiro al Barrigón:**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 18 m/s |
+| Inclinación y giro | De 0 a 45 grados y hasta 15 a cada lado |
+| Gravedad | 9,81 m/s², también en los saltos del barrigón |
+| Aire | Freno proporcional al cuadrado de la velocidad, con masa y tamaño de un desatascador |
+| Viento | De lado y a favor o en contra; se suma a la velocidad del aire durante todo el vuelo |
+| Pulso | Tiembla más con la fuerza y a partir de dos segundos y medio aguantando |
+| Choque | Contra el cuerpo en movimiento. La ventosa solo pega si llega a 6 m/s o más; si no, rebota y vale la mitad |
+
+Son tres tandas de tres tiros con las mismas condiciones dentro de cada una.
+Los instrumentos conservan la marca del tiro anterior para poder corregir.
+
 ## Personas
 
 - **Entrar:** invitado al abrir, sin formulario. Se elige alias y avatar. Se vincula con Apple para no perder

@@ -1,12 +1,36 @@
-import { ALTO, ANCHO, ARCO, RADIO } from './reglas.ts';
+import {
+  FUERZA_MINIMA, INCLINACION_MAXIMA, PARED_FONDO, PARED_LADO, RADIO_BARRIGA, RADIO_DIANA, SALIDA, direccion,
+  type Estado, type Punto,
+} from './reglas.ts';
 
 type C = CanvasRenderingContext2D;
+
+export const ANCHO = 360;
+export const ALTO = 640;
+/** Barra de fuerza: el dedo tira de ella hacia abajo. */
+export const BARRA = { x: 326, y: 318, ancho: 24, largo: 200 };
+export const PANEL_ALTO = 74;
+
 const TINTA = '#2b2140';
 const PIEL = '#f6bd92';
 const LETRA = 'ui-rounded, system-ui, sans-serif';
+/** El barrigón se dibuja en unidades propias: 78 son el radio de la diana. */
+const RADIO = 78;
+const UNIDADES = RADIO / RADIO_DIANA;
 
-export interface Pegado { dx: number; dy: number }
 export type Cara = 'normal' | 'dolor' | 'risa' | 'susto';
+
+// ---------- Cámara: detrás del arco, a la altura de los ojos ----------
+
+const CAMARA = { y: 1.7, z: -2.8, foco: 1150, horizonte: 190 };
+
+/** De metros a pantalla. `k` son los píxeles por metro a esa distancia. */
+export function proyectar(p: Punto): { x: number; y: number; k: number } {
+  const k = CAMARA.foco / Math.max(0.3, p.z - CAMARA.z);
+  return { x: ANCHO / 2 + p.x * k, y: CAMARA.horizonte + (CAMARA.y - p.y) * k, k };
+}
+
+const suma = (p: Punto, d: Punto, n: number): Punto => ({ x: p.x + d.x * n, y: p.y + d.y * n, z: p.z + d.z * n });
 
 function forma(c: C, relleno: string, traza: () => void, grosor = 4): void {
   c.beginPath();
@@ -18,53 +42,103 @@ function forma(c: C, relleno: string, traza: () => void, grosor = 4): void {
   c.stroke();
 }
 
-/** Cuarto de baño. Pinta más allá del escenario para cubrir pantallas de cualquier proporción. */
-export function fondo(c: C, margenX: number, margenY: number): void {
-  const x0 = -margenX, x1 = ANCHO + margenX, y0 = -margenY, y1 = ALTO + margenY;
-  const suelo = 432;
-  c.fillStyle = '#bfe4dd';
-  c.fillRect(x0, y0, x1 - x0, suelo - y0);
-  c.strokeStyle = '#a5d3cb';
-  c.lineWidth = 2;
-  c.beginPath();
-  for (let x = Math.floor(x0 / 45) * 45; x <= x1; x += 45) { c.moveTo(x, y0); c.lineTo(x, suelo); }
-  for (let y = suelo; y >= y0; y -= 45) { c.moveTo(x0, y); c.lineTo(x1, y); }
-  c.stroke();
-  c.fillStyle = '#8c7fb8';
-  c.fillRect(x0, suelo, x1 - x0, y1 - suelo);
-  c.fillStyle = '#7d70aa';
-  for (let f = 0; suelo + f * 40 < y1; f++) {
-    for (let x = Math.floor(x0 / 80) * 80 + (f % 2) * 40; x < x1; x += 80) c.fillRect(x, suelo + f * 40, 40, 40);
-  }
-  c.fillStyle = TINTA;
-  c.fillRect(x0, suelo - 2, x1 - x0, 4);
+function linea(c: C, a: Punto, b: Punto): void {
+  const p = proyectar(a), q = proyectar(b);
+  c.moveTo(p.x, p.y);
+  c.lineTo(q.x, q.y);
 }
 
-function desatascador(c: C, escala: number): void {
+/** Cuarto de baño largo en perspectiva, con las mismas paredes contra las que choca el tiro. */
+export function fondo(c: C, margenX: number, margenY: number): void {
+  const x0 = -margenX, x1 = ANCHO + margenX, y0 = -margenY, y1 = ALTO + margenY;
+  const cerca = -2.4, cielo = 14;
+  c.fillStyle = '#a9d6ce';
+  c.fillRect(x0, y0, x1 - x0, y1 - y0);
+  const a = proyectar({ x: -PARED_LADO, y: 0, z: PARED_FONDO }), b = proyectar({ x: PARED_LADO, y: 0, z: PARED_FONDO });
+  c.fillStyle = '#c9ebe5';
+  c.fillRect(a.x, y0, b.x - a.x, a.y - y0);
+
+  c.strokeStyle = '#93c4bb';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  for (let y = 0.5; y < cielo; y += 0.5) {
+    linea(c, { x: -PARED_LADO, y, z: PARED_FONDO }, { x: PARED_LADO, y, z: PARED_FONDO });
+    for (const s of [-1, 1]) linea(c, { x: s * PARED_LADO, y, z: cerca }, { x: s * PARED_LADO, y, z: PARED_FONDO });
+  }
+  for (let x = -PARED_LADO; x <= PARED_LADO + 0.01; x += PARED_LADO / 4) linea(c, { x, y: 0, z: PARED_FONDO }, { x, y: cielo, z: PARED_FONDO });
+  for (const s of [-1, 1]) for (let z = 0; z < PARED_FONDO; z++) linea(c, { x: s * PARED_LADO, y: 0, z }, { x: s * PARED_LADO, y: cielo, z });
+  c.stroke();
+
+  // Baldosas de un metro de fondo: sirven para medir la distancia a ojo.
+  const ancho = PARED_LADO / 2;
+  for (let f = -3; f < PARED_FONDO; f++) {
+    for (let i = 0; i < 4; i++) {
+      const z = Math.max(cerca, f), z2 = Math.min(PARED_FONDO, f + 1), x = -PARED_LADO + i * ancho;
+      const e = [{ x, y: 0, z }, { x: x + ancho, y: 0, z }, { x: x + ancho, y: 0, z: z2 }, { x, y: 0, z: z2 }].map(proyectar);
+      c.fillStyle = (f + i) & 1 ? '#8c7fb8' : '#7d70aa';
+      c.beginPath();
+      e.forEach((p, n) => n ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y));
+      c.fill();
+    }
+  }
+  c.strokeStyle = TINTA;
+  c.lineWidth = 3;
+  c.beginPath();
+  linea(c, { x: -PARED_LADO, y: 0, z: PARED_FONDO }, { x: PARED_LADO, y: 0, z: PARED_FONDO });
+  for (const s of [-1, 1]) {
+    linea(c, { x: s * PARED_LADO, y: 0, z: cerca }, { x: s * PARED_LADO, y: 0, z: PARED_FONDO });
+    linea(c, { x: s * PARED_LADO, y: 0, z: PARED_FONDO }, { x: s * PARED_LADO, y: cielo, z: PARED_FONDO });
+  }
+  c.stroke();
+}
+
+/** Desatascador con la ventosa en `p`, apuntando hacia `d`. De lejos se agranda algo para que se vea. */
+export function desatascador(c: C, p: Punto, d: Punto): void {
+  const punta = proyectar(p);
+  const real = proyectar(suma(p, d, -0.42));
+  const s = (punta.k * 0.06 / 22) * (1 + 0.6 * Math.max(0, 1 - punta.k / 400));
+  const agrandado = s / (punta.k * 0.06 / 22);
+  const mx = (real.x - punta.x) * agrandado, my = (real.y - punta.y) * agrandado;
+  const largo = Math.hypot(mx, my), deLado = Math.min(1, largo / (150 * s));
   c.save();
-  c.scale(escala, escala);
-  forma(c, '#d99a4e', () => c.roundRect(-5, 0, 10, 74, 4));
+  c.lineCap = c.lineJoin = 'round';
+  c.translate(punta.x, punta.y);
+  c.rotate(Math.atan2(my, mx) - Math.PI / 2);
   forma(c, '#e8492f', () => {
-    c.moveTo(-22, 6);
-    c.quadraticCurveTo(-20, -20, 0, -20);
-    c.quadraticCurveTo(20, -20, 22, 6);
-    c.closePath();
-  });
+    const alto = 22 - 6 * deLado;
+    c.ellipse(0, 0, 22 * s, alto * s, 0, 0, Math.PI * 2);
+  }, 4 * s);
+  c.fillStyle = '#b8321d';
+  c.beginPath();
+  c.ellipse(0, 4 * s * deLado, 12 * s, 10 * s, 0, 0, Math.PI * 2);
+  c.fill();
+  for (const [grosor, color] of [[17, TINTA], [10, '#d99a4e']] as const) {
+    c.lineWidth = grosor * s;
+    c.strokeStyle = color;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(0, largo);
+    c.stroke();
+  }
   c.restore();
 }
 
-export function barrigon(c: C, x: number, y: number, ms: number, temblor: number, cara: Cara, pegados: Pegado[]): void {
-  const pie = 442;
+/** `salto` en metros; `temblor` deforma la barriga conservando más o menos el volumen. */
+export function barrigon(c: C, centro: Punto, salto: number, ms: number, temblor: number, cara: Cara): void {
+  const e = proyectar(centro);
+  const pie = 180;
   c.save();
+  c.translate(e.x, e.y);
+  c.scale(e.k / UNIDADES, e.k / UNIDADES);
   c.lineJoin = c.lineCap = 'round';
-  c.fillStyle = 'rgba(43,33,64,.25)';
+  c.fillStyle = `rgba(43,33,64,${0.28 - salto * 0.3})`;
   c.beginPath();
-  c.ellipse(x, pie + 8, 78, 11, 0, 0, Math.PI * 2);
+  c.ellipse(0, pie + 4 + salto * UNIDADES, 82 * (1 - salto * 0.5), 14, 0, 0, Math.PI * 2);
   c.fill();
 
   for (const s of [-1, 1]) {
-    forma(c, PIEL, () => c.roundRect(x + s * 30 - 13, y + 60, 26, pie - y - 60, 10));
-    forma(c, '#f06ba0', () => c.roundRect(x + s * 36 - 22, pie - 8, 44, 16, 8));
+    forma(c, PIEL, () => c.roundRect(s * 30 - 13, 60, 26, pie - 60, 10));
+    forma(c, '#f06ba0', () => c.roundRect(s * 36 - 22, pie - 12, 44, 16, 8));
   }
   // Brazos en jarras.
   for (const [grosor, color] of [[30, TINTA], [22, PIEL]] as const) {
@@ -72,21 +146,19 @@ export function barrigon(c: C, x: number, y: number, ms: number, temblor: number
     c.strokeStyle = color;
     for (const s of [-1, 1]) {
       c.beginPath();
-      c.moveTo(x + s * 50, y - 70);
-      c.lineTo(x + s * 104, y - 18);
-      c.lineTo(x + s * 66, y + 34);
+      c.moveTo(s * 50, -70);
+      c.lineTo(s * 104, -18);
+      c.lineTo(s * 66, 34);
       c.stroke();
     }
   }
   // Camiseta que no llega a tapar nada, y toalla.
-  forma(c, '#fff', () => { c.moveTo(x - 44, y - 92); c.lineTo(x + 44, y - 92); c.lineTo(x + 70, y - 10); c.lineTo(x - 70, y - 10); c.closePath(); });
-  forma(c, '#ffc93c', () => c.roundRect(x - 66, y + 42, 132, 62, 12));
+  forma(c, '#fff', () => { c.moveTo(-44, -92); c.lineTo(44, -92); c.lineTo(70, -10); c.lineTo(-70, -10); c.closePath(); });
+  forma(c, '#ffc93c', () => c.roundRect(-66, 42, 132, 62, 12));
 
-  const g = 1 + temblor * 0.09, h = 1 - temblor * 0.09;
   c.save();
-  c.translate(x, y);
-  c.scale(g, h);
-  forma(c, PIEL, () => c.ellipse(0, 0, RADIO + 7, RADIO + 5, 0, 0, Math.PI * 2), 5);
+  c.scale(1 + temblor * 0.09, 1 - temblor * 0.09);
+  forma(c, PIEL, () => c.arc(0, 0, RADIO_BARRIGA * UNIDADES, 0, Math.PI * 2), 5);
   c.globalAlpha = 0.88;
   for (const [r, color] of [[1, '#fff'], [0.8, '#e8492f'], [0.6, '#fff'], [0.4, '#e8492f'], [0.22, '#fff']] as const) {
     c.fillStyle = color;
@@ -97,19 +169,11 @@ export function barrigon(c: C, x: number, y: number, ms: number, temblor: number
   c.globalAlpha = 1;
   c.fillStyle = TINTA;
   c.beginPath();
-  c.ellipse(0, 0, 6, 8, 0, 0, Math.PI * 2);
+  c.ellipse(0, 0, 7, 9, 0, 0, Math.PI * 2);
   c.fill();
   c.restore();
 
-  cabeza(c, x, y - 122 + Math.sin(ms / 600) * 2, cara);
-
-  for (const p of pegados) {
-    c.save();
-    c.translate(x + p.dx * g, y + p.dy * h);
-    c.rotate(p.dx / 160);
-    desatascador(c, 0.5);
-    c.restore();
-  }
+  cabeza(c, 0, -122 + Math.sin(ms / 600) * 2, cara);
   c.restore();
 }
 
@@ -156,44 +220,245 @@ function cabeza(c: C, x: number, y: number, cara: Cara): void {
   }, 2);
 }
 
-export function proyectil(c: C, x: number, y: number, giro: number, escala: number): void {
+/** Arco tumbado visto desde atrás. Todo sale de puntos en 3D: al inclinarlo o tensarlo se ve de verdad. */
+export function arco(c: C, giro: number, inclinacion: number, tension: number, cargado: boolean): void {
+  const d = direccion(giro, inclinacion), lado = direccion(giro + 90, 0);
+  const punta = suma(SALIDA, d, 0.1);
+  const cuerda = suma(SALIDA, d, -0.08 - 0.32 * tension);
+  const palas = [-1, 1].map(s => suma(suma(SALIDA, lado, s * (0.24 - 0.04 * Math.abs(tension))), d, -0.08 - 0.12 * tension));
+  const codos = [-1, 1].map(s => suma(suma(SALIDA, lado, s * 0.17), d, 0.13));
+  const [i, j, a, b, g, q] = [palas[0]!, palas[1]!, codos[0]!, codos[1]!, punta, cuerda].map(proyectar) as ReturnType<typeof proyectar>[];
   c.save();
-  c.lineJoin = 'round';
-  c.translate(x, y);
-  c.rotate(giro);
-  desatascador(c, escala);
-  c.restore();
-}
-
-/** Arco con el desatascador cargado. `tx` y `ty` son la tensión actual. */
-export function arco(c: C, tx: number, ty: number, cargado: boolean): void {
-  const giro = ty > 4 ? Math.atan2(-tx, ty) : 0;
-  const tension = Math.hypot(tx, ty) * 0.36;
-  c.save();
-  c.translate(ARCO.x, ARCO.y);
-  c.rotate(giro);
   c.lineCap = c.lineJoin = 'round';
   c.strokeStyle = '#fff';
   c.lineWidth = 3;
   c.beginPath();
-  c.moveTo(-88, 22);
-  c.lineTo(0, 22 + tension);
-  c.lineTo(88, 22);
+  c.moveTo(i!.x, i!.y);
+  c.lineTo(q!.x, q!.y);
+  c.lineTo(j!.x, j!.y);
   c.stroke();
   for (const [grosor, color] of [[15, TINTA], [8, '#d99a4e']] as const) {
     c.lineWidth = grosor;
     c.strokeStyle = color;
     c.beginPath();
-    c.moveTo(-88, 22);
-    c.quadraticCurveTo(-52, -26, 0, -22);
-    c.quadraticCurveTo(52, -26, 88, 22);
+    c.moveTo(i!.x, i!.y);
+    c.quadraticCurveTo(a!.x, a!.y, g!.x, g!.y);
+    c.quadraticCurveTo(b!.x, b!.y, j!.x, j!.y);
     c.stroke();
   }
-  if (cargado) {
-    c.translate(0, tension - 50);
-    desatascador(c, 1);
+  c.restore();
+  if (cargado) desatascador(c, suma(cuerda, d, 0.42), d);
+}
+
+/** Primeros metros del vuelo, sacados de la propia simulación. */
+export function guia(c: C, camino: Estado[]): void {
+  c.save();
+  c.fillStyle = '#fff';
+  c.strokeStyle = TINTA;
+  c.lineWidth = 1.5;
+  camino.forEach(({ p }, i) => {
+    const e = proyectar(p);
+    c.globalAlpha = 1 - i / (camino.length + 1);
+    c.beginPath();
+    c.arc(e.x, e.y, Math.max(2.5, e.k * 0.014), 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  });
+  c.restore();
+}
+
+export function estela(c: C, camino: Estado[]): void {
+  c.save();
+  c.lineCap = 'round';
+  c.strokeStyle = 'rgba(255,255,255,.75)';
+  for (let i = 4; i < camino.length; i += 4) {
+    const a = proyectar(camino[i - 4]!.p), b = proyectar(camino[i]!.p);
+    c.lineWidth = Math.max(1.5, b.k * 0.018 * (i / camino.length));
+    c.beginPath();
+    c.moveTo(a.x, a.y);
+    c.lineTo(b.x, b.y);
+    c.stroke();
   }
   c.restore();
+}
+
+/** Nubes verdes que viajan por la sala a la velocidad y en la dirección exactas del viento. */
+export function ventolera(c: C, viento: Punto, ms: number): void {
+  if (!viento.x && !viento.z) return;
+  const vuelta = (n: number, max: number) => ((n % max) + max) % max;
+  c.save();
+  c.fillStyle = 'rgba(126,166,60,.4)';
+  for (let i = 0; i < 9; i++) {
+    const e = proyectar({
+      x: vuelta(i * 1.37 + (viento.x * ms) / 1000, PARED_LADO * 2) - PARED_LADO,
+      y: 0.25 + ((i * 0.83) % 2.1),
+      z: 1.5 + vuelta(i * 3.1 + (viento.z * ms) / 1000, PARED_FONDO - 2),
+    });
+    const u = e.k / 100;
+    c.beginPath();
+    for (const [dx, dy, r] of [[0, 0, 12], [13, 3, 9], [-12, 4, 8]] as const) {
+      c.moveTo(e.x + (dx + r) * u, e.y + dy * u);
+      c.arc(e.x + dx * u, e.y + dy * u, r * u, 0, Math.PI * 2);
+    }
+    c.fill();
+  }
+  c.restore();
+}
+
+// ---------- Instrumentos ----------
+
+const cifra = (n: number, decimales = 1) => n.toFixed(decimales).replace('.', ',');
+
+/** Barra de fuerza. `anterior` marca la del último tiro de la tanda, para poder corregir. */
+export function barraFuerza(c: C, tension: number, anterior: number | null, invita: boolean, ms: number): void {
+  const { x, y, ancho, largo } = BARRA;
+  c.save();
+  forma(c, 'rgba(255,255,255,.85)', () => c.roundRect(x - ancho / 2, y, ancho, largo, ancho / 2), 3.5);
+  c.beginPath();
+  c.roundRect(x - ancho / 2 + 2, y + 2, ancho - 4, largo - 4, ancho / 2 - 2);
+  c.clip();
+  const tono = c.createLinearGradient(0, y, 0, y + largo);
+  tono.addColorStop(0, '#6cc24a');
+  tono.addColorStop(0.55, '#ffc93c');
+  tono.addColorStop(1, '#e8492f');
+  c.fillStyle = tono;
+  c.fillRect(x - ancho / 2, y, ancho, largo * tension);
+  c.strokeStyle = 'rgba(43,33,64,.45)';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  for (let i = 1; i < 10; i++) {
+    c.moveTo(x + ancho / 2, y + (largo * i) / 10);
+    c.lineTo(x + ancho / 2 - (i === 5 ? 13 : 7), y + (largo * i) / 10);
+  }
+  c.stroke();
+  c.restore();
+  if (anterior !== null) {
+    const h = y + largo * anterior;
+    forma(c, '#fff', () => { c.moveTo(x - ancho / 2 - 2, h); c.lineTo(x - ancho / 2 - 13, h - 7); c.lineTo(x - ancho / 2 - 13, h + 7); c.closePath(); }, 2.5);
+  }
+  const tirador = y + largo * tension + (invita ? 5 + Math.sin(ms / 220) * 5 : 0);
+  forma(c, tension >= FUERZA_MINIMA ? '#ffc93c' : '#fff', () => c.arc(x, tirador, 17, 0, Math.PI * 2), 3.5);
+  c.strokeStyle = TINTA;
+  c.lineWidth = 3;
+  c.lineCap = c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(x - 6, tirador - 3);
+  c.lineTo(x, tirador + 4);
+  c.lineTo(x + 6, tirador - 3);
+  c.stroke();
+  rotulo(c, tension ? `${Math.round(tension * 100)} %` : 'Fuerza', x - 4, y - 30, tension ? 18 : 14, '#fff');
+}
+
+/** Transportador de 0 a 45 grados con la aguja del arco y la marca del último tiro. */
+export function inclinometro(c: C, inclinacion: number, giro: number, anterior: number | null): void {
+  const x = 16, y = 500, r = 62, RAD = Math.PI / 180;
+  const extremo = (grados: number, radio: number) => [x + Math.cos(grados * RAD) * radio, y - Math.sin(grados * RAD) * radio] as const;
+  c.save();
+  c.lineCap = c.lineJoin = 'round';
+  forma(c, 'rgba(255,255,255,.85)', () => { c.moveTo(x, y); c.arc(x, y, r, 0, -INCLINACION_MAXIMA * RAD, true); c.closePath(); }, 3.5);
+  c.lineWidth = 1.5;
+  c.beginPath();
+  for (let g = 5; g < INCLINACION_MAXIMA; g += 5) {
+    c.moveTo(...extremo(g, r - 2));
+    c.lineTo(...extremo(g, r - (g % 15 ? 7 : 13)));
+  }
+  c.stroke();
+  const aguja = (grados: number, color: string, grosor: number, largo: number) => {
+    c.strokeStyle = color;
+    c.lineWidth = grosor;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(...extremo(grados, largo));
+    c.stroke();
+  };
+  if (anterior !== null) aguja(anterior, 'rgba(43,33,64,.35)', 3, r - 4);
+  aguja(inclinacion, '#e8492f', 4.5, r + 6);
+  c.fillStyle = TINTA;
+  c.beginPath();
+  c.arc(x, y, 5, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+  rotulo(c, `${cifra(inclinacion)}°`, x + 26, y + 18, 17, '#fff');
+  const lado = Math.abs(giro) < 0.05 ? 'recto' : `${giro < 0 ? '◀ ' : ''}${cifra(Math.abs(giro))}°${giro > 0 ? ' ▶' : ''}`;
+  rotulo(c, lado, x + 26, y + 38, 13, '#fff');
+}
+
+/** Rosa del viento vista desde arriba: hacia arriba empuja a favor del tiro; hacia abajo, en contra. */
+export function rosaViento(c: C, viento: Punto, y: number): void {
+  const x = 36, r = 21, fuerza = Math.hypot(viento.x, viento.z);
+  c.save();
+  c.lineCap = c.lineJoin = 'round';
+  forma(c, 'rgba(255,255,255,.85)', () => c.arc(x, y, r, 0, Math.PI * 2), 3);
+  if (fuerza) {
+    c.translate(x, y);
+    c.rotate(Math.atan2(viento.x, viento.z));
+    const l = 7 + Math.min(1, fuerza / 3.5) * 8;
+    for (const [grosor, color] of [[8, TINTA], [4, '#9ccc3c']] as const) {
+      c.strokeStyle = color;
+      c.lineWidth = grosor;
+      c.beginPath();
+      c.moveTo(0, l); c.lineTo(0, -l);
+      c.moveTo(-6, -l + 7); c.lineTo(0, -l); c.lineTo(6, -l + 7);
+      c.stroke();
+    }
+  }
+  c.restore();
+  rotulo(c, fuerza ? `${cifra(fuerza)} m/s` : 'Calma', x + 4, y + r + 13, 13, fuerza ? '#c5e86c' : '#fff');
+}
+
+/** La sala de lado y a escala: distancia, altura y curva del tiro. */
+export function vistaLateral(
+  c: C, y: number, centro: Punto, distancia: number, inclinacion: number, camino: Estado[], anterior: Estado[] | null, enVuelo: boolean,
+): void {
+  const x = 10, ancho = ANCHO - 20, m = ancho / (PARED_FONDO + 0.8), suelo = y + PANEL_ALTO - 8;
+  const X = (z: number) => x + (z + 0.8) * m, Y = (alto: number) => suelo - alto * m;
+  const curva = (puntos: Estado[], color: string, grosor: number) => {
+    if (puntos.length < 2) return;
+    c.strokeStyle = color;
+    c.lineWidth = grosor;
+    c.beginPath();
+    puntos.forEach(({ p }, i) => i ? c.lineTo(X(p.z), Y(p.y)) : c.moveTo(X(p.z), Y(p.y)));
+    c.stroke();
+  };
+  c.save();
+  c.lineCap = c.lineJoin = 'round';
+  forma(c, 'rgba(255,255,255,.9)', () => c.roundRect(x, y, ancho, PANEL_ALTO, 12), 3);
+  c.beginPath();
+  c.roundRect(x, y, ancho, PANEL_ALTO, 12);
+  c.clip();
+  c.fillStyle = '#8c7fb8';
+  c.fillRect(x, suelo, ancho, 10);
+  c.strokeStyle = TINTA;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  for (let z = 0; z <= 15; z++) { c.moveTo(X(z), suelo); c.lineTo(X(z), suelo + (z % 5 ? 3 : 7)); }
+  c.stroke();
+
+  // Barrigón de perfil.
+  forma(c, PIEL, () => c.roundRect(X(centro.z) - 3, Y(centro.y - 0.4), 6, 0.75 * m, 2), 1.5);
+  forma(c, PIEL, () => c.arc(X(centro.z), Y(centro.y + 0.8), 0.23 * m, 0, Math.PI * 2), 1.5);
+  forma(c, '#e8492f', () => c.arc(X(centro.z), Y(centro.y), RADIO_BARRIGA * m, 0, Math.PI * 2), 1.5);
+
+  if (anterior) curva(anterior, 'rgba(43,33,64,.25)', 2);
+  curva(camino, '#e8492f', 2.5);
+  const ultimo = camino.at(-1);
+  if (enVuelo && ultimo) {
+    c.fillStyle = TINTA;
+    c.beginPath();
+    c.arc(X(ultimo.p.z), Y(ultimo.p.y), 3.5, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.translate(X(0), Y(SALIDA.y));
+  c.rotate((-inclinacion * Math.PI) / 180);
+  c.strokeStyle = TINTA;
+  c.lineWidth = 2.5;
+  c.beginPath();
+  c.arc(-7, 0, 11, -1, 1);
+  c.moveTo(-9, 0);
+  c.lineTo(13, 0);
+  c.stroke();
+  c.restore();
+  rotulo(c, `${cifra(distancia)} m`, (X(0) + X(distancia)) / 2, y + 15, 15, '#fff');
 }
 
 export function globo(c: C, texto: string, x: number, y: number): void {
@@ -224,24 +489,5 @@ export function rotulo(c: C, texto: string, x: number, y: number, tam: number, c
   c.strokeText(texto, x, y);
   c.fillStyle = color;
   c.fillText(texto, x, y);
-  c.restore();
-}
-
-/** Nubes verdes que cruzan la pantalla hacia donde empuja el viento: más fuerza, más nubes y más rápidas. */
-export function ventolera(c: C, viento: number, ms: number): void {
-  const n = Math.abs(viento);
-  c.save();
-  c.fillStyle = 'rgba(126,166,60,.45)';
-  for (let i = 0; i < n; i++) {
-    const recorrido = (ms * (0.05 + n * 0.02) + i * 97) % (ANCHO + 80);
-    const x = viento > 0 ? recorrido - 40 : ANCHO + 40 - recorrido;
-    const y = 462 + ((i * 23) % 50);
-    c.beginPath();
-    for (const [dx, dy, r] of [[0, 0, 13], [14, 3, 10], [-13, 4, 9]] as const) {
-      c.moveTo(x + dx + r, y + dy);
-      c.arc(x + dx, y + dy, r, 0, Math.PI * 2);
-    }
-    c.fill();
-  }
   c.restore();
 }

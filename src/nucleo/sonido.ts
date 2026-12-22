@@ -35,6 +35,7 @@ function tono(tipo: OscillatorType, de: number, a: number, dura: number, volumen
 export const sonidos = {
   disparo: () => tono('triangle', 520, 130, 0.16, 0.25),
   ventosa: () => { tono('sine', 190, 60, 0.2, 0.5); tono('sine', 700, 240, 0.07, 0.15, 0.02); },
+  rebote: () => { tono('sine', 260, 90, 0.12, 0.35); tono('sine', 200, 70, 0.12, 0.2, 0.22); },
   fallo: () => tono('sine', 420, 110, 0.4, 0.15),
   ombligo: () => [523, 659, 784, 1047].forEach((f, i) => tono('triangle', f, f, 0.16, 0.2, i * 0.07)),
   pedo: () => { for (let i = 0; i < 7; i++) tono('sawtooth', 95 - i * 5, 62 - i * 3, 0.06, 0.13, i * 0.045); },

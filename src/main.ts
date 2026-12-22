@@ -102,7 +102,7 @@ function abrirEnlace(texto: string): boolean {
 function inicio(): void {
   const dia = diaDeHoy();
   const delDia = MINIJUEGOS[semillaDe(dia) % MINIJUEGOS.length]!;
-  const hecho = intentoHecho(`dia:${dia}:${delDia.id}`);
+  const hecho = intentoHecho(`dia:${dia}:${delDia.id}:${delDia.version}`);
   const retos = misRetos();
   const sonido = h('button', { type: 'button', className: 'redondo', onclick: () => { alternarSonido(); inicio(); } }, sonidoActivo() ? '🔊' : '🔇');
   sonido.setAttribute('aria-label', sonidoActivo() ? 'Quitar el sonido' : 'Poner el sonido');
@@ -236,7 +236,7 @@ function jugar(juego: Minijuego, modo: Modo): void {
   let reto: Reto | null = null;
   let semilla = semillaNueva();
   if (modo.tipo === 'dia') {
-    clave = `dia:${modo.dia}:${juego.id}`;
+    clave = `dia:${modo.dia}:${juego.id}:${juego.version}`;
     semilla = semillaDe(`${modo.dia}:${juego.id}:${juego.version}`);
   } else if (modo.tipo === 'nuevo') {
     reto = { id: idNuevo(), juego: juego.id, version: juego.version, semilla, creado: Date.now(), marcas: [] };
@@ -286,7 +286,7 @@ function comentario(parte: number): string {
 }
 
 function resultado(juego: Minijuego, modo: Modo, puntos: number, reto: Reto | null): void {
-  const claveMejor = `mejor:${juego.id}`;
+  const claveMejor = `mejor:${juego.id}:${juego.version}`;
   const mejor = Math.max(puntos, leer(claveMejor, 0));
   guardar(claveMejor, mejor);
   const rival = modo.tipo === 'reto' ? mejorDe(modo.reto.marcas) : undefined;
