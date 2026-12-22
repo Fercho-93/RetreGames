@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   ALZA_MAXIMA, BOLA, BOLICHE, GIRO_MAXIMO, GRAVEDAD, MANO, PASO, PISTA, PUNTOS_MAXIMOS, SUELOS, TIRADAS,
-  anotar, crearCondiciones, desvio, hueco, lanzar, pulso, puntosDe, puntuar, simular, velocidadDe, type Condiciones, type Jugada, type Suelo,
+  anotar, corregir, crearCondiciones, desvio, hueco, lanzar, pulso, puntosDe, puntuar, simular, velocidadDe, type Condiciones, type Jugada, type Suelo,
 } from '../src/minijuegos/petanca/reglas.ts';
 
 const LLANO: Condiciones = { boliche: { x: 0, z: 8 }, suelo: 'gravilla', caida: 0, piedras: [] };
@@ -147,6 +147,14 @@ test('el desvío dice cuánto se pasa y hacia qué lado', () => {
   assert.ok(a(3, 0).lado > 0.3 && a(-3, 0).lado < -0.3);
 });
 
+test('la corrección que dice el papel, redondeada al medio punto, la arrima', () => {
+  for (const suelo of TODOS) for (const [giro, alza, v] of [[4, 12, 4.4], [-3, 40, 6.5], [2, 60, 6.6]] as const) {
+    const t = { ...LLANO, suelo, caida: 1.5 }, j = anotar(giro, alza, con(v), 0, 0.9), c = corregir(t, j), antes = simular(t, j).distancia;
+    const luego = simular(t, [j[0] + Math.round(c.giro * 2) * 50, j[1], j[2] + Math.round(c.fuerza * 200) * 5, j[3], j[4]]).distancia;
+    assert.ok(luego < Math.min(antes, 0.3), `${suelo} ${alza} ${antes} ${luego}`);
+  }
+});
+
 test('las piedras que se ven estorban a ras de suelo y se salvan por alto', () => {
   const piedra = { x: 0, z: 5, r: 0.025 }, t = { ...SOLA, piedras: [piedra] }, rasa = lanzar(0, 8, con(4.6), 0, t), alta = lanzar(0, 60, con(7), 0, t);
   assert.ok(rasa.sucesos.some(s => s.tipo === 'piedra') && !alta.sucesos.some(s => s.tipo === 'piedra'));
@@ -160,7 +168,7 @@ test('las piedras que se ven estorban a ras de suelo y se salvan por alto', () =
 test('cada suelo tiene su manera de arrimar: ninguna gana en todos', () => {
   const media = (suelo: Suelo, alza: number, retro: number) => {
     let suma = 0, cuantas = 0;
-    for (let semilla = 0; semilla < 45; semilla++) {
+    for (let semilla = 0; semilla < 60; semilla++) {
       const t = crearCondiciones(semilla);
       if (t.suelo !== suelo) continue;
       const [giro, , fuerza] = arrimar(t, alza, retro);

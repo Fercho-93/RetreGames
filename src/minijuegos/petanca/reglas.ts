@@ -222,6 +222,19 @@ export function desvio({ camino }: Vuelo, { boliche }: Condiciones): { largo: nu
   return { largo: p.x * ux + p.z * uz - lejos, lado: p.x * uz - p.z * ux };
 }
 
+/** Lo que habría que añadir a la fuerza y al giro, sin tocar lo demás, para dejarla tocando el boliche si no hay piedras por medio. */
+export function corregir(t: Condiciones, [giro, alza, fuerza, retroceso, aguante]: Jugada): { giro: number; fuerza: number } {
+  const libre = { ...t, piedras: [], boliche: { x: t.boliche.x, z: -9 } }, p = pulso(aguante / 1000, fuerza / 1000), junto = 2 * Math.sqrt(BOLA * BOLICHE);
+  let g = giro / 100, f = fuerza / 1000;
+  const mira = () => desvio(lanzar(g + p.giro, alza / 100 + p.alza, f, retroceso / 100, libre), t);
+  for (let vez = 0; vez < 3; vez++) {
+    let a = 0, b = 1;
+    for (let i = 0; i < 11; i++) { f = (a + b) / 2; if (mira().largo > -junto) b = f; else a = f; }
+    g -= mira().lado / t.boliche.z / RAD;
+  }
+  return { giro: g - giro / 100, fuerza: f - fuerza / 1000 };
+}
+
 /** Vale la mejor tirada. */
 export function puntuar(semilla: number, jugadas: readonly (readonly number[])[]): number {
   const condiciones = crearCondiciones(semilla);
