@@ -2,7 +2,7 @@
 .xilofono canvas { cursor: pointer; }
 /* Aquí no hay números que mirar mientras se toca: ese papel solo marca hasta dónde baja el xilófono. */
 .xilofono .punteria { visibility: hidden; }
-.xilofono .pista, .xilofono .ensena .dedo, .xilofono .globo::after { display: none; }
+.xilofono .pista, .xilofono .ensena .dedo { display: none; }
 .xilofono .premio { left: 50%; }
 .xilofono .globo { left: 50%; max-width: none; white-space: nowrap; transform: translate(-50%, -100%) scale(0); transform-origin: 50% 100%; }
 .xilofono .globo.ver { transform: translate(-50%, -100%); }

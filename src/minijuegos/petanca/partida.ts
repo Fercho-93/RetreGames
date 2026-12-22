@@ -259,8 +259,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       if (suelta) soltar(); else aflojar();
     },
   });
-  // Si la aplicación pasa a segundo plano a medio tirar, no se lanza al volver.
-  document.addEventListener('visibilitychange', () => { if (document.hidden && estado === 'tensa') aflojar(); }, { signal });
 
   // ---- Avance ----
 

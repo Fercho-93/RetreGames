@@ -34,7 +34,7 @@ El uno contra uno es un duelo de dos personas. No hay dos sistemas.
 | Regla | Decisión | Por qué |
 | --- | --- | --- |
 | Condiciones | Las mismas para todos (misma semilla) | Si no, gana la suerte |
-| Tiradas | En todos los minijuegos: una de prueba, que no cuenta, y tres de verdad. Vale la mejor. Excepción: en Guerra de Azoteas son cinco y se suman, como pidió el titular | Se aprende sin castigo y un mal tiro no te hunde |
+| Tiradas | En todos los minijuegos: una de prueba, que no cuenta, y tres de verdad. Vale la mejor. Excepción: en el tirachinas son cinco y se suman, como pidió el titular | Se aprende sin castigo y un mal tiro no te hunde |
 | Intentos | Uno por persona, con todas sus tiradas; aparte, modo práctica libre | Repetir hasta clavarlo mata la gracia |
 | Salirse a mitad | El intento cuenta con lo conseguido hasta ahí | Evita salir para repetir |
 | Marca a batir (el mejor resultado hasta ahora y de quién es) | Visible antes de jugar | Es lo que pica |
@@ -80,14 +80,15 @@ Todos cumplen el mismo contrato, para poder añadir uno sin tocar retos, amigos 
 - **Declara** su nombre, su categoría, si gana la puntuación más alta o la más baja, y los límites de un
   resultado posible.
 
-Un reto guarda la versión con la que se creó: si cambia la dificultad, los retos abiertos no se mezclan.
+Un reto guarda la versión con la que se creó. Si es de otra versión o de un juego retirado, no se puede jugar y la app lo dice.
+La portada se actualiza sola al publicar; en el resto de pantallas sale un botón.
 
 | Categoría | Qué mide | Ejemplo |
 | --- | --- | --- |
-| Puntería | Puntos | Tiro a la diana en la barriga, petanca, tirachinas |
+| Puntería | Puntos | Tiro con arco, petanca, tirachinas |
 | Velocidad | Tiempo | Desenrollar el papel sin romperlo |
 | Memoria | Aciertos seguidos | Repetir una canción que crece, al xilófono |
-| Oído | Puntos | Afinar la nota que canta un gallo |
+| Oído | Puntos | Encontrar de memoria una nota que acaba de sonar |
 | Cálculo | Aciertos en 60 segundos | Cuentas rápidas |
 | Lógica | Tiempo y fallos | Un puzle corto |
 
@@ -109,102 +110,116 @@ influye en la acción real.
 - **Los tests comprueban la física:** que coincide con la teoría, que cada factor actúa hacia donde debe y que con
   cualquier semilla se puede llegar a la puntuación máxima o rozarla.
 
-**Tiro al Barrigón** (versión 7):
+**Tiro con Arco (versión 2)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Mandos | Tres, independientes: arrastrar por la escena apunta, la barra izquierda cambia la altura y la derecha tensa. Al soltarla, dispara |
-| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 15 m/s. Va de medio en medio por ciento y vale la que marca el dedo al soltar. Volver arriba la cancela |
-| Inclinación y giro | De −3 a 35 grados y hasta 14 a cada lado, de décima en décima |
-| Altura del arco | De 1,3 m, agachado, a 1,9 m, de pie. El tiro sube o baja lo mismo que el arco |
-| Gravedad | 9,81 m/s² |
-| Aire | Freno proporcional al cuadrado de la velocidad. De lado empuja más, por las plumas |
-| Viento | De lado, durante todo el vuelo. De 1 a 4 m/s. Sopla más arriba que a ras de suelo, y una flecha lenta lo sufre más |
-| Flecha | Las plumas la enderezan como a una veleta: cae con la curva y la punta baja con ella |
-| Distancia | De 7,5 a 12 metros |
-| Pulso | El brazo deriva despacio y tiembla si se aguanta: a tope, desde los dos segundos. Con menos fuerza o agachado, menos |
-| Diana | El ombligo vale de 100, en el borde, a 150, en el mismo centro; alrededor, de 10 a 99 según lo cerca que quede. Fuera de la diana, cero. Se mide en el punto exacto donde toca la ventosa |
+| Mandos | Dos, independientes: arrastrar por la escena apunta y la barra de la derecha tensa. Al soltarla, dispara. Vale lo que marcaba el dedo justo antes de despegarse |
+| Fuerza | El arco es un muelle: la velocidad es proporcional a lo que se tensa, hasta 42 m/s, de uno en uno por ciento. Por debajo del 40 % no sale. A más fuerza, menos caída y peor pulso: lo mejor suele estar entre el 70 y el 85 % |
+| Inclinación y giro | De −2 a 20 grados y hasta 3 a cada lado, en pasos de 0,02. Se leen en cifras, con las del tiro anterior debajo |
+| Mira | Marca hacia dónde se mira, no dónde da. Cerca, la flecha da más arriba; lejos, más abajo |
+| Pulso | El tirón sacude el arco, el brazo se asienta en un segundo, deriva y a los pocos segundos se cansa (cuenta desde el 40 % de fuerza). Cerca del tope tiembla |
+| Flecha | De cedro, 23 g y 75 cm. Vuela como una varilla con peso: las plumas la enderezan y cae con la curva |
+| Gravedad y aire | 9,81 m/s². Freno y empuje de lado con coeficientes de túnel de viento |
+| Viento | De lado, de 1 a 4 m/s, durante todo el vuelo. Crece con la altura, y una flecha lenta lo sufre más |
+| Distancia | 30, 40 o 50 metros |
+| Diana | Papel de 122 cm con diez anillos, centro a 1,30 m, echada 12 grados. Roja, crema, roja y dorada, con plumas azules, como el icono |
+| Puntos | Cada anillo son cien y dentro se afina de uno en uno, hasta 1100. La flecha que toca la raya se lleva el anillo mejor. Fuera del papel, cero |
+| Golpe | Se clava según su energía y vibra según lo que asoma. Las de la tanda se quedan clavadas. Patas delanteras y travesaño paran la flecha y no puntúan |
 
-Cada reto sortea una distancia y un viento, iguales para todos y para sus cuatro flechas: la de prueba y las tres que
-cuentan. Con condiciones distintas, la mejor tirada sería casi siempre la más fácil. Tras cada tiro se ve el vuelo de lado y
-cuántos centímetros se ha desviado y hacia dónde, y los mandos guardan la marca del tiro anterior para poder corregir. La
-puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula quien juega.
+Cada reto sortea distancia y viento, iguales para todos y para sus cuatro flechas: con condiciones distintas, la mejor sería casi
+siempre la más fácil. La de prueba enseña dónde apuntar al 90 %: al pie de la diana a 30 metros, al centro a 40 y por encima a 50.
+Tras cada tiro, la ficha dice cuánto se ha desviado y cuánto mover cada mando, siempre con la fuerza para la que vale; si con esa
+fuerza no se llega, lo calcula al 90 %. Sigue a la vista mientras se apunta. No se simulan la paradoja del arquero ni el giro de la
+flecha: no dan ninguna decisión.
 
-**Petanca de Jubilados** (versión 2):
+**Petanca (versión 3)**
 
 | Factor | Cómo actúa |
 | --- | --- |
 | Mandos | Tres, independientes: arrastrar por la escena apunta, la barra izquierda da retroceso y la derecha, fuerza. Al soltarla, lanza |
-| Fuerza | De 2 a 9 m/s de salida |
+| Fuerza | De 2,5 a 11 m/s. La barra sigue al dedo y, cuando frena, afina a la quinta parte. Volver al principio cancela |
 | Inclinación y giro | De 5 a 75 grados y hasta 14 a cada lado. Rasa rueda mucho; bombeada bota y se para antes |
-| Retroceso | Golpe de muñeca que hace girar la bola al revés y la frena al caer |
-| Bote y rodadura | La bola bota, patina hasta que su giro se acompasa con el avance y entonces rueda hasta pararse |
-| Suelo | Tierra dura, gravilla o arena: cambia cuánto bota, cuánto agarra y cuánto rueda |
+| Retroceso | Golpe de muñeca que hace girar la bola al revés y la frena al caer. Donde más sirve es en gravilla |
+| Bote y rodadura | La bola es hueca, con 6 mm de pared: bota, patina hasta quedarse en el 64 % de su velocidad y rueda hasta pararse |
+| Suelo | En tierra dura corre y vale cualquier tiro; en gravilla conviene saltar las piedras; en arena se clava y va mejor la media altura |
+| Piedras | 18 en gravilla, 6 en arena y ninguna en tierra, clavadas e iguales para todos. Las que se ven son las que estorban: la bola tropieza y se desvía. Se evitan apuntando o bombeando |
 | Caída del terreno | De 0,5 a 2 % hacia un lado. Se nota más rodando que por el aire |
-| Boliche | De 6 a 9,5 metros. Se mueve si la bola le pega, y se mide donde acabe. Rueda casi como la bola y se escapa de ella: pasarse de fuerza no lo arrastra |
+| Boliche | De 6 a 9,5 metros. Se mueve si la bola le pega y corre más que ella; se mide donde acabe. Si le cae encima no sale despedido, y nunca deja la pista |
 | Pista | 4 × 15 metros, con tablas. Si van bajas la devuelven; si la bola sale, cero |
-| Pulso | Empeora con la fuerza y con la espera |
-| Puntos | 100 pegada al boliche y 0 a dos metros |
+| Pulso | Empeora con la fuerza y, desde los tres segundos y medio, con la espera |
+| Puntos | De borde a borde: 100 pegada (2 mm), 89 a 1 cm, 70 a 10 cm, 43 a medio metro y 0 a dos metros |
+| Consejo | Tras cada tiro, menos el último, el papel dice a cuánto quedó, por qué y qué números poner, al medio punto. Cuenta con el pulso y las piedras |
 
-Bola de 7,5 cm y boliche de 3 cm, dentro de medidas reales. No hay medidas publicadas de cuánto bota o rueda una bola
-en cada suelo: esos valores son plausibles, ajustados para que se comporte de forma creíble, no medidos. Un toque mientras rueda la bola acelera lo que queda.
+Bola de 75 mm y 700 g, boliche de 30 mm y 12 g, dentro de las medidas oficiales. Todo a tamaño real; solo el boliche, de lejos, no
+baja de lo que se distingue. No hay medidas publicadas de cuánto bota o rueda una bola en cada suelo: esos valores están ajustados
+a lo que cuentan los manuales, no medidos. Un toque mientras rueda acelera lo que queda.
 
-**Guerra de Azoteas** (versión 2), el tirachinas:
+**Tirachinas (versión 3)**
 
 | Factor | Cómo actúa |
 | --- | --- |
 | Mandos | Dos: arrastrar por la escena apunta y la barra tensa la goma. Al soltarla, dispara |
-| Fuerza | La goma es un muelle: de 6 a 26 m/s, según lo que se estira |
+| Fuerza | La goma es un muelle: 24 N con 30 cm de estirón, y devuelve el 75 %. La velocidad va con lo que se estira, hasta 27 m/s |
 | Inclinación y giro | De −8 a 32 grados y hasta 16 a cada lado, de décima en décima |
-| China | De barro, 16 mm y 4,5 g, con gravedad, freno del aire y viento de lado de 1 a 4 m/s |
-| Globos | Siete colgados de tres cuerdas, a 6, 8 y 10 metros. Se mecen como péndulos. De 10 a 50 puntos: cuanto más lejos y pequeños, más. El valor va escrito |
-| El vecino | Pasea detrás del murete, a 11,5 metros, con un globo de 40 puntos en cada mano |
-| Ropa tendida | Para la china. Lo de detrás hay que buscarlo por encima, por el lado o esperando |
+| China | De barro, 16 mm y 4,5 g. Gravedad, freno del aire según la velocidad y viento de lado de 1 a 4 m/s, que sopla más cuanto más alto |
+| Globos | Siete colgados de tres cuerdas, a 6, 8 y 10 metros. Llevan 250 g de agua y se mecen como péndulos. De 10 a 50 puntos: cuanto más lejos y pequeños, más. El valor va escrito |
+| Garrucha | A 10 metros. Lleva de un lado a otro dos globos de 40 puntos |
+| Telas | Dos, de lino crudo, a 8 metros. Paran la china. Lo de detrás hay que buscarlo por encima, por el lado o esperando |
 | Carambola | La china pierde un 30 % de velocidad en cada globo y sigue. Cada uno de más, 20 puntos |
-| Pulso | Deriva más cuanto más se tensa, y cerca del tope se dispara: la china va recta, pero cuesta sujetarla. Tiembla a partir de los tres segundos |
-| Turnos | Cinco y se suman. Lo reventado no vuelve y la última vale el doble: hay que decidir qué se guarda. Máximo, 300 |
+| Pulso | El tirón sacude el brazo, que tarda medio segundo en asentarse: soltar de golpe no compensa. Luego deriva más cuanto más se tensa, y cerca del tope se dispara. Tiembla a partir de los tres segundos, y no para por mucho que se espere |
+| Turnos | Cinco y se suman. Lo reventado no vuelve y la última vale el doble. Máximo, 350 |
 
-El reloj de los globos es el mismo con el que se calcula el tiro, y el instante de cada disparo va en la jugada: por eso se
-puede repetir la partida exacta. Si fallas, el vecino te tira un globo a la pantalla; es una broma y no quita puntos.
+El reloj de los globos es el mismo con el que se calcula el tiro, y el instante de cada disparo va en la jugada: se puede repetir la
+partida exacta. Si fallas, la ficha dice a qué globo se refiere y cuánto mover cada mando para dar donde ese globo está de media; en
+la garrucha, cuánto antes o más tarde soltar. Postes y cuerdas están pintados en el fondo: si cambia una distancia, hay que
+repintarlo. El trigo empieza a 11,2 metros, levanta uno y se queda con la china que entra. Los puntos están ajustados con partidas
+simuladas, no con personas. El roce del viento en las telas y lo que frena cada globo son valores plausibles, no medidos.
 
-**La Cabra Maestra** (versión 2), el xilófono de memoria:
+**Xilófono (versión 3), el de memoria**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Láminas | Ocho, de Do5 a Do6, afinadas de verdad. Cada una lleva su nombre, su color y su largo |
+| Láminas | Ocho, de Do5 a Do6, afinadas de verdad y a todo el ancho. Cada una lleva su nombre, su color y su largo |
 | Canción | Dieciocho notas de una melodía popular o de dominio público, con su ritmo. Hay trece y no se repiten en una partida |
-| Vueltas | Suenan tres notas nuevas y se toca todo desde el principio: 3, 6, 9… hasta 18 |
-| Fallo | El primero acaba la canción, igual que siete segundos sin tocar. Se enseña la nota que era y suena |
-| Puntos | 5 por nota seguida y hasta 10 más por el compás. Máximo, 100 |
-| Compás | Cuenta la proporción entre notas, no la velocidad: cada cual toca al ritmo que quiera. Hasta un 10 % de error no resta y con un 60 % la nota no suma. Al acabar se señala en rojo la que más se fue |
+| Vueltas | La maza toca un trozo nuevo, de dos a cinco notas, cortado por donde respira la canción, y se toca todo desde el principio |
+| Toque | Suena y cuenta al caer el dedo. Entre dos láminas vale la buena; un segundo dedo a menos de 60 ms no cuenta |
+| Fallo | El primero acaba la canción, igual que siete segundos sin tocar. Se dice qué nota era, se marca y suena |
+| Puntos | 50 por nota seguida y hasta 100 más por el compás. Máximo, 1000 |
+| Compás | Cuenta la proporción entre notas, no la velocidad. El error se mide en lo que tiembla una mano normal (15 ms y un 4,5 % de la nota). Las figuras raras pesan más. Entre trozo y trozo se puede respirar: lo que sobre ahí, hasta un pulso, no resta. Un triángulo señala la que más se fue |
 | Sonido | Un xilófono de verdad, grabado. Repetir una lámina corta su vibración anterior |
 
-La de prueba tiene seis notas. Recordar siempre vale más que el ritmo: el compás desempata. Como suena algo nuevo en cada vuelta,
-una captura de pantalla no sirve. Sin sonido se puede jugar mirando qué lámina se enciende.
+La de prueba tiene dos trozos. Recordar vale más que el ritmo, y la ficha enseña la vuelta que puntúa. La canción queda puesta de
+antemano en el reloj de sonido y el dibujo la sigue, contando con el retardo del altavoz o los cascos. Una tira enseña cuántas notas
+van y cuánto dura cada una, sin decir cuáles. Sin sonido se puede jugar mirando dónde da la maza. Si se sale de la app a mitad de un
+trozo, vuelve a sonar; si el sonido sigue dormido, espera a un toque.
 
-**Soltar un Gallo** (versión 1), el de afinar:
+**Afinar de Oído (versión 2)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Nota | Una altura cualquiera entre Do4 y Do6, casi nunca una tecla exacta del piano. Cada una, lejos de la anterior |
-| Mando | Se arrastra: arriba, más agudo. Deprisa recorre la escala; despacio afina a la centésima de semitono. Se empieza siempre lejos |
-| Cables | Dibujan la onda del tono propio, más apretada cuanto más aguda. La del gallo no se ve hasta el final |
-| Voz | Un tono casi puro, con dos armónicos suaves. La misma para los dos y con el volumen compensado: solo cambia la altura |
-| Hercios | Los del tono propio, en grande y en directo, con dos decimales. Los del gallo no se ven hasta el final, con la diferencia |
-| Al soltar | El tono sigue seis segundos, para compararlo con el que se recuerda |
+| Nota | Una altura cualquiera entre Mi4 y Mi6, casi nunca una tecla exacta del piano. Dura dos segundos y cada una cae lejos de la anterior |
+| Buscar | Se arrastra por la escena: arriba, más agudo. Cinco centésimas de semitono por punto, vaya como vaya el dedo. Los 4 primeros puntos de cada gesto no mueven el tono, para que tocar para oírse no desafine |
+| Afinar | La rueda de abajo mueve el mismo tono diez veces más fino, sin holgura. Los dos mandos se pueden usar a la vez |
+| Salida | El tono propio empieza siempre a tres semitonos o más de la nota |
+| Cables | Dibujan la onda del tono propio, más apretada cuanto más aguda. Con la nota solo vibran, siempre igual, sin decir su altura |
+| Voz | Un tono casi puro, el mismo para la nota y para quien juega, sin vaivén ni sala, con volumen compensado |
+| Hercios | Los del tono propio, en grande y en directo. Los de la nota no se ven hasta el final |
+| Al soltar | El tono sigue tres segundos |
 | Sonido dormido | Si el iPhone calla la app, el tiempo se para hasta el siguiente toque |
-| Tiempo | 25 segundos, que se paran mientras canta el gallo. Al acabarse, vale el tono que haya |
-| Repetir | Dos veces por nota, y cada una resta 10 puntos |
-| Puntos | Según el error en semitonos: hasta 0,05 cuenta como clavada, medio semitono son 82, uno son 65 y dos, 37. A seis, nada |
+| Tiempo | 25 segundos, que se paran mientras suena la nota. Al acabarse, vale el tono que haya |
+| Repetir | Una vez por nota, y resta 10 puntos. No se puede con menos de 3 segundos |
+| Puntos | Según el error: a una décima de semitono, 90; a un cuarto de tono, 59; a un semitono, 32; a un tono, 6. A cuatro semitonos, nada. Hasta 0,05 cuenta como clavada |
 
-Al acabar suenan la nota del gallo, la tuya y las dos juntas: si no casan, se oye cómo tiemblan. La ficha dice cuánto te has ido y
-hacia dónde. Es el único que no se puede jugar sin sonido: al empezar se pone, y suena aunque el iPhone esté en silencio.
+La primera nota es de prueba; luego van tres y vale la mejor. Al acabar cada una suenan la nota, la tuya y las dos juntas, y los
+cables las dibujan: si no casan, el último se hincha y se para tantas veces por segundo como hercios se llevan. La ficha dice cuánto
+te has ido y hacia dónde, y se puede comparar otra vez. Es el único que no se puede jugar sin sonido: al empezar se pone, y suena
+aunque el iPhone esté en silencio.
 
 ### Sonido
 
-Las láminas del xilófono son grabaciones de [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) (CC0) y el balido, de
-[PDSounds](https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg) (dominio público): se pueden usar sin permiso ni
-mención, también en las tiendas. Están en `src/sonidos/`, y mientras cargan suenan otras calculadas. Todo lo demás se calcula en
+Las láminas del xilófono son grabaciones de [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) (CC0): se pueden usar sin permiso
+ni mención, también en las tiendas. Están en `src/sonidos/`, y mientras cargan suenan otras calculadas. Todo lo demás se calcula en
 el momento. Un sonido nuevo tiene que ser libre de derechos y apuntarse aquí.
 
 ### Estilo visual
@@ -212,11 +227,21 @@ el momento. Un sonido nuevo tiene que ser libre de derechos y apuntarse aquí.
 Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo de una película de animación clásica.
 **Es el estilo de todos los minijuegos**, los de ahora y los que vengan.
 
-- **Fondos bucólicos y casi vacíos:** cielo, montes lejanos, prado y solo lo que el juego necesita. Sin edificios, mirones
-  ni adornos. El único personaje es el que juega.
-- **Cada minijuego, en su lugar.** El barrigón, en la pradera; la petanca, en una pista de tierra en medio del campo; el
-  tirachinas, en una azotea abierta a los montes; el xilófono, sobre una tarima en el prado; el gallo, en su montón de paja al
-  amanecer.
+- **Fondos bucólicos y casi vacíos:** cielo, montes lejanos, campo y solo lo que el juego necesita. Sin edificios, personas,
+  animales ni adornos.
+- **Cada minijuego, en un paisaje de España.**
+
+| Dónde | Paisaje |
+| --- | --- |
+| Portada y Tiro con Arco | Picos de Europa: prado y caliza, con el Naranjo de Bulnes a la derecha |
+| Petanca | Dehesa extremeña, con encinas lejanas |
+| Tirachinas | Claro junto a un trigal de Castilla, con seis postes |
+| Xilófono | Lagos de Covadonga a mediodía |
+| Afinar de Oído | Amanecer en la meseta, con los cables sobre lavanda |
+
+- La pista, los postes y los aisladores están pintados donde los calcula el juego: si se repinta un paisaje, no pueden moverse.
+- Los paisajes están pintados con código (Python), imitando la ilustración original.
+- **Icono:** diana de paja teja y crema con el centro dorado y una flecha azul, delante de los Picos.
 - Todo lo que sale en una escena tiene **el mismo trazo y los mismos colores**, los de la ilustración original, y va en láminas (carpeta `arte/` de cada minijuego).
   Mezclar dibujos de distinto origen es lo que hacía que no convenciera.
 - Tinta marrón sobre papel crema, teja para lo principal y dorado para lo que destaca. Los colores están en
@@ -225,10 +250,10 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
   color para los botones. Son láminas de `src/arte/`, sacadas de la madera y el grano de la misma ilustración, con la
   sombra ya pintada: nada de rectángulos lisos ni sombras de sistema. Un minijuego nuevo usa las clases `retal` y `etiqueta`.
 - **Las partidas comparten tablero** (`src/nucleo/escena.ts`): marcador, tiradas, barras, lecturas, globo y ayuda.
-- **En la portada, solo el paisaje y el título.** Los personajes salen en su juego y en el resultado de su partida.
+- **En la portada, solo el paisaje y el título.**
 - Una sola letra, Playpen Sans (licencia libre, en `src/arte/letra/`), también dentro de los juegos.
 - Las preguntas y avisos son de la app, en papel o madera; nunca las ventanas del navegador.
-- El movimiento lo ponen el viento, la barriga y las caras; la cámara no corta y el tiempo solo se frena un
+- El movimiento lo ponen el viento, la flecha y la cuerda; la cámara no corta y el tiempo solo se frena un
   instante cuando revienta un globo.
 
 ## Personas
@@ -313,7 +338,7 @@ es una garantía total.
 
 ## Orden de trabajo
 
-1. **Base:** proyecto, navegación, contrato de minijuegos y Tiro al Barrigón, en Pages. El reto viaja entero en el
+1. **Base:** proyecto, navegación, contrato de minijuegos y Tiro con Arco, en Pages. El reto viaja entero en el
    enlace: sirve para probar, pero se puede falsificar y cada uno tiene que devolver su resultado.
 2. **Reto completo:** Firebase, invitado, crear, jugar y resultado, de 2 a 10 personas.
 3. **Amigos:** solicitudes, lista, retar desde la app, bloquear y denunciar.
