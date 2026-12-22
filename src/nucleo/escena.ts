@@ -115,6 +115,7 @@ export function arrastrar(zona: HTMLElement, signal: AbortSignal, puede: (alToca
   };
   zona.addEventListener('pointerup', fin, { signal });
   zona.addEventListener('pointercancel', fin, { signal });
+  zona.addEventListener('lostpointercapture', fin, { signal });
 }
 
 /** Llama a `paso` en cada fotograma, con los segundos que han pasado, hasta que se corta. */

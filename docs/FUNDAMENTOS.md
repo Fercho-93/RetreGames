@@ -107,14 +107,14 @@ influye en la acción real.
 - **Se puede aprender.** Cada fallo dice cuánto y hacia dónde, y hay ocasión de corregir. Nada de azar oculto.
 - **Cada ventaja tiene su coste.** Por ejemplo, más fuerza da un tiro más tenso, pero tiembla más el brazo.
 - **Los tests comprueban la física:** que coincide con la teoría, que cada factor actúa hacia donde debe y que con
-  cualquier semilla se puede conseguir la puntuación máxima.
+  cualquier semilla se puede llegar a la puntuación máxima o rozarla.
 
-**Tiro al Barrigón** (versión 6):
+**Tiro al Barrigón** (versión 7):
 
 | Factor | Cómo actúa |
 | --- | --- |
 | Mandos | Tres, independientes: arrastrar por la escena apunta, la barra izquierda cambia la altura y la derecha tensa. Al soltarla, dispara |
-| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 15 m/s. Volver arriba la cancela |
+| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 15 m/s. Va de medio en medio por ciento y vale la que marca el dedo al soltar. Volver arriba la cancela |
 | Inclinación y giro | De −3 a 35 grados y hasta 14 a cada lado, de décima en décima |
 | Altura del arco | De 1,3 m, agachado, a 1,9 m, de pie. El tiro sube o baja lo mismo que el arco |
 | Gravedad | 9,81 m/s² |
@@ -123,14 +123,14 @@ influye en la acción real.
 | Flecha | Las plumas la enderezan como a una veleta: cae con la curva y la punta baja con ella |
 | Distancia | De 7,5 a 12 metros |
 | Pulso | El brazo deriva despacio y tiembla si se aguanta: a tope, desde los dos segundos. Con menos fuerza o agachado, menos |
-| Diana | El ombligo vale de 100, en el borde, a 150, en el mismo centro; alrededor, de 10 a 99 según lo cerca que quede. Fuera de la diana, cero |
+| Diana | El ombligo vale de 100, en el borde, a 150, en el mismo centro; alrededor, de 10 a 99 según lo cerca que quede. Fuera de la diana, cero. Se mide en el punto exacto donde toca la ventosa |
 
 Cada reto sortea una distancia y un viento, iguales para todos y para sus cuatro flechas: la de prueba y las tres que
 cuentan. Con condiciones distintas, la mejor tirada sería casi siempre la más fácil. Tras cada tiro se ve el vuelo de lado y
 cuántos centímetros se ha desviado y hacia dónde, y los mandos guardan la marca del tiro anterior para poder corregir. La
 puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula quien juega.
 
-**Petanca de Jubilados** (versión 1):
+**Petanca de Jubilados** (versión 2):
 
 | Factor | Cómo actúa |
 | --- | --- |
@@ -141,15 +141,15 @@ puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula 
 | Bote y rodadura | La bola bota, patina hasta que su giro se acompasa con el avance y entonces rueda hasta pararse |
 | Suelo | Tierra dura, gravilla o arena: cambia cuánto bota, cuánto agarra y cuánto rueda |
 | Caída del terreno | De 0,5 a 2 % hacia un lado. Se nota más rodando que por el aire |
-| Boliche | De 6 a 9,5 metros. Se mueve si la bola le pega, y se mide donde acabe |
+| Boliche | De 6 a 9,5 metros. Se mueve si la bola le pega, y se mide donde acabe. Rueda casi como la bola y se escapa de ella: pasarse de fuerza no lo arrastra |
 | Pista | 4 × 15 metros, con tablas. Si van bajas la devuelven; si la bola sale, cero |
 | Pulso | Empeora con la fuerza y con la espera |
 | Puntos | 100 pegada al boliche y 0 a dos metros |
 
 Bola de 7,5 cm y boliche de 3 cm, dentro de medidas reales. No hay medidas publicadas de cuánto bota o rueda una bola
-en cada suelo: esos valores son plausibles, ajustados para que se comporte de forma creíble, no medidos.
+en cada suelo: esos valores son plausibles, ajustados para que se comporte de forma creíble, no medidos. Un toque mientras rueda la bola acelera lo que queda.
 
-**Guerra de Azoteas** (versión 1), el tirachinas:
+**Guerra de Azoteas** (versión 2), el tirachinas:
 
 | Factor | Cómo actúa |
 | --- | --- |
@@ -161,13 +161,13 @@ en cada suelo: esos valores son plausibles, ajustados para que se comporte de fo
 | El vecino | Pasea detrás del murete, a 11,5 metros, con un globo de 40 puntos en cada mano |
 | Ropa tendida | Para la china. Lo de detrás hay que buscarlo por encima, por el lado o esperando |
 | Carambola | La china pierde un 30 % de velocidad en cada globo y sigue. Cada uno de más, 20 puntos |
-| Pulso | Deriva más cuanto más se tensa y tiembla a partir de los tres segundos |
+| Pulso | Deriva más cuanto más se tensa, y cerca del tope se dispara: la china va recta, pero cuesta sujetarla. Tiembla a partir de los tres segundos |
 | Turnos | Cinco y se suman. Lo reventado no vuelve y la última vale el doble: hay que decidir qué se guarda. Máximo, 300 |
 
 El reloj de los globos es el mismo con el que se calcula el tiro, y el instante de cada disparo va en la jugada: por eso se
 puede repetir la partida exacta. Si fallas, el vecino te tira un globo a la pantalla; es una broma y no quita puntos.
 
-**La Cabra Maestra** (versión 1), el xilófono de memoria:
+**La Cabra Maestra** (versión 2), el xilófono de memoria:
 
 | Factor | Cómo actúa |
 | --- | --- |
@@ -176,7 +176,8 @@ puede repetir la partida exacta. Si fallas, el vecino te tira un globo a la pant
 | Vueltas | Suenan tres notas nuevas y se toca todo desde el principio: 3, 6, 9… hasta 18 |
 | Fallo | El primero acaba la canción, igual que siete segundos sin tocar. Se enseña la nota que era y suena |
 | Puntos | 5 por nota seguida y hasta 10 más por el compás. Máximo, 100 |
-| Compás | Cuenta la proporción entre notas, no la velocidad: cada cual toca al ritmo que quiera. Hasta un 25 % de error no resta |
+| Compás | Cuenta la proporción entre notas, no la velocidad: cada cual toca al ritmo que quiera. Hasta un 10 % de error no resta y con un 60 % la nota no suma. Al acabar se señala en rojo la que más se fue |
+| Sonido | Un xilófono de verdad, grabado. Repetir una lámina corta su vibración anterior |
 
 La de prueba tiene seis notas. Recordar siempre vale más que el ritmo: el compás desempata. Como suena algo nuevo en cada vuelta,
 una captura de pantalla no sirve. Sin sonido se puede jugar mirando qué lámina se enciende.
@@ -186,9 +187,12 @@ una captura de pantalla no sirve. Sin sonido se puede jugar mirando qué lámina
 | Factor | Cómo actúa |
 | --- | --- |
 | Nota | Una altura cualquiera entre Do4 y Do6, casi nunca una tecla exacta del piano. Cada una, lejos de la anterior |
-| Mando | Se arrastra: arriba, más agudo. El recorrido es el mismo por semitono en toda la escala. Se empieza siempre lejos |
+| Mando | Se arrastra: arriba, más agudo. Deprisa recorre la escala; despacio afina a la centésima de semitono. Se empieza siempre lejos |
 | Cables | Dibujan la onda del tono propio, más apretada cuanto más aguda. La del gallo no se ve hasta el final |
-| Voz | La misma para los dos y con el volumen compensado: solo cambia la altura |
+| Voz | Un tono casi puro, con dos armónicos suaves. La misma para los dos y con el volumen compensado: solo cambia la altura |
+| Hercios | Los del tono propio, en grande y en directo, con dos decimales. Los del gallo no se ven hasta el final, con la diferencia |
+| Al soltar | El tono sigue seis segundos, para compararlo con el que se recuerda |
+| Sonido dormido | Si el iPhone calla la app, el tiempo se para hasta el siguiente toque |
 | Tiempo | 25 segundos, que se paran mientras canta el gallo. Al acabarse, vale el tono que haya |
 | Repetir | Dos veces por nota, y cada una resta 10 puntos |
 | Puntos | Según el error en semitonos: hasta 0,05 cuenta como clavada, medio semitono son 82, uno son 65 y dos, 37. A seis, nada |
@@ -196,17 +200,24 @@ una captura de pantalla no sirve. Sin sonido se puede jugar mirando qué lámina
 Al acabar suenan la nota del gallo, la tuya y las dos juntas: si no casan, se oye cómo tiemblan. La ficha dice cuánto te has ido y
 hacia dónde. Es el único que no se puede jugar sin sonido: al empezar se pone, y suena aunque el iPhone esté en silencio.
 
+### Sonido
+
+Las láminas del xilófono son grabaciones de [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) (CC0) y el balido, de
+[PDSounds](https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg) (dominio público): se pueden usar sin permiso ni
+mención, también en las tiendas. Están en `src/sonidos/`, y mientras cargan suenan otras calculadas. Todo lo demás se calcula en
+el momento. Un sonido nuevo tiene que ser libre de derechos y apuntarse aquí.
+
 ### Estilo visual
 
 Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo de una película de animación clásica.
 **Es el estilo de todos los minijuegos**, los de ahora y los que vengan.
 
-- Pocas cosas en pantalla y ninguna de adorno: el paisaje, el personaje y lo que se maneja.
-- **Cada minijuego, en su lugar.** El barrigón, en la pradera; la petanca, en un parque de barrio español: pista de tierra con
-  tablas, plátanos de sombra, bancos verdes, farola de fundición, bloques con toldos y vecinos mirando;
-  el tirachinas, en una azotea con ropa tendida sobre los tejados del pueblo; el xilófono, ante el quiosco de música de la plaza;
-  el gallo, en un corral al amanecer.
-- Todo lo que sale en una escena viene de **la misma ilustración**, recortada en láminas (carpeta `arte/` de cada minijuego).
+- **Fondos bucólicos y casi vacíos:** cielo, montes lejanos, prado y solo lo que el juego necesita. Sin edificios, mirones
+  ni adornos. El único personaje es el que juega.
+- **Cada minijuego, en su lugar.** El barrigón, en la pradera; la petanca, en una pista de tierra en medio del campo; el
+  tirachinas, en una azotea abierta a los montes; el xilófono, sobre una tarima en el prado; el gallo, en su montón de paja al
+  amanecer.
+- Todo lo que sale en una escena tiene **el mismo trazo y los mismos colores**, los de la ilustración original, y va en láminas (carpeta `arte/` de cada minijuego).
   Mezclar dibujos de distinto origen es lo que hacía que no convenciera.
 - Tinta marrón sobre papel crema, teja para lo principal y dorado para lo que destaca. Los colores están en
   `src/estilos.css` y los minijuegos usan los mismos.
