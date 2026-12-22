@@ -175,83 +175,68 @@ export interface Coro {
   /** Un tono que se sostiene hasta `callar`. Si ya suena, se desliza hasta la nota nueva. Se puede llamar en cada fotograma. */
   sonar(nota: number): void;
   callar(): void;
-  /** Una nota suelta, con la misma voz. */
-  nota(nota: number, retraso: number, dura: number, volumen?: number): void;
-  /** Corta las notas sueltas, también las que aún no han entrado. */
+  /** Una nota suelta, o dos a la vez, con la misma voz. */
+  notas(notas: number[], dura: number): void;
+  /** Corta las notas sueltas. */
   cortar(): void;
   cerrar(): void;
 }
 
-/** `corte` solo se usa para acabar: así nunca pisa lo que el volumen tenga a medias, que es lo que chasca. */
-interface Voz { ondas: { o: OscillatorNode; g: GainNode }[]; entra: GainNode; corte: GainNode; nota: number }
+interface Voz { ondas: { o: OscillatorNode; g: GainNode }[]; corte: GainNode; nota: number }
 
 /**
- * Una sola voz para la nota que se escucha y para la de quien juega: lo único que cambia entre los dos es la altura. Es casi un seno, con un poco de octava
- * y de doceava que crecen en las graves, para que un altavoz de móvil las dé con cuerpo. No lleva nada que no sea múltiplo de la nota
- * ni voces desafinadas: moverían la altura que se oye, y al sonar dos notas juntas temblarían aunque casaran.
+ * Una sola voz para la nota que se escucha y para la de quien juega: lo único que cambia entre las dos es la altura. Es casi un seno, con un poco de octava
+ * y de doceava que crecen en las graves, para que un altavoz de móvil las dé con cuerpo. No lleva vaivén, ni sala, ni nada que no sea múltiplo de la nota:
+ * moverían la altura que se oye, y al sonar dos notas juntas temblarían aunque casaran.
  */
 export function crearCoro(): Coro {
-  let voz: Voz | null = null, vaiven: OscillatorNode | null = null;
+  let voz: Voz | null = null;
   const sueltas = new Set<Voz>();
-  /** Las agudas se oyen más fuertes: se compensa para que la altura no se adivine por el volumen. */
-  const fuerza = (nota: number, i: number) => 0.3 * (440 / nota) ** 0.5 * [1, 0.16 * 440 / nota, 0.05 * 440 / nota][i]!;
-  function cantor(c: AudioContext, nota: number, t: number): Voz {
-    // El vaivén es uno para todas: si suenan dos a la vez se mueven juntas, y entre ellas solo se oye lo que se llevan.
-    if (!vaiven) { vaiven = c.createOscillator(); vaiven.frequency.value = 4.2; vaiven.start(); }
-    const entra = c.createGain(), corte = c.createGain(), hondo = c.createGain();
-    entra.gain.value = 0;
-    entra.connect(corte).connect(salidas(c).sala);
-    hondo.gain.value = 0;
-    hondo.gain.setValueAtTime(0, t + 0.35);
-    hondo.gain.linearRampToValueAtTime(2.5, t + 1.1);
-    vaiven.connect(hondo);
+  /** El oído pierde graves y agudos: se compensa según la curva de igual sonoridad (ISO 226, a 60 fonios), para que la altura no se adivine por el volumen. */
+  const fuerza = (nota: number, i: number) => 0.22 * 10 ** (0.13 * Math.log2(nota / 900) ** 2) * [1, 0.16 * 440 / nota, 0.05 * 440 / nota][i]!;
+  function cantor(c: AudioContext, nota: number, t: number, volumen = 1): Voz {
+    // Uno solo sube y el otro solo baja: así ninguno pisa lo que el otro tenga a medias, que es lo que chasca.
+    const entra = c.createGain(), corte = c.createGain();
+    entra.gain.setValueAtTime(0, t);
+    entra.gain.linearRampToValueAtTime(volumen, t + 0.05);
+    entra.connect(corte).connect(salidas(c).seca);
     const ondas = [1, 2, 3].map((veces, i) => {
       const o = c.createOscillator(), g = c.createGain();
       o.frequency.value = nota * veces;
       g.gain.value = fuerza(nota, i);
-      hondo.connect(o.detune);
       o.connect(g).connect(entra);
       o.start(t);
       return { o, g };
     });
-    ondas[0]!.o.onended = () => { hondo.disconnect(); corte.disconnect(); };
-    return { ondas, entra, corte, nota };
+    const una = { ondas, corte, nota };
+    ondas[0]!.o.onended = () => { corte.disconnect(); sueltas.delete(una); };
+    return una;
   }
-  const parar = (v: Voz, t: number) => { for (const { o } of v.ondas) o.stop(t); };
-  const apagar = (v: Voz) => {
-    const t = ctx!.currentTime;
-    v.corte.gain.setTargetAtTime(0, t, 0.06);
-    parar(v, t + 0.6);
+  const apagar = (v: Voz, t = ctx!.currentTime) => {
+    v.corte.gain.setTargetAtTime(0, t, 0.05);
+    for (const { o } of v.ondas) o.stop(t + 0.5);
   };
   const coro: Coro = {
     sonar(nota) {
       if (!activo || !ctx || ctx.state !== 'running') return;
       const t = ctx.currentTime;
-      if (!voz) {
-        voz = cantor(ctx, nota, t);
-        voz.entra.gain.setValueAtTime(0, t);
-        voz.entra.gain.linearRampToValueAtTime(0.55, t + 0.06);
-        voz.entra.gain.setTargetAtTime(1, t + 0.06, 0.14);
-      }
+      voz ??= cantor(ctx, nota, t);
       if (voz.nota === nota) return;
       voz.nota = nota;
-      voz.ondas.forEach(({ o, g }, i) => { o.frequency.setTargetAtTime(nota * (i + 1), t, 0.018); g.gain.setTargetAtTime(fuerza(nota, i), t, 0.03); });
+      voz.ondas.forEach(({ o, g }, i) => { o.frequency.setTargetAtTime(nota * (i + 1), t, 0.012); g.gain.setTargetAtTime(fuerza(nota, i), t, 0.03); });
     },
     callar() { if (voz) { apagar(voz); voz = null; } },
-    nota(nota, retraso, dura, volumen = 1) {
+    notas(notas, dura) {
       if (!activo || !ctx || ctx.state !== 'running') return;
-      const t = ctx.currentTime + retraso, una = cantor(ctx, nota, t), { gain } = una.entra, sube = Math.min(0.08, dura * 0.3), baja = Math.min(0.2, dura * 0.45);
-      gain.setValueAtTime(0, t);
-      gain.linearRampToValueAtTime(volumen * 0.8, t + sube);
-      gain.linearRampToValueAtTime(volumen, t + dura - baja);
-      gain.linearRampToValueAtTime(volumen * 0.25, t + dura - baja * 0.4);
-      gain.linearRampToValueAtTime(0, t + dura);
-      parar(una, t + dura + 0.02);
-      una.ondas[2]!.o.onended = () => sueltas.delete(una);
-      sueltas.add(una);
+      const t = ctx.currentTime;
+      for (const nota of notas) {
+        const una = cantor(ctx, nota, t, notas.length > 1 ? 0.6 : 1);
+        apagar(una, t + dura);
+        sueltas.add(una);
+      }
     },
-    cortar() { sueltas.forEach(apagar); sueltas.clear(); },
-    cerrar() { coro.callar(); coro.cortar(); vaiven?.stop(ctx!.currentTime + 0.7); vaiven = null; },
+    cortar() { sueltas.forEach(v => apagar(v)); sueltas.clear(); },
+    cerrar() { coro.callar(); coro.cortar(); },
   };
   return coro;
 }

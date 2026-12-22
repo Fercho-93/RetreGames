@@ -12,16 +12,16 @@ async function cargar(): Promise<void> {
 
 export const tonoJuego: Minijuego = {
   id: 'tono',
-  version: 1,
+  version: 2,
   nombre: 'Afinar de Oído',
   categoria: 'Oído',
-  resumen: 'El gallo canta una nota y tú la clavas de oído.',
+  resumen: 'Suena una nota y tú la encuentras de memoria.',
   instrucciones: [
-    'El gallo canta una nota. Quédate con ella.',
-    'Arrastra por la pantalla para buscarla: arriba, más agudo; abajo, más grave. Deprisa la recorres entera; despacio, afinas al detalle.',
-    'Al soltar, tu tono sigue sonando un rato para que lo compares con el que recuerdas.',
+    'Suena una nota. Quédate con ella.',
+    'Arrastra por la escena para buscarla: arriba, más agudo; abajo, más grave.',
+    'Con la rueda de abajo la ajustas al detalle.',
     'Cuando la tengas, pulsa «¡Ahí!». Tienes 25 segundos; si se acaban, vale el tono que haya.',
-    'Puedes pedirle que la repita dos veces, pero cada una te cuesta 10 puntos.',
+    'Puedes volver a oírla una vez, por 10 puntos.',
     'La primera nota es de prueba. Luego tienes tres y vale la mejor.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,
