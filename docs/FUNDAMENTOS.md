@@ -85,7 +85,7 @@ La portada se actualiza sola al publicar; en el resto de pantallas sale un botó
 
 | Categoría | Qué mide | Ejemplo |
 | --- | --- | --- |
-| Puntería | Puntos | Tiro a la diana en la barriga, tiro con arco, petanca, tirachinas |
+| Puntería | Puntos | Tiro a la diana en la barriga, petanca, tirachinas |
 | Velocidad | Tiempo | Desenrollar el papel sin romperlo |
 | Memoria | Aciertos seguidos | Repetir una canción que crece, al xilófono |
 | Oído | Puntos | Encontrar de memoria una nota que acaba de sonar |
@@ -130,29 +130,6 @@ Cada reto sortea una distancia y un viento, iguales para todos y para sus cuatro
 cuentan. Con condiciones distintas, la mejor tirada sería casi siempre la más fácil. Tras cada tiro se ve el vuelo de lado y
 cuántos centímetros se ha desviado y hacia dónde, y los mandos guardan la marca del tiro anterior para poder corregir. La
 puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula quien juega.
-
-**Tiro con Arco (versión 2)**
-
-| Factor | Cómo actúa |
-| --- | --- |
-| Mandos | Dos, independientes: arrastrar por la escena apunta y la barra de la derecha tensa. Al soltarla, dispara. Vale lo que marcaba el dedo justo antes de despegarse |
-| Fuerza | El arco es un muelle: la velocidad es proporcional a lo que se tensa, hasta 42 m/s, de uno en uno por ciento. Por debajo del 40 % no sale. A más fuerza, menos caída y peor pulso: lo mejor suele estar entre el 70 y el 85 % |
-| Inclinación y giro | De −2 a 20 grados y hasta 3 a cada lado, en pasos de 0,02. Se leen en cifras, con las del tiro anterior debajo |
-| Mira | Marca hacia dónde se mira, no dónde da. Cerca, la flecha da más arriba; lejos, más abajo |
-| Pulso | El tirón sacude el arco, el brazo se asienta en un segundo, deriva y a los pocos segundos se cansa (cuenta desde el 40 % de fuerza). Cerca del tope tiembla |
-| Flecha | De cedro, 23 g y 75 cm. Vuela como una varilla con peso: las plumas la enderezan y cae con la curva |
-| Gravedad y aire | 9,81 m/s². Freno y empuje de lado con coeficientes de túnel de viento |
-| Viento | De lado, de 1 a 4 m/s, durante todo el vuelo. Crece con la altura, y una flecha lenta lo sufre más |
-| Distancia | 30, 40 o 50 metros |
-| Diana | Papel de 122 cm con diez anillos, centro a 1,30 m, echada 12 grados. Roja, crema, roja y dorada, con plumas azules, como el icono |
-| Puntos | Cada anillo son cien y dentro se afina de uno en uno, hasta 1100. La flecha que toca la raya se lleva el anillo mejor. Fuera del papel, cero |
-| Golpe | Se clava según su energía y vibra según lo que asoma. Las de la tanda se quedan clavadas. Patas delanteras y travesaño paran la flecha y no puntúan |
-
-Cada reto sortea distancia y viento, iguales para todos y para sus cuatro flechas: con condiciones distintas, la mejor sería casi
-siempre la más fácil. La de prueba enseña dónde apuntar al 90 %: al pie de la diana a 30 metros, al centro a 40 y por encima a 50.
-Tras cada tiro, la ficha dice cuánto se ha desviado y cuánto mover cada mando, siempre con la fuerza para la que vale; si con esa
-fuerza no se llega, lo calcula al 90 %. Sigue a la vista mientras se apunta. No se simulan la paradoja del arquero ni el giro de la
-flecha: no dan ninguna decisión.
 
 **Petanca (versión 3)**
 
@@ -254,7 +231,7 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
 
 | Dónde | Paisaje |
 | --- | --- |
-| Portada y Tiro con Arco | Picos de Europa: prado y caliza, con el Naranjo de Bulnes a la derecha |
+| Portada | Picos de Europa: prado y caliza, con el Naranjo de Bulnes a la derecha |
 | Tiro al Barrigón | La pradera de la ilustración original |
 | Petanca | Dehesa extremeña, con encinas lejanas |
 | Tirachinas | Claro junto a un trigal de Castilla, con seis postes |
@@ -263,7 +240,7 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
 
 - La pista, los postes y los aisladores están pintados donde los calcula el juego: si se repinta un paisaje, no pueden moverse.
 - Los paisajes están pintados con código (Python), imitando la ilustración original.
-- **Icono:** diana de paja teja y crema con el centro dorado y una flecha azul, delante de los Picos.
+- **Icono:** el barrigón.
 - Todo lo que sale en una escena tiene **el mismo trazo y los mismos colores**, los de la ilustración original, y va en láminas (carpeta `arte/` de cada minijuego).
   Mezclar dibujos de distinto origen es lo que hacía que no convenciera.
 - Tinta marrón sobre papel crema, teja para lo principal y dorado para lo que destaca. Los colores están en

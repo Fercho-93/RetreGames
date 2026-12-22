@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import type { Minijuego } from '../src/nucleo/contrato.ts';
 import { aEnlace, desdeEnlace, diaDeHoy, epoca, juntarMarcas, puestoDe, vencido, type Reto } from '../src/nucleo/retos.ts';
 
-const juegos = [{ id: 'arco', version: 2, puntosMaximos: 1200 }] as Minijuego[];
+const juegos = [{ id: 'petanca', version: 2, puntosMaximos: 1200 }] as Minijuego[];
 const marca = (n: number, puntos: number, nombre = `J${n}`) => ({ id: n.toString(16).padStart(16, '0'), nombre, puntos });
 const reto = (marcas = [marca(1, 640, 'Iñaki Peña')]): Reto =>
-  ({ id: 'a'.repeat(16), juego: 'arco', version: 2, semilla: 4294967295, creado: 1_000_000, marcas });
+  ({ id: 'a'.repeat(16), juego: 'petanca', version: 2, semilla: 4294967295, creado: 1_000_000, marcas });
 
 test('un reto va y vuelve por el enlace, también dentro de un mensaje', () => {
   const enlace = aEnlace(reto(), 'https://ejemplo.es/');
@@ -25,7 +25,7 @@ test('se rechazan enlaces rotos o con puntos imposibles', () => {
 test('de los retos de otra versión se dice de cuál, aunque entonces se puntuara más alto', () => {
   const leer = (r: Reto) => desdeEnlace(aEnlace(r, ''), juegos, 2_000_000);
   assert.equal(leer({ ...reto([marca(1, 1201)]), version: 1 }), 'antiguo');
-  assert.equal(leer({ ...reto(), juego: 'barrigon', version: 7 }), 'antiguo');
+  assert.equal(leer({ ...reto(), juego: 'arco', version: 2 }), 'antiguo');
   assert.equal(leer({ ...reto(), version: 3 }), 'futuro');
   assert.equal(epoca(reto(), juegos), 'vale');
 });

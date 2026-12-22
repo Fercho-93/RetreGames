@@ -284,12 +284,6 @@ export const sonidos = {
     tono('sawtooth', 105, 92, 0.22, 0.09 * tension, 0.01);
   },
   silbido: (segundos: number, tension: number) => ruido('bandpass', 1500, 650, segundos, 0.16 * tension, 0.04, 3, segundos * 0.35),
-  /** Flecha que entra en la paja, y el astil que queda temblando. Desde lejos llega más tarde. */
-  clavar: (fuerza: number, tarda: number) => {
-    ruido('lowpass', 1500, 220, 0.09, 0.5 + 0.5 * fuerza, tarda, 0.8);
-    tono('sine', 165, 72, 0.13, 0.35 + 0.3 * fuerza, tarda);
-    tono('triangle', 92, 88, 0.32, 0.12 * fuerza, tarda + 0.02);
-  },
   /** Palmada en la barriga: chasquido de piel y masa que retumba. */
   carne: (fuerza: number) => {
     ruido('lowpass', 2600, 160, 0.13, 0.35 + 0.6 * fuerza);
