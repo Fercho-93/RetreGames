@@ -8,6 +8,8 @@ export interface Minijuego {
   resumen: string;
   instrucciones: string[];
   puntosMaximos: number;
+  /** Carga lo que pese. Hay que esperarla antes de `jugar`; se puede llamar varias veces. */
+  preparar?(): Promise<unknown>;
   /** Empieza la partida dentro de `caja`. Al terminar llama a `alTerminar` una sola vez. */
   jugar(caja: HTMLElement, opciones: OpcionesPartida): Partida;
 }

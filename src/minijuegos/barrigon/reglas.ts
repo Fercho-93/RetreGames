@@ -1,11 +1,14 @@
 import { crearAzar } from '../../nucleo/azar.ts';
+import { RADIO_BARRIGA, normalDe, piel } from './cuerpo.ts';
 
 // Simulación en tres dimensiones y en unidades reales: metros, segundos y grados.
 //   x: hacia la derecha · y: hacia arriba, con el suelo en 0 · z: hacia el fondo, con el arco en 0
 // No depende de la pantalla: con la semilla y las jugadas se repite la partida en un servidor.
 
 export interface Punto { x: number; y: number; z: number }
-export interface Estado { p: Punto; v: Punto }
+
+/** La flecha es una varilla rígida: `p` y `v` son los de su centro de masas, `d` hacia dónde apunta y `w` cómo gira (rad/s). */
+export interface Estado { p: Punto; v: Punto; d: Punto; w: Punto }
 
 export const TANDAS = 3;
 export const TIROS_POR_TANDA = 3;
@@ -17,21 +20,40 @@ export const PUNTOS_MAXIMOS = DISPAROS * PUNTOS_OMBLIGO;
 /** Paso fijo: el mismo tiro da siempre la misma trayectoria, vaya el móvil rápido o lento. */
 export const PASO = 1 / 240;
 export const GRAVEDAD = 9.81;
+
+// La flecha: 180 g y 80 cm. La ventosa pesa casi todo, así que el centro de masas queda cerca de la punta.
+export const PUNTA = 0.25;
+export const COLA = 0.55;
+/** Radio de giro al cuadrado, en m²: lo que cuesta hacerla girar, por kilo. */
+const INERCIA = 0.055;
 /** Freno del aire por metro: ½ · densidad 1,2 · Cd 1,2 · ventosa de 6 cm de radio / 180 g. */
-export const AIRE = 0.045;
+const AIRE = 0.045;
+/** Empuje lateral de las tres plumas, por metro. Van detrás del centro de masas: por eso la enderezan. */
+const PLUMAS = 0.17;
+
 /** El arco es un muelle: la energía crece con el cuadrado de lo que se tensa, así que la velocidad es proporcional. */
 export const VELOCIDAD_MAXIMA = 18;
+/** Metros que retrocede la cuerda con toda la fuerza. */
+export const RECORRIDO = 0.5;
+/** La cuerda empuja un cuarto de oscilación, lo mismo se tense mucho que poco: 44 ms. */
+export const SEGUNDOS_SUELTA = ((Math.PI / 2) * RECORRIDO) / VELOCIDAD_MAXIMA;
 export const FUERZA_MINIMA = 0.15;
+export const INCLINACION_MINIMA = -10;
 export const INCLINACION_MAXIMA = 45;
 export const GIRO_MAXIMO = 15;
 /** Velocidad perpendicular con la que la ventosa hace vacío. Por debajo, rebota. */
 export const VELOCIDAD_PEGA = 6;
+/** Y tiene que llegar de frente: coseno del ángulo máximo entre la flecha y la superficie, 60 grados. */
+const DE_FRENTE = 0.5;
 
-export const SALIDA: Punto = { x: 0, y: 1, z: 0 };
+/** Centro de masas en el instante en que la cuerda suelta la flecha. */
+export const SALIDA: Punto = { x: 0, y: 1.4, z: 0 };
 export const PARED_FONDO = 15.5;
 export const PARED_LADO = 1.9;
+export const TECHO = 4.4;
+/** El váter del fondo, taza y cisterna: medio ancho, alto y dónde empieza. */
+export const VATER = [{ ancho: 0.2, alto: 0.45, z: 14.8 }, { ancho: 0.24, alto: 0.95, z: 15.25 }];
 export const BARRIGA_ALTO = 1.15;
-export const RADIO_BARRIGA = 0.545;
 export const RADIO_DIANA = 0.5;
 export const OMBLIGO = 0.14;
 
@@ -69,10 +91,10 @@ export interface Impacto {
 }
 
 export interface Vuelo {
-  /** Un estado por cada PASO. */
+  /** Un estado por cada PASO, desde que la flecha deja la cuerda. */
   camino: Estado[];
   impacto: Impacto;
-  /** Dónde se queda pegado, o null si acaba rodando por el suelo. */
+  /** Dónde se queda pegada, o null si acaba rodando por el suelo. */
   pegado: 'cuerpo' | 'sala' | null;
 }
 
@@ -96,6 +118,10 @@ export function crearTandas(semilla: number): Tanda[] {
 
 export const tandaDe = (turno: number) => Math.floor(turno / TIROS_POR_TANDA);
 
+/** Al agacharse antes de saltar y al caer: cuántos metros baja y cuántos segundos tarda. */
+export const HUNDE = 0.08;
+const SEGUNDOS_HUNDE = 0.4;
+
 /** Centro de la barriga. Cada tiro empieza con el barrigón parado en el centro, y arranca poco a poco. */
 export function posicionBarriga(t: Tanda, ms: number): Punto {
   const s = Math.max(0, ms) / 1000;
@@ -103,10 +129,13 @@ export function posicionBarriga(t: Tanda, ms: number): Punto {
   const x = t.vaiven * arranque * Math.sin((s / t.periodo) * Math.PI * 2);
   let y = 0;
   if (t.salto) {
-    // Salto con gravedad de verdad: sube a la altura pedida y cae en parábola.
-    const impulso = Math.sqrt(2 * GRAVEDAD * t.salto);
+    // Salto con gravedad de verdad: se agacha, sube a la altura pedida, cae en parábola y amortigua.
+    const impulso = Math.sqrt(2 * GRAVEDAD * t.salto), enAire = (2 * impulso) / GRAVEDAD;
     const enSalto = (s % t.cadaSalto) - (t.cadaSalto - 1);
-    if (enSalto > 0) y = Math.max(0, impulso * enSalto - (GRAVEDAD * enSalto * enSalto) / 2);
+    const hundir = (u: number) => (u > 0 && u < 1 ? -HUNDE * Math.sin(Math.PI * u) ** 2 : 0);
+    if (enSalto < 0) y = hundir(1 + enSalto / SEGUNDOS_HUNDE);
+    else if (enSalto < enAire) y = impulso * enSalto - (GRAVEDAD * enSalto * enSalto) / 2;
+    else y = hundir((enSalto - enAire) / SEGUNDOS_HUNDE);
   }
   return { x, y: BARRIGA_ALTO + y, z: t.distancia + RADIO_BARRIGA };
 }
@@ -122,70 +151,149 @@ export function temblor(t: Tanda, tension: number, aguante: number): { giro: num
   };
 }
 
+// ---------- Vuelo ----------
+
+const mas = (a: Punto, b: Punto): Punto => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+const menos = (a: Punto, b: Punto): Punto => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const por = (a: Punto, k: number): Punto => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+const punto = (a: Punto, b: Punto) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cruz = (a: Punto, b: Punto): Punto => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+const largo = (a: Punto) => Math.sqrt(punto(a, a));
+const unidad = (a: Punto) => por(a, 1 / (largo(a) || 1));
+/** Lo que queda de `a` al quitarle la parte que va en la dirección `d`. */
+const deLado = (a: Punto, d: Punto) => menos(a, por(d, punto(a, d)));
+
+/** Punto de la flecha a tantos metros de su centro de masas; positivo hacia la punta. */
+export const enFlecha = ({ p, d }: Estado, metros: number): Punto => mas(p, por(d, metros));
+
 export function direccion(giro: number, inclinacion: number): Punto {
   const g = giro * RAD, i = inclinacion * RAD;
   return { x: Math.sin(g) * Math.cos(i), y: Math.sin(i), z: Math.cos(g) * Math.cos(i) };
 }
 
 export function lanzar(giro: number, inclinacion: number, tension: number): Estado {
-  const d = direccion(giro, inclinacion), v = tension * VELOCIDAD_MAXIMA;
-  return { p: { ...SALIDA }, v: { x: d.x * v, y: d.y * v, z: d.z * v } };
+  const d = direccion(giro, inclinacion);
+  return { p: { ...SALIDA }, v: por(d, tension * VELOCIDAD_MAXIMA), d, w: { x: 0, y: 0, z: 0 } };
 }
 
-function aceleracion(v: Punto, viento: Punto, aire: number): Punto {
-  const x = v.x - viento.x, y = v.y - viento.y, z = v.z - viento.z;
-  const k = aire * Math.sqrt(x * x + y * y + z * z);
-  return { x: -k * x, y: -k * y - GRAVEDAD, z: -k * z };
+/** Aceleración y aceleración de giro. `aire` multiplica todo lo que hace el aire: con 0 solo queda el peso. */
+function fuerzas({ v, d, w }: Estado, viento: Punto, aire: number): { a: Punto; giro: Punto } {
+  const u = menos(v, viento), rapidez = largo(u);
+  // De lado ofrece más superficie que de punta.
+  const torcida = rapidez ? 1 - (punto(u, d) / rapidez) ** 2 : 0;
+  const freno = por(u, -AIRE * aire * rapidez * (1 + 2.5 * torcida));
+  // Las plumas notan también el giro de la propia flecha: es lo que apaga el cabeceo.
+  const brazo = por(d, -COLA);
+  const enCola = mas(u, cruz(w, brazo));
+  const empuje = por(deLado(enCola, d), -PLUMAS * aire * largo(enCola));
+  const a = mas(freno, empuje);
+  a.y -= GRAVEDAD;
+  return { a, giro: por(cruz(brazo, empuje), 1 / INERCIA) };
 }
+
+/** Desde `e`, con las velocidades de `medio` y estas aceleraciones, durante `dt`. */
+const mover = (e: Estado, medio: Estado, f: { a: Punto; giro: Punto }, dt: number): Estado => ({
+  p: mas(e.p, por(medio.v, dt)),
+  v: mas(e.v, por(f.a, dt)),
+  d: unidad(mas(e.d, por(cruz(medio.w, medio.d), dt))),
+  w: mas(e.w, por(f.giro, dt)),
+});
 
 /** Avanza un paso por el método del punto medio: exacto con gravedad sola y muy fino con aire. */
-export function avanzar({ p, v }: Estado, viento: Punto, dt = PASO, aire = AIRE): Estado {
-  const a = aceleracion(v, viento, aire);
-  const m = { x: v.x + (a.x * dt) / 2, y: v.y + (a.y * dt) / 2, z: v.z + (a.z * dt) / 2 };
-  const b = aceleracion(m, viento, aire);
-  return {
-    p: { x: p.x + m.x * dt, y: p.y + m.y * dt, z: p.z + m.z * dt },
-    v: { x: v.x + b.x * dt, y: v.y + b.y * dt, z: v.z + b.z * dt },
-  };
+export function avanzar(e: Estado, viento: Punto, dt = PASO, aire = 1): Estado {
+  const medio = mover(e, e, fuerzas(e, viento, aire), dt / 2);
+  return mover(e, medio, fuerzas(medio, viento, aire), dt);
 }
 
 // ---------- Choques ----------
 
-/** Cápsulas alrededor del centro de la barriga: [x1, y1, x2, y2, radio]. Coinciden con el dibujo. */
-const CUERPO: [zona: 'barriga' | 'cara' | 'cuerpo', x1: number, y1: number, x2: number, y2: number, radio: number][] = [
-  ['barriga', 0, 0, 0, 0, RADIO_BARRIGA],
-  ['cara', 0, 0.78, 0, 0.85, 0.235],
-  ['cuerpo', -0.15, 0.42, 0.15, 0.42, 0.17],
-  ['cuerpo', -0.25, -0.48, 0.25, -0.48, 0.19],
-  ...[-1, 1].flatMap(s => [
-    ['cuerpo', s * 0.32, 0.45, s * 0.67, 0.12, 0.09],
-    ['cuerpo', s * 0.67, 0.12, s * 0.42, -0.22, 0.09],
-    ['cuerpo', s * 0.19, -0.4, s * 0.19, -1.07, 0.085],
-  ] as ['cuerpo', number, number, number, number, number][]),
-];
+type Zona = 'barriga' | 'cara' | 'cuerpo' | 'pared' | 'suelo';
+/** `hondo`: cuánto se ha metido, en metros. */
+interface Choque { zona: Zona; normal: Punto; hondo: number }
 
-interface Choque { zona: 'barriga' | 'cara' | 'cuerpo' | 'pared' | 'suelo'; normal: Punto }
-
-function choca(p: Punto, b: Punto): Choque | null {
-  if (p.y <= 0) return { zona: 'suelo', normal: { x: 0, y: 1, z: 0 } };
-  if (p.z >= PARED_FONDO) return { zona: 'pared', normal: { x: 0, y: 0, z: -1 } };
-  if (Math.abs(p.x) >= PARED_LADO) return { zona: 'pared', normal: { x: -Math.sign(p.x), y: 0, z: 0 } };
-  const x = p.x - b.x, y = p.y - b.y, z = p.z - b.z;
-  if (Math.abs(z) > RADIO_BARRIGA) return null;
-  for (const [zona, x1, y1, x2, y2, radio] of CUERPO) {
-    const lx = x2 - x1, ly = y2 - y1, largo = lx * lx + ly * ly;
-    const u = largo ? Math.max(0, Math.min(1, ((x - x1) * lx + (y - y1) * ly) / largo)) : 0;
-    const nx = x - x1 - lx * u, ny = y - y1 - ly * u;
-    const d = Math.sqrt(nx * nx + ny * ny + z * z);
-    if (d <= radio) return { zona, normal: d ? { x: nx / d, y: ny / d, z: z / d } : { x: 0, y: 0, z: -1 } };
+/** Una bola de radio `r` en `p` contra la sala y contra el barrigón, que tiene la barriga en `b`. */
+function choca(p: Punto, r: number, b: Punto): Choque | null {
+  if (p.y < r) return { zona: 'suelo', normal: { x: 0, y: 1, z: 0 }, hondo: r - p.y };
+  if (p.y > TECHO - r) return { zona: 'pared', normal: { x: 0, y: -1, z: 0 }, hondo: p.y + r - TECHO };
+  if (p.z > PARED_FONDO - r) return { zona: 'pared', normal: { x: 0, y: 0, z: -1 }, hondo: p.z + r - PARED_FONDO };
+  if (Math.abs(p.x) > PARED_LADO - r) {
+    return { zona: 'pared', normal: { x: -Math.sign(p.x), y: 0, z: 0 }, hondo: Math.abs(p.x) + r - PARED_LADO };
   }
-  return null;
+  for (const { ancho, alto, z } of VATER) {
+    const lado = ancho + r - Math.abs(p.x), arriba = alto + r - p.y, frente = p.z + r - z, hondo = Math.min(lado, arriba, frente);
+    if (hondo <= 0) continue;
+    const normal = hondo === frente ? { x: 0, y: 0, z: -1 } : hondo === arriba ? { x: 0, y: 1, z: 0 } : { x: Math.sign(p.x) || 1, y: 0, z: 0 };
+    return { zona: 'pared', normal, hondo };
+  }
+  const x = p.x - b.x, y = p.y - b.y, z = p.z - b.z;
+  if (Math.abs(z) > 0.7 || Math.abs(x) > 1 || y > 1.3) return null;
+  const hondo = r - piel(x, y, z);
+  if (hondo <= 0) return null;
+  const enDiana = z < 0 && x * x + y * y <= RADIO_DIANA * RADIO_DIANA;
+  return { zona: y > 0.62 ? 'cara' : enDiana ? 'barriga' : 'cuerpo', normal: normalDe(piel, x, y, z), hondo };
 }
 
-const mezcla = (a: Punto, b: Punto, u: number): Punto =>
-  ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u });
+const mezcla = (a: Punto, b: Punto, u: number): Punto => mas(a, por(menos(b, a), u));
+const entreEstados = (a: Estado, b: Estado, u: number): Estado =>
+  ({ p: mezcla(a.p, b.p, u), v: mezcla(a.v, b.v, u), d: unidad(mezcla(a.d, b.d, u)), w: mezcla(a.w, b.w, u) });
 
 const recortar = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+/** Puntos de la flecha que chocan: metros desde el centro de masas, radio y cuánto botan. */
+const VENTOSA = { en: PUNTA - 0.03, radio: 0.03, bote: 0.4 };
+const VARILLA = [
+  { en: PUNTA - 0.05, radio: 0.05, bote: 0.4 },
+  { en: -0.12, radio: 0.012, bote: 0.25 },
+  { en: -COLA, radio: 0.02, bote: 0.3 },
+];
+const ROCE = 0.45;
+
+/** Choque de una varilla: un golpe en la punta la frena y además la hace girar. `suya`: velocidad de lo golpeado. */
+function rebotar(e: Estado, en: number, bote: number, n: Punto, suya: Punto): Estado {
+  const r = por(e.d, en);
+  const enPunto = menos(mas(e.v, cruz(e.w, r)), suya);
+  const contra = -punto(enPunto, n);
+  if (contra <= 0) return e;
+  const cede = (dir: Punto) => {
+    const g = cruz(r, dir);
+    return 1 + punto(g, g) / INERCIA;
+  };
+  const golpe = ((1 + (contra > 0.5 ? bote : 0)) * contra) / cede(n);
+  let empuje = por(n, golpe);
+  const roce = deLado(enPunto, n), desliza = largo(roce);
+  if (desliza > 1e-6) {
+    const dir = por(roce, -1 / desliza);
+    empuje = mas(empuje, por(dir, Math.min(ROCE * golpe, desliza / cede(dir))));
+  }
+  return { p: e.p, d: e.d, v: mas(e.v, empuje), w: deLado(mas(e.w, por(cruz(r, empuje), 1 / INERCIA)), e.d) };
+}
+
+const enCuerpo = (z: Zona) => z !== 'pared' && z !== 'suelo';
+/** Centro de la barriga a los `cuando` segundos. */
+type Donde = (cuando: number) => Punto;
+/** El barrigón se mueve: contra él cuenta la velocidad relativa. */
+const suya = (z: Zona, donde: Donde, cuando: number): Punto =>
+  (enCuerpo(z) ? por(menos(donde(cuando), donde(cuando - PASO)), 1 / PASO) : { x: 0, y: 0, z: 0 });
+
+/** Cae como una varilla suelta, dando tumbos hasta pararse. `i` es el paso en el que empieza. */
+export function caida(e: Estado, viento: Punto, donde: Donde, i = 0): Estado[] {
+  const camino: Estado[] = [];
+  for (let quieta = 0; i * PASO <= SEGUNDOS_MAXIMOS && quieta < 0.15; i++) {
+    const cuando = i * PASO, b = donde(cuando);
+    e = avanzar(e, viento);
+    let toca = false;
+    for (const { en, radio, bote } of VARILLA) {
+      const c = choca(enFlecha(e, en), radio, b);
+      if (!c) continue;
+      toca = true;
+      e = rebotar(e, en, bote, c.normal, suya(c.zona, donde, cuando));
+      e = { ...e, p: mas(e.p, por(c.normal, Math.min(c.hondo, 0.03))) };
+    }
+    camino.push(e);
+    quieta = toca && largo(e.v) < 0.25 && largo(e.w) < 1 ? quieta + PASO : 0;
+  }
+  return camino;
+}
 
 export function simular(t: Tanda, [ms, giro, inclinacion, tension, aguante]: Jugada): Vuelo {
   const nada: Impacto = { tipo: 'tarde', puntos: 0, t: 0, dx: 0, dy: 0, corto: 0 };
@@ -194,73 +302,56 @@ export function simular(t: Tanda, [ms, giro, inclinacion, tension, aguante]: Jug
   const tiembla = temblor(t, fuerza, Math.max(0, aguante));
   let e = lanzar(
     recortar(giro / 100, -GIRO_MAXIMO, GIRO_MAXIMO) + tiembla.giro,
-    recortar(inclinacion / 100, 0, INCLINACION_MAXIMA) + tiembla.inclinacion,
+    recortar(inclinacion / 100, INCLINACION_MINIMA, INCLINACION_MAXIMA) + tiembla.inclinacion,
     fuerza,
   );
   const camino = [e];
+  const donde = (cuando: number) => posicionBarriga(t, ms + (SEGUNDOS_SUELTA + cuando) * 1000);
+
+  // Vuelo libre hasta el primer choque, que siempre es de la ventosa.
   let impacto: Impacto | null = null;
   let cruce: { dx: number; dy: number } | null = null;
-
-  for (let i = 1; i * PASO <= SEGUNDOS_MAXIMOS; i++) {
-    const antes = e;
+  let i = 1;
+  for (; i * PASO <= SEGUNDOS_MAXIMOS && !impacto; i++) {
+    const antes = e, cuando = i * PASO, b = donde(cuando);
     e = avanzar(antes, t.viento);
-    const cuando = i * PASO;
-    const b = posicionBarriga(t, ms + cuando * 1000);
-    if (!impacto && !cruce && e.p.z >= t.distancia) cruce = { dx: e.p.x - b.x, dy: e.p.y - b.y };
-    let choque = choca(e.p, b);
+    const punta = enFlecha(e, PUNTA);
+    if (!cruce && punta.z >= t.distancia) cruce = { dx: punta.x - b.x, dy: punta.y - b.y };
+    let choque = choca(enFlecha(e, VENTOSA.en), VENTOSA.radio, b);
     if (!choque) { camino.push(e); continue; }
 
-    // Se afina el punto exacto de contacto dentro del paso.
+    // Se afina el instante exacto de contacto dentro del paso.
     let libre = 0, dentro = 1;
     for (let k = 0; k < 10; k++) {
       const medio = (libre + dentro) / 2;
-      const c = choca(mezcla(antes.p, e.p, medio), b);
+      const c = choca(enFlecha(entreEstados(antes, e, medio), VENTOSA.en), VENTOSA.radio, b);
       if (c) { dentro = medio; choque = c; } else libre = medio;
     }
-    const p = mezcla(antes.p, e.p, dentro);
-    const { zona, normal: n } = choque;
-
-    // Contra el cuerpo cuenta la velocidad relativa: se está moviendo.
-    const enCuerpo = zona !== 'pared' && zona !== 'suelo';
-    const b0 = posicionBarriga(t, ms + (cuando - PASO) * 1000);
-    const suya = enCuerpo ? { x: (b.x - b0.x) / PASO, y: (b.y - b0.y) / PASO, z: 0 } : { x: 0, y: 0, z: 0 };
-    const r = { x: e.v.x - suya.x, y: e.v.y - suya.y, z: e.v.z - suya.z };
-    const contra = -(r.x * n.x + r.y * n.y + r.z * n.z);
-    // Tras rebotar cae dando vueltas: ya no llega con la ventosa por delante.
-    const pega = !impacto && zona !== 'cuerpo' && contra >= VELOCIDAD_PEGA;
-
-    if (!impacto) {
-      const dx = p.x - b.x, dy = p.y - b.y;
-      const d = Math.sqrt(dx * dx + dy * dy) / RADIO_DIANA;
-      let tipo: Tipo = zona, puntos = 0;
-      if (zona === 'barriga') {
-        if (d > 1) tipo = 'cuerpo';
-        else {
-          puntos = d <= OMBLIGO ? PUNTOS_OMBLIGO : Math.max(10, Math.round(100 * (1 - d)));
-          if (!pega) { tipo = 'rebote'; puntos = Math.round(puntos / 2); }
-          else if (d <= OMBLIGO) tipo = 'ombligo';
-        }
-      }
-      impacto = {
-        tipo, puntos, t: cuando,
-        dx: enCuerpo ? dx : cruce?.dx ?? 0, dy: enCuerpo ? dy : cruce?.dy ?? 0,
-        corto: zona === 'suelo' && !cruce ? t.distancia - p.z : 0,
-      };
-    }
-    if (pega) {
-      camino.push({ p, v: e.v });
-      return { camino, impacto, pegado: enCuerpo ? 'cuerpo' : 'sala' };
-    }
-    // Rebote: se pierde casi toda la velocidad de frente y parte de la de roce.
-    const f = contra > 0 ? contra * 1.3 : 0;
-    e = {
-      p: { x: p.x + n.x * 0.002, y: p.y + n.y * 0.002, z: p.z + n.z * 0.002 },
-      v: { x: suya.x + (r.x + n.x * f) * 0.8, y: suya.y + (r.y + n.y * f) * 0.8, z: suya.z + (r.z + n.z * f) * 0.8 },
-    };
+    e = entreEstados(antes, e, dentro);
     camino.push(e);
-    if (zona === 'suelo' && contra < 0.6) break;
+    const { zona, normal: n } = choque;
+    const llega = menos(mas(e.v, cruz(e.w, por(e.d, PUNTA))), suya(zona, donde, cuando));
+    const pega = zona !== 'cuerpo' && -punto(llega, n) >= VELOCIDAD_PEGA && -punto(e.d, n) >= DE_FRENTE;
+
+    const toque = enFlecha(e, PUNTA), dx = toque.x - b.x, dy = toque.y - b.y;
+    let tipo: Tipo = zona, puntos = 0;
+    if (zona === 'barriga') {
+      const d = Math.sqrt(dx * dx + dy * dy) / RADIO_DIANA;
+      puntos = d <= OMBLIGO ? PUNTOS_OMBLIGO : Math.max(10, Math.round(100 * (1 - d)));
+      if (!pega) { tipo = 'rebote'; puntos = Math.round(puntos / 2); }
+      else if (d <= OMBLIGO) tipo = 'ombligo';
+    }
+    impacto = {
+      tipo, puntos, t: cuando,
+      dx: enCuerpo(zona) ? dx : cruce?.dx ?? 0, dy: enCuerpo(zona) ? dy : cruce?.dy ?? 0,
+      corto: zona === 'suelo' && !cruce ? t.distancia - toque.z : 0,
+    };
+    if (pega) return { camino, impacto, pegado: enCuerpo(zona) ? 'cuerpo' : 'sala' };
+    e = rebotar(e, VENTOSA.en, VENTOSA.bote, n, suya(zona, donde, cuando));
   }
-  return { camino, impacto: impacto ?? { ...nada, tipo: 'pared' }, pegado: null };
+  if (!impacto) return { camino, impacto: { ...nada, tipo: 'pared', t: (camino.length - 1) * PASO }, pegado: null };
+
+  return { camino: [...camino, ...caida(e, t.viento, donde, i)], impacto, pegado: null };
 }
 
 export function puntuar(semilla: number, jugadas: Jugada[]): number {

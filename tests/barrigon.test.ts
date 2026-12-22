@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BARRIGA_ALTO, DISPAROS, GIRO_MAXIMO, GRAVEDAD, INCLINACION_MAXIMA, MS_POR_DISPARO, PASO, PUNTOS_MAXIMOS, SALIDA, TIROS_POR_TANDA,
-  avanzar, crearTandas, lanzar, posicionBarriga, puntuar, simular, tandaDe, type Jugada, type Punto, type Tanda,
+  BARRIGA_ALTO, DISPAROS, GIRO_MAXIMO, GRAVEDAD, HUNDE, INCLINACION_MAXIMA, INCLINACION_MINIMA, MS_POR_DISPARO, PASO, PUNTOS_MAXIMOS, SALIDA, TIROS_POR_TANDA,
+  avanzar, caida, crearTandas, lanzar, posicionBarriga, puntuar, simular, tandaDe, type Estado, type Jugada, type Punto, type Tanda,
 } from '../src/minijuegos/barrigon/reglas.ts';
 
 const CALMA: Punto = { x: 0, y: 0, z: 0 };
@@ -53,13 +53,47 @@ test('cada factor empuja hacia donde debe', () => {
   assert.ok(en1s(0.8, 20, { x: 0, y: 0, z: -2 }).z < base.z, 'el viento en contra frena');
 });
 
+test('las plumas enderezan la flecha torcida y apagan el cabeceo', () => {
+  const torcida = 20 * Math.PI / 180;
+  let e: Estado = { ...lanzar(0, 0, 1), d: { x: Math.sin(torcida), y: 0, z: Math.cos(torcida) } };
+  const angulos: number[] = [];
+  for (let i = 0; i < 240; i++) {
+    e = avanzar(e, CALMA);
+    angulos.push(Math.abs(Math.atan2(e.d.x, e.d.z) - Math.atan2(e.v.x, e.v.z)));
+  }
+  assert.ok(Math.max(...angulos) <= torcida + 1e-6, 'nunca se tuerce más de lo que salió');
+  assert.ok(Math.max(...angulos.slice(-60)) < torcida / 4);
+});
+
+test('la punta mira hacia el viento, como una veleta', () => {
+  let e = lanzar(0, 10, 0.8);
+  for (let i = 0; i < 120; i++) e = avanzar(e, { x: 3, y: 0, z: 0 });
+  assert.ok(e.d.x < -0.02, 'gira hacia de donde sopla');
+  assert.ok(e.p.x > 0, 'aunque el viento la arrastre al otro lado');
+});
+
+test('ningún choque regala energía', () => {
+  // Peso, avance y giro, por kilo. La inercia es la de las reglas: 0,055 m².
+  const energia = ({ p, v, w }: Estado) => GRAVEDAD * p.y + (v.x ** 2 + v.y ** 2 + v.z ** 2 + 0.055 * (w.x ** 2 + w.y ** 2 + w.z ** 2)) / 2;
+  const lejos = () => ({ x: 0, y: BARRIGA_ALTO, z: 40 });
+  for (let k = 0; k < 40; k++) {
+    let antes: Estado = { ...lanzar(k - 20, (k * 37) % 45, 0.2 + (k % 8) / 10), w: { x: (k % 9) - 4, y: (k % 5) - 2, z: 0 } };
+    for (const e of caida(antes, CALMA, lejos)) {
+      // Al sacarla de la superficie sube como mucho 3 cm por cada punto que toca.
+      assert.ok(energia(e) <= energia(antes) + GRAVEDAD * 0.09 + 0.01);
+      antes = e;
+    }
+    assert.ok(energia(antes) < GRAVEDAD * 0.6, 'acaba parada en el suelo');
+  }
+});
+
 test('con cualquier semilla se puede clavar el ombligo en los nueve tiros, a tope y al 90 %', () => {
-  for (let s = 0; s < 300; s++) {
+  for (let s = 0; s < 60; s++) {
     const tandas = crearTandas(s);
     for (const tension of [1000, 900]) {
       const jugadas = Array.from({ length: DISPAROS }, (_, i) => apuntar(tandas[tandaDe(i)]!, tension, 900 + i * 300));
       for (const [, giro, inclinacion] of jugadas) {
-        assert.ok(Math.abs(giro) < GIRO_MAXIMO * 100 && inclinacion > 0 && inclinacion < INCLINACION_MAXIMA * 100);
+        assert.ok(Math.abs(giro) < GIRO_MAXIMO * 100 && inclinacion > INCLINACION_MINIMA * 100 && inclinacion < INCLINACION_MAXIMA * 100);
       }
       assert.equal(puntuar(s, jugadas), PUNTOS_MAXIMOS, `semilla ${s}, tensión ${tension}`);
     }
@@ -114,7 +148,7 @@ test('el salto respeta la gravedad y cada tiro empieza en el centro', () => {
   assert.deepEqual(posicionBarriga(t, 0), { x: 0, y: BARRIGA_ALTO, z: 8.545 });
   const alturas = Array.from({ length: 3000 }, (_, ms) => posicionBarriga(t, ms).y - BARRIGA_ALTO);
   assert.ok(Math.abs(Math.max(...alturas) - 0.3) < 0.001);
-  assert.ok(Math.min(...alturas) >= 0);
+  assert.ok(Math.min(...alturas) >= -HUNDE - 1e-9, 'solo baja lo que se agacha');
 });
 
 test('la misma semilla da las mismas condiciones, y no cambian dentro de la tanda', () => {

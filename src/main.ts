@@ -217,8 +217,10 @@ function previa(juego: Minijuego, modo: Modo): void {
   const conNombre = modo.tipo === 'nuevo' || modo.tipo === 'reto';
   const marca = modo.tipo === 'reto' ? mejorDe(modo.reto.marcas) : undefined;
   const pedirNombre = conNombre && !yo.nombre;
-  const empezar = boton('Empezar', 'principal', () => jugar(juego, modo));
+  const empezar = botonJugar('Empezar', juego, modo);
   empezar.disabled = pedirNombre;
+  // Se adelanta la carga mientras se leen las instrucciones. Si falla, se reintenta al empezar.
+  juego.preparar?.().catch(() => {});
   pantalla(
     volver(),
     h('h1', { className: 'titulo' }, juego.nombre),
@@ -230,8 +232,25 @@ function previa(juego: Minijuego, modo: Modo): void {
   );
 }
 
+function botonJugar(texto: string, juego: Minijuego, modo: Modo): HTMLButtonElement {
+  const empezar = async () => {
+    b.disabled = true;
+    b.textContent = 'Preparando…';
+    try {
+      await juego.preparar?.();
+      if (b.isConnected) jugar(juego, modo);
+    } catch {
+      b.disabled = false;
+      b.textContent = texto;
+      avisar('No se ha podido cargar el juego. Mira la conexión y prueba otra vez.');
+    }
+  };
+  // El sonido solo se puede despertar dentro del propio toque.
+  const b = boton(texto, 'principal', () => { despertarSonido(); void empezar(); });
+  return b;
+}
+
 function jugar(juego: Minijuego, modo: Modo): void {
-  despertarSonido();
   let clave: string | null = null;
   let reto: Reto | null = null;
   let semilla = semillaNueva();
@@ -300,7 +319,7 @@ function resultado(juego: Minijuego, modo: Modo, puntos: number, reto: Reto | nu
     modo.tipo === 'practica' && h('p', {}, `Tu mejor marca: ${mejor}`),
     reto && reto.marcas.length > 1 && tabla(reto),
     reto && !vencido(reto) && compartir(reto),
-    modo.tipo === 'practica' && boton('Otra vez', 'principal', () => jugar(juego, modo)),
+    modo.tipo === 'practica' && botonJugar('Otra vez', juego, modo),
     modo.tipo !== 'nuevo' && modo.tipo !== 'reto' && boton('Retar a alguien', 'amarillo', () => previa(juego, { tipo: 'nuevo' })),
     boton('Volver al inicio', 'suave', inicio),
   );

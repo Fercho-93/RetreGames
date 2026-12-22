@@ -111,14 +111,19 @@ influye en la acción real.
 | Factor | Cómo actúa |
 | --- | --- |
 | Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 18 m/s |
-| Inclinación y giro | De 0 a 45 grados y hasta 15 a cada lado |
+| Inclinación y giro | De −10 a 45 grados y hasta 15 a cada lado |
 | Gravedad | 9,81 m/s², también en los saltos del barrigón |
-| Aire | Freno proporcional al cuadrado de la velocidad, con masa y tamaño de un desatascador |
+| Aire | Freno proporcional al cuadrado de la velocidad, con masa y tamaño de un desatascador. De lado frena más |
+| Flecha | Es una varilla que gira: las plumas la enderezan y el viento la orienta como a una veleta |
 | Viento | De lado y a favor o en contra; se suma a la velocidad del aire durante todo el vuelo |
 | Pulso | Tiembla más con la fuerza y a partir de dos segundos y medio aguantando |
-| Choque | Contra el cuerpo en movimiento. La ventosa solo pega si llega a 6 m/s o más; si no, rebota y vale la mitad |
+| Choque | Contra la forma real del cuerpo, en movimiento. La ventosa solo pega si llega a 6 m/s o más y a menos de 60 grados de la perpendicular; si no, rebota y vale la mitad |
+| Rebote | La flecha suelta choca por la punta, el palo y la cola: da tumbos, roza y rueda hasta pararse |
+| Salto | El barrigón se agacha para coger impulso, sube y cae con la gravedad, y amortigua |
+| Sala | Paredes, techo y váter también paran la flecha |
 
 Son tres tandas de tres tiros con las mismas condiciones dentro de cada una.
+La forma que se dibuja es la misma contra la que se choca: lo que se ve es lo que se golpea.
 Los instrumentos conservan la marca del tiro anterior para poder corregir.
 
 ## Personas
@@ -160,7 +165,7 @@ diurno y un máximo de uno al día, como en Continuum.
 | --- | --- | --- |
 | App | Capacitor, con proyecto nativo de iOS | Igual; Android sale después de la misma base |
 | Código | TypeScript con Vite, por módulos | Cambia: allí es JavaScript con scripts globales |
-| Minijuegos | Canvas propio, sin motor de juego | Nuevo: las reglas van separadas del dibujo para poder repetir la partida en el servidor |
+| Minijuegos | Física propia. Dibujo en 3D con Three.js donde haga falta | Nuevo: las reglas van separadas del dibujo para poder repetir la partida en el servidor |
 | Datos | Firestore, en un **proyecto de Firebase propio** | Mismo servicio, datos y límites separados |
 | Reglas de juego | Cloud Functions | Cambia: ver abajo |
 | Acceso | Invitado y Apple | Se reutiliza |
