@@ -287,7 +287,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   function pintarXilofono(): void {
     const medio = (techo + base) / 2, grueso = Math.max(12, (base - techo) * 0.07);
-    c.beginPath(); c.moveTo(12, techo + 14); c.lineTo(w, techo + 26); c.lineTo(w, base - 2); c.lineTo(12, base + 12); c.fillStyle = 'rgb(96 66 90 / .22)'; c.fill();
+// La sombra de cada lámina sobre la hierba, en tres capas para que el borde sea blando.
+    c.fillStyle = 'rgb(38 60 48 / .11)';
+    for (let n = 0; n < 8; n++) for (const m of [4, 1, -2]) { const alto = largoDe(n); c.beginPath(); c.roundRect(centro(n) - paso / 2 + 7 - m, medio - alto / 2 + 11 - m, paso - 4 + 2 * m, alto + 2 * m, 8 + m); c.fill(); }
     for (const l of [-1, 1]) {
       const y0 = medio + l * largoDe(0) * 0.31, y1 = medio + l * largoDe(7) * 0.31;
       c.save(); c.translate(0, y0); c.rotate(Math.atan2(y1 - y0, w)); c.drawImage(arte.liston, 0, -grueso / 2, w, grueso); c.restore();
