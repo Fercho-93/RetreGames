@@ -21,7 +21,7 @@ export const petancaJuego: Minijuego = {
     'Fuerza: tira de la barra de la derecha y suelta para lanzar. Despacio, afina. Cuanto más fuerte, más se mueve el pulso.',
     'Retroceso: a la izquierda. Un golpe de muñeca que frena la bola al caer.',
     'Mira el suelo: en tierra dura corre, en arena se clava y en gravilla hay que saltar las piedras. La caída se la lleva hacia su lado.',
-    'La primera bola es de prueba. Luego tiras tres y cuenta la mejor. Pegada al boliche, 100; a medio metro, 50.',
+    'La primera bola es de prueba. Luego tiras tres y cuenta la mejor. Pegada al boliche, 100; a un palmo, 60.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,
   preparar: () => (cargando ??= cargar().catch(e => { cargando = null; throw e; })),

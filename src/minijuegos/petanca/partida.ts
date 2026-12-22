@@ -35,6 +35,8 @@ interface Mota { x: number; y: number; z: number; vx: number; vy: number; vz: nu
 const TONOS = { tierra: 'rgb(176 98 52 / .2)', gravilla: 'rgb(128 128 134 / .26)', arena: 'rgb(255 236 190 / .3)' };
 
 const suave = (k: number) => k * k * (3 - 2 * k);
+/** Por debajo del centímetro, en milímetros: ahí aún hay once puntos. */
+const medida = (n: number) => n < 0.0095 ? `${Math.round(n * 1000)} mm` : largo(n);
 
 let arte: Record<'parque' | 'bola' | 'boliche', HTMLImageElement>;
 export async function montar(): Promise<void> {
@@ -159,7 +161,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     if (movido) partes.push('Lo ha movido');
     if (hacia >= 0.015) partes.push(`${largo(hacia)} ${d.largo > 0 ? 'larga' : 'corta'}`);
     if (aparta >= 0.015) partes.push(`${largo(aparta)} a la ${d.lado > 0 ? 'derecha' : 'izquierda'}`);
-    const dicho = partes.slice(0, 2).join(' · ') || `A ${largo(distancia)}`;
+    const dicho = partes.slice(0, 2).join(' · ') || `A ${medida(distancia)}`;
     if (sucesos.some(s => s.tipo === 'piedra')) return [dicho, 'Ha tropezado con una piedra'];
     // Al medio punto: lleva cerca, y los últimos centímetros los pone la mano.
     const c = corregir(condiciones, tirada), f = redondo(c.fuerza * 100, 2), g = redondo(c.giro, 2), toca: string[] = [];
@@ -486,9 +488,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.globalAlpha = ficha * 0.97;
     papel(c, ancho, alto);
     c.fillStyle = '#e6c28a'; c.fillRect(0, suelto, corte, alto);
-    c.lineWidth = 2.4; c.strokeStyle = c.fillStyle = TINTA; c.lineCap = c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(X(0) - 5, Y(0)); c.lineTo(X(0) - 5, Y(1.25)); c.moveTo(X(0) - 5, Y(1.2)); c.lineTo(X(0.35), Y(0.9)); c.stroke();
-    c.beginPath(); c.arc(X(0) - 5, Y(1.55), 3, 0, 7); c.fill();
+    c.lineCap = c.lineJoin = 'round';
     c.fillStyle = CORAL;
     c.beginPath(); c.arc(X(b.z), Y(0) - 2.4, 2.4, 0, 7); c.fill();
     c.strokeStyle = '#7d8793'; c.lineWidth = 2;
@@ -528,7 +528,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       if (!fuera) {
         c.font = letra.replace('13px', '11px');
         c.lineWidth = 3.5; c.strokeStyle = '#fbeccb';
-        c.strokeText(largo(distancia), cx, alto - 7); c.fillText(largo(distancia), cx, alto - 7);
+        c.strokeText(medida(distancia), cx, alto - 7); c.fillText(medida(distancia), cx, alto - 7);
       }
     }
     c.restore();
@@ -589,7 +589,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     mandoFuerza.relleno.style.height = mandoFuerza.pomo.style.top = `${fuerza * 100}%`;
     mandoEfecto.pomo.style.top = `${retroceso * 100}%`;
     poner(mandoEfecto.valor, quiere.retroceso ? `${Math.round(quiere.retroceso * 100)} %` : 'Sin');
-    poner(mandoFuerza.valor, `${coma(redondo(quiere.fuerza * 100, 2), 1)} %`);
+    poner(mandoFuerza.valor, `${coma(redondo(quiere.fuerza * 100, 10), 1)} %`);
     poner(velocidad, `${coma(velocidadDe(quiere.fuerza), 1)} m/s`);
     poner(verAlza.valor, `${coma(quiere.alza, 1)}°`);
     poner(verGiro.valor, `${coma(Math.abs(quiere.giro), 1)}°${lado(quiere.giro)}`);

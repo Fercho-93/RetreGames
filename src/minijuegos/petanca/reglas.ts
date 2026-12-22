@@ -22,8 +22,8 @@ export type Jugada = [giro: number, alza: number, fuerza: number, retroceso: num
 /** Las que cuentan. Antes hay una de prueba, que no se anota. */
 export const TIRADAS = 3;
 export const PUNTOS_MAXIMOS = 100;
-/** Pegada es a un centímetro o menos; a dos metros ya no puntúa. */
-export const PEGADA = 0.01, LEJOS = 2;
+/** Pegada es a dos milímetros o menos; a dos metros ya no puntúa. */
+export const PEGADA = 0.002, LEJOS = 2;
 /** Por debajo la bola no sale de la mano. */
 export const FUERZA_MINIMA = 0.08;
 export const GIRO_MAXIMO = 14, ALZA_MINIMA = 5, ALZA_MAXIMA = 75;
@@ -185,8 +185,8 @@ export function lanzar(giro: number, alza: number, fuerza: number, retroceso: nu
 
 /** De borde a borde: el hilo más corto entre las dos esferas. Cero, tocándose. */
 export const hueco = (p: Plano, b: Plano) => Math.max(0, Math.hypot(p.x - b.x, p.z - b.z, BOLA - BOLICHE) - BOLA - BOLICHE);
-/** La raíz abre las distancias cortas, que es donde se decide: 3 cm, 90; 10 cm, 79; medio metro, 50. */
-export const puntosDe = (distancia: number) => Math.round(PUNTOS_MAXIMOS * (1 - Math.sqrt(limitar((distancia - PEGADA) / (LEJOS - PEGADA)))));
+/** La potencia abre las distancias cortas, que es donde se decide: 1 cm, 89; 3 cm, 82; 10 cm, 70; medio metro, 43. */
+export const puntosDe = (distancia: number) => Math.round(PUNTOS_MAXIMOS * (1 - limitar((distancia - PEGADA) / (LEJOS - PEGADA)) ** 0.4));
 
 /** Las mismas en la prueba y en las tres tiradas: así se corrige, y gana la puntería. */
 export function crearCondiciones(semilla: number): Condiciones {

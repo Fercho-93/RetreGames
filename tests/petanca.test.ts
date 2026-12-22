@@ -188,11 +188,11 @@ test('con cualquier semilla se puede arrimar, y hay más de una manera', () => {
     const maneras = ([[12, 0], [40, 0.5], [60, 0]] as const).map(([alza, retro]) => {
       const j = arrimar(t, alza, retro);
       let mejor = 0;
-      for (let f = -3; f <= 3 && mejor < 90; f++) for (let g = -4; g <= 4 && mejor < 90; g++) mejor = Math.max(mejor, simular(t, [j[0] + g * 12, j[1], j[2] + f * 3, j[3], 500]).puntos);
+      for (let f = -3; f <= 3 && mejor < 82; f++) for (let g = -4; g <= 4 && mejor < 82; g++) mejor = Math.max(mejor, simular(t, [j[0] + g * 12, j[1], j[2] + f * 3, j[3], 500]).puntos);
       assert.ok(Math.abs(j[0]) < GIRO_MAXIMO * 90 && j[2] > 90 && j[2] < 1000, JSON.stringify({ semilla, j }));
       return mejor;
     });
-    assert.ok(maneras.filter(m => m >= 90).length >= 2, JSON.stringify({ semilla, maneras, t }));
+    assert.ok(maneras.filter(m => m >= 82).length >= 2, JSON.stringify({ semilla, maneras, t }));
   }
 });
 
@@ -215,7 +215,7 @@ test('se mide de borde a borde, y los centímetros de cerca valen más que los d
   const juntas = 2 * Math.sqrt(BOLA * BOLICHE);
   assert.ok(hueco({ x: 0, z: 5 }, { x: 0, z: 5 + juntas }) < 1e-9 && juntas < BOLA + BOLICHE);
   assert.ok(Math.abs(hueco({ x: 0, z: 0 }, { x: 3, z: 4 }) - (Math.hypot(5, BOLA - BOLICHE) - BOLA - BOLICHE)) < 1e-12);
-  assert.deepEqual([0, 0.01, 0.03, 0.05, 0.1, 0.2, 0.5, 1, 2, 9].map(puntosDe), [100, 100, 90, 86, 79, 69, 50, 29, 0, 0]);
+  assert.deepEqual([0, 0.002, 0.005, 0.01, 0.03, 0.1, 0.2, 0.5, 1, 2, 9].map(puntosDe), [100, 100, 93, 89, 82, 70, 60, 43, 24, 0, 0]);
   const v = lanzar(0, 25, con(4.5), 0, SOLA), { p, b } = v.camino.at(-1)!;
   assert.equal(v.distancia, hueco(p, b));
 });
