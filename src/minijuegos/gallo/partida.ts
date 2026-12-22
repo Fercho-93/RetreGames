@@ -6,7 +6,7 @@ import urlGallo from './arte/gallo.webp';
 import urlGorrion from './arte/gorrion.webp';
 import './estilo.css';
 import {
-  ALTURAS, CLAVADA, COSTE, MAS_GRAVE, NOTAS_QUE_CUENTAN, PERDIDA, REPETICIONES, TIEMPO, crearPrograma, frecuencia, nombreDe, valorar, type Jugada,
+  ALTURAS, CLAVADA, COSTE, MAS_GRAVE, NOTAS_QUE_CUENTAN, PERDIDA, REPETICIONES, TIEMPO, centesimasPorPunto, crearPrograma, frecuencia, nombreDe, valorar, type Jugada,
 } from './reglas.ts';
 
 // El gallo canta una nota y quien juega la busca de oído. Los cables enseñan la onda de tu tono, tan apretada como aguda sea;
@@ -15,12 +15,16 @@ import {
 /** Cómo está pintado el corral: los cables van de aislador a aislador, y el gallo pisa la paja. */
 const PINTURA = { ancho: 1080, alto: 1920, cableX: 196, cableFin: 884, cableY: 700, salto: 62, galloX: 540, galloY: 1330, talla: 0.7 };
 const GESTOS = { normal: 0, canta: 1, horror: 2, feliz: 3 };
-/** Centésimas de semitono por punto de arrastre: un semitono son unos 30 puntos. */
-const FINURA = 3.4;
-/** Ki-ki-ri-kí: cuándo entra cada sílaba y lo que dura, en segundos. Todas a la misma altura. */
-const CANTO: [number, number][] = [[0.1, 0.13], [0.3, 0.13], [0.5, 0.13], [0.72, 1.35]], FIN_DEL_CANTO = 2.2;
+/** Segundos que tu tono sigue sonando al levantar el dedo, para compararlo con calma con el que recuerdas. */
+const SIGUE = 6;
+/** Lo que tarda en contar un cambio de velocidad del dedo, en segundos: así el tono no pega tirones. */
+const REPOSO = 0.05;
+/** Ki-ki-ri-kí: cuándo entra cada sílaba y lo que dura, en segundos. Todas a la misma altura; la última se sostiene para que dé tiempo a cogerla. */
+const CANTO: [number, number][] = [[0.1, 0.12], [0.28, 0.12], [0.46, 0.12], [0.68, 2]], FIN_DEL_CANTO = 2.9;
 /** Al acabar: la del gallo, la tuya y las dos a la vez, que si no casan tiemblan. */
-const SUYA = 0.25, MIA = 1.3, JUNTAS = 2.35, NOTA = 0.95, FIN = 4.9;
+const SUYA = 0.25, MIA = 1.3, JUNTAS = 2.35, NOTA = 0.95, FINAL: [number, number][] = [[SUYA, NOTA], [MIA, NOTA], [JUNTAS, 2]];
+/** Cuando ya se han oído, el gallo opina; y un rato después, la siguiente. */
+const OPINA = JUNTAS + 2, FIN = OPINA + 2.55;
 /** Ondas que hace en los cables la nota más grave. La más aguda hace cuatro veces más. */
 const ONDAS = 2;
 /** A partir de aquí, el gallo mete prisa. */
@@ -37,6 +41,7 @@ const FRASES = {
 };
 
 const semitonos = (error: number) => coma(Math.abs(error) / 100, 2);
+const hercios = (altura: number) => coma(frecuencia(altura), 2);
 
 type Estado = 'llega' | 'canta' | 'afina' | 'golpe';
 interface Gorrion { sitio: number; mira: number; x: number; y: number; vx: number; vy: number; vuela: boolean }
@@ -50,8 +55,8 @@ export async function montar(): Promise<void> {
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const programa = crearPrograma(op.semilla), jugadas: Jugada[] = [], coro = crearCoro();
-  const tablero = montarTablero(caja, 'gallo', urlCorral, op, NOTAS_QUE_CUENTAN, ['Tu nota', 'Hercios']);
-  const { raiz, columna, datos, lecturas: [verNota, verHercios], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
+  const tablero = montarTablero(caja, 'gallo', urlCorral, op, NOTAS_QUE_CUENTAN, ['Tu tono', 'Nota']);
+  const { raiz, columna, datos, lecturas: [verTono, verNota], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
   const c = lienzo.getContext('2d', { alpha: false })!;
   crear('', datos, 'span').textContent = 'Tiempo';
@@ -64,6 +69,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   }
   const otra = boton('suave', repetir), fijar = boton('principal', parar);
   fijar.textContent = '¡Ahí!';
+  // Una casilla fija por cifra: por deprisa que cambien, el número no baila.
+  const cifras = Array.from({ length: 7 }, (_, i) => crear(i === 4 ? 'decimal' : '', verTono.valor, 'span'));
+  crear('unidad', verTono.valor, 'span').textContent = 'Hz';
   sonarEnSilencio(true);
 
   // ---- Medidas ----
@@ -84,7 +92,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   // ---- Estado de la partida ----
 
   let estado: Estado = 'llega', t = 0, tiro = 0, puntos = 0, reloj = 0;
-  let canto = programa[0]!, altura = canto.salida, desde = 0, repeticiones = 0, queda = TIEMPO, silaba = 0, gana = 0;
+  let canto = programa[0]!, altura = canto.salida, repeticiones = 0, queda = TIEMPO, silaba = 0, gana = 0;
+  /** `fina`: la altura con decimales, que es lo que mueve el dedo. Lo que suena, se lee y se fija es `altura`, siempre entera. */
+  let fina = altura, ultimoDy = 0, ultima = 0, rapidez = 0, meneo = 0, dedo = false, calla = 0;
   let suena = false, tocado = false, avisado = false, antes = '', ficha = 0;
   /** Lo que se mueven los cables con tu tono, con el del gallo y por el puro estruendo, de 0 a 1. */
   let mia = 0, suya = 0, tiembla = 0;
@@ -96,7 +106,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   function cargar(): void {
     canto = programa[tiro]!;
-    altura = canto.salida;
+    altura = fina = canto.salida;
     repeticiones = gana = 0;
     queda = TIEMPO;
     tocado = avisado = false;
@@ -136,6 +146,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     if (estado !== 'afina') return;
     coro.callar();
     suena = false;
+    silaba = 0;
     const jugada: Jugada = [altura, repeticiones], desvio = error();
     gana = valorar(canto, jugada);
     if (tiro) {
@@ -147,10 +158,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     tablero.rotular(tiro, puntos);
     antes = Math.abs(desvio) <= CLAVADA ? 'antes, clavada' : `antes ${semitonos(desvio)} ${desvio < 0 ? 'bajo' : 'alto'}`;
     globo.classList.remove('ver');
-    coro.nota(frecuencia(canto.altura), SUYA, NOTA);
-    coro.nota(frecuencia(altura), MIA, NOTA);
-    coro.nota(frecuencia(canto.altura), JUNTAS, NOTA * 1.5, 0.7);
-    coro.nota(frecuencia(altura), JUNTAS, NOTA * 1.5, 0.7);
     pasar('golpe');
   }
 
@@ -169,21 +176,33 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       gorriones.forEach((g, i) => { g.vuela = true; g.vx = (i - 1) * 90 + 40; g.vy = -150 - i * 30; });
     }
   }
-  const OPINA = JUNTAS + NOTA * 1.5;
 
   // ---- Dedos ----
 
   const escuchas = new AbortController(), { signal } = escuchas;
   arrastrar(lienzo, signal, () => estado === 'afina', {
-    empezar: () => { desde = altura; suena = tocado = true; globo.classList.remove('ver'); coro.sonar(frecuencia(altura)); },
+    empezar: () => {
+      fina = altura;
+      ultimoDy = rapidez = 0;
+      ultima = performance.now();
+      suena = tocado = dedo = true;
+      globo.classList.remove('ver');
+      coro.sonar(frecuencia(altura));
+    },
     llevar: (_, dy) => {
-      altura = Math.round(limitar(desde - dy * FINURA, 0, ALTURAS));
+      const ahora = performance.now(), dt = Math.max(1, ahora - ultima) / 1000, paso = dy - ultimoDy;
+      ultima = ahora;
+      ultimoDy = dy;
+      rapidez = mezclar(rapidez, Math.abs(paso) / dt, 1 - Math.exp(-dt / REPOSO));
+      meneo = Math.max(meneo, Math.min(1, rapidez / 500));
+      fina = limitar(fina - paso * centesimasPorPunto(rapidez), 0, ALTURAS);
+      altura = Math.round(fina);
       if (suena) coro.sonar(frecuencia(altura));
     },
-    acabar: () => { suena = false; coro.callar(); },
+    acabar: () => { dedo = false; calla = SIGUE; },
   });
   lienzo.addEventListener('pointerdown', () => { if (estado === 'golpe' && t > MIA + NOTA && tiro < NOTAS_QUE_CUENTAN) siguiente(); }, { signal });
-  // iPhone calla la app al salir de ella: el siguiente toque la despierta, y si estaba cantando el gallo, empieza otra vez.
+  // iPhone calla la app al salir de ella: el siguiente toque la despierta, y lo que se estuviera cantando empieza otra vez.
   columna.addEventListener('pointerup', despertarSonido, { signal });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { despertarSonido(); return; }
@@ -191,31 +210,44 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     coro.cortar();
     suena = false;
     if (estado === 'canta') cantar();
+    else if (estado === 'golpe' && t < OPINA) t = silaba = 0;
   }, { signal });
 
   // ---- Avance ----
 
   function mover(dt: number): void {
     reloj += dt;
-    // Sin sonido no se canta: se espera al toque que lo despierte.
-    if (!(sonidoDormido() && (estado === 'llega' || estado === 'canta'))) t += dt;
+    // Sin sonido no se canta ni corre el tiempo: se espera al toque que lo despierte.
+    const dormido = sonidoDormido();
+    if (!dormido || estado === 'golpe' && t > OPINA) t += dt;
     if (estado === 'llega' && t > 1) cantar();
     else if (estado === 'canta') {
       const va = CANTO[silaba];
       if (va && t >= va[0]) { silaba++; coro.nota(frecuencia(canto.altura), 0, va[1]); }
       if (t > FIN_DEL_CANTO) { if (!repeticiones) decir(elegir(FRASES.afina)); pasar('afina'); }
     } else if (estado === 'afina') {
-      queda -= dt;
+      if (!dormido) queda -= dt;
+      if (suena && !dedo && (calla -= dt) <= 0) { suena = false; coro.callar(); }
+      // En cada fotograma, por si el sonido acaba de despertar con el dedo puesto.
+      if (suena) coro.sonar(frecuencia(altura));
       if (queda < PRISA && !avisado) { avisado = true; decir(elegir(FRASES.prisa)); }
       if (queda <= 0) { queda = 0; parar(); }
     } else if (estado === 'golpe') {
-      if (t >= OPINA && t - dt < OPINA) opinar();
-      if (t > OPINA + FIN - JUNTAS) siguiente();
+      const va = FINAL[silaba];
+      if (va && t >= va[0]) {
+        const volumen = silaba === 2 ? 0.6 : 1;
+        if (silaba !== 1) coro.nota(frecuencia(canto.altura), 0, va[1], volumen);
+        if (silaba) coro.nota(frecuencia(altura), 0, va[1], volumen);
+        silaba++;
+      }
+      if (silaba === 3 && t >= OPINA) { silaba++; opinar(); }
+      if (t > FIN) siguiente();
     }
     if (signal.aborted) return;
 
     const golpe = estado === 'golpe', k = 1 - Math.exp(-dt * 11);
-    mia = mezclar(mia, suena || golpe && t > MIA ? 1 : tocado && estado === 'afina' ? 0.45 : 0, k);
+    meneo *= Math.exp(-dt * 4);
+    mia = mezclar(mia, golpe && t > MIA ? 1 : suena ? 0.72 + 0.4 * meneo : tocado && estado === 'afina' ? 0.45 : 0, k);
     suya = mezclar(suya, golpe && t > SUYA ? 1 : 0, k);
     tiembla = mezclar(tiembla, cantando() ? 1 : 0, k);
     for (const g of gorriones) {
@@ -226,7 +258,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   /** Si el gallo tiene el pico abierto. */
   function cantando(): boolean {
-    if (estado === 'golpe') return t > SUYA && t < SUYA + NOTA;
+    if (estado === 'golpe') return t > SUYA && t < SUYA + NOTA || t > JUNTAS && t < OPINA;
     return estado === 'canta' && CANTO.some(([a, dura]) => t >= a && t < a + dura);
   }
 
@@ -294,7 +326,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   /** Cuánto se ha ido y hacia dónde: las dos notas en una regla de semitonos, con el gallo en el centro. */
   function pintarFicha(): void {
-    const ancho = Math.min(w - 24, 340), alto = 124, desvio = error(), medio = ancho / 2, X = (d: number) => medio + limitar(d / PERDIDA, -1, 1) * (medio - 26), y = 62;
+    const ancho = Math.min(w - 24, 340), alto = 146, desvio = error(), medio = ancho / 2, X = (d: number) => medio + limitar(d / PERDIDA, -1, 1) * (medio - 26), y = 62;
     const clavada = Math.abs(desvio) <= CLAVADA;
     c.save();
     c.translate((w - ancho) / 2, botones.offsetTop + botones.offsetHeight - alto);
@@ -316,10 +348,14 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.font = letra.replace('700 13px', '600 12px'); c.globalAlpha = ficha * 0.7;
     c.textAlign = 'left'; c.fillText('grave', 16, y + 20); c.textAlign = 'right'; c.fillText('agudo', ancho - 16, y + 20);
     c.globalAlpha = ficha; c.font = letra; c.textAlign = 'center';
-    const pie = (texto: string, x: number, color: string) => { c.fillStyle = color; c.fillText(texto, x, 107, medio - 16); };
-    const cuenta = (a: number) => `${nombreDe(a)}, ${Math.round(frecuencia(a))} Hz`;
-    pie(`Gallo: ${cuenta(canto.altura)}`, medio * 0.52, '#a83e28');
-    pie(`Tú: ${cuenta(altura)}`, medio * 1.48, TINTA);
+    const pie = (rotulo: string, texto: string, x: number, color: string) => {
+      c.fillStyle = color;
+      c.font = letra.replace('700 13px', '600 12px'); c.fillText(rotulo, x, 108, ancho / 3 - 8);
+      c.font = letra.replace('700 13px', '800 16px'); c.fillText(texto, x, 128, ancho / 3 - 8);
+    };
+    pie(`Gallo, ${nombreDe(canto.altura)}`, `${hercios(canto.altura)} Hz`, ancho * 0.185, '#a83e28');
+    pie('Diferencia', `${desvio < 0 ? '−' : desvio ? '+' : ''}${coma(Math.abs(frecuencia(altura) - frecuencia(canto.altura)), 2)} Hz`, medio, TINTA);
+    pie(`Tú, ${nombreDe(altura)}`, `${hercios(altura)} Hz`, ancho * 0.815, TINTA);
     c.restore();
   }
 
@@ -340,11 +376,11 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     poner(otra, repeticiones === REPETICIONES ? 'No repito' : `Otra vez −${COSTE}`);
     poner(verTiempo, `${Math.ceil(queda)} s`);
     verTiempo.classList.toggle('prisa', queda < PRISA && estado !== 'golpe');
-    poner(verNota.valor, tocado ? nombreDe(altura) : '—');
-    poner(verNota.antes, antes || ' ');
-    poner(verHercios.valor, tocado ? String(Math.round(frecuencia(altura))) : '—');
-    poner(verHercios.antes, repeticiones ? `oído de más: ${repeticiones}` : ' ');
-    poner(ayuda, sonidoDormido() ? 'Toca la pantalla para que suene' : !afina ? 'Escucha y quédate con la nota' : !tocado ? 'Arrastra: arriba, más agudo' : suena ? 'Busca la misma nota' : '¿Es esa? Pulsa «¡Ahí!»');
+    poner(verNota.valor, tocado ? nombreDe(altura) : '');
+    poner(verNota.antes, antes);
+    const texto = tocado ? hercios(altura).padStart(7) : '   —   ';
+    cifras.forEach((n, i) => poner(n, texto[i]!));
+    poner(ayuda, sonidoDormido() ? 'Toca la pantalla para que suene' : !afina ? 'Escucha y quédate con la nota' : !tocado ? 'Arrastra: arriba, más agudo' : dedo ? 'Deprisa recorres, despacio afinas' : '¿Es esa? Pulsa «¡Ahí!»');
     const arriba = op.marca ? 218 : 182, gx = ox + (PINTURA.galloX + 130) * e, gy = oy + (PINTURA.galloY - 330) * e;
     globo.style.left = `${limitar(gx, 12, w - 146)}px`;
     globo.style.top = `${Math.max(gy, arriba + 40)}px`;

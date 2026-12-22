@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALTURAS, COSTE, PERDIDA, PUNTOS_MAXIMOS, crearPrograma, frecuencia, nombreDe, puntosDe, puntuar, valorar, type Canto } from '../src/minijuegos/gallo/reglas.ts';
+import { ALTURAS, COSTE, PERDIDA, PUNTOS_MAXIMOS, centesimasPorPunto, crearPrograma, frecuencia, nombreDe, puntosDe, puntuar, valorar, type Canto } from '../src/minijuegos/gallo/reglas.ts';
 
 test('las alturas están afinadas: el La es 440 y cada octava dobla', () => {
   assert.ok(Math.abs(frecuencia(900) - 440) < 1e-9);
@@ -44,5 +44,14 @@ test('con cualquier semilla se puede clavar, vale la mejor y una jugada trucada 
     assert.equal(puntuar(s, [[a.altura, -5], [b.altura, 9], [c.altura + 0.5, 0]]), 0);
     assert.equal(puntuar(s, [[], [NaN, 0], [-1, 0]]), 0);
     assert.equal(puntuar(s, []), 0);
+  }
+});
+
+test('despacio se afina a la centésima y de un tirón se cruzan las dos octavas, sin escalones', () => {
+  assert.ok(centesimasPorPunto(0) < 1 && centesimasPorPunto(30) < 1);
+  assert.ok(centesimasPorPunto(1500) * 300 > ALTURAS);
+  for (let v = 1; v < 2000; v++) {
+    const antes = centesimasPorPunto(v - 1), ahora = centesimasPorPunto(v);
+    assert.ok(ahora >= antes && ahora - antes < 0.02);
   }
 });

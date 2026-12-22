@@ -1,4 +1,6 @@
+import { balido, cacareo, lamina } from '../sonidos/modelos.ts';
 import { guardar, leer } from './almacen.ts';
+import { crearAzar } from './azar.ts';
 
 let ctx: AudioContext | null = null;
 let siseo: AudioBuffer | null = null;
@@ -13,7 +15,7 @@ export function alternarSonido(): void {
 /** iPhone solo deja sonar tras un toque: se llama al empezar cada partida. */
 export function despertarSonido(): void {
   try {
-    ctx ??= new AudioContext();
+    if (!ctx) { ctx = new AudioContext(); if (activo) preparar(ctx); }
     if (ctx.state !== 'running') void ctx.resume();
   } catch { /* sin audio */ }
 }
@@ -27,30 +29,69 @@ export function sonarEnSilencio(si: boolean): void {
   if (sesion) sesion.type = si && activo ? 'playback' : 'auto';
 }
 
+/** Por aquí sale todo: `seca`, tal cual, y `sala`, con un poco de aire alrededor. */
+let mesa: { de: AudioContext; seca: GainNode; sala: GainNode } | null = null;
+function salidas(c: AudioContext): { seca: GainNode; sala: GainNode } {
+  if (mesa?.de === c) return mesa;
+  // Un techo blando: hasta 0,7 no toca nada y, si se juntan muchos sonidos, los redondea en vez de cortarlos.
+  const seca = c.createGain(), sala = c.createGain(), techo = c.createWaveShaper(), eco = c.createConvolver(), vuelve = c.createGain(), N = 4097, curva = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const x = (i / (N - 1) * 2 - 1) * 2.5, m = Math.abs(x);
+    curva[i] = Math.sign(x) * (m < 0.7 ? m : 0.7 + 0.28 * Math.tanh((m - 0.7) / 0.28));
+  }
+  techo.curve = curva;
+  seca.gain.value = 1 / 2.5;
+  seca.connect(techo).connect(c.destination);
+  // La sala: ruido que se apaga, sin graves que embarren ni agudos que silben. Siempre la misma, para que a todos les suene igual.
+  const azar = crearAzar(5), aire = c.createBuffer(2, Math.round(c.sampleRate * 0.75), c.sampleRate), corta = (f: number) => 1 - Math.exp(-2 * Math.PI * f / c.sampleRate);
+  for (let canal = 0; canal < 2; canal++) {
+    const datos = aire.getChannelData(canal), antes = Math.round(c.sampleRate * 0.012), sube = corta(2600), baja = corta(240);
+    let bajo = 0, grave = 0;
+    for (let i = antes; i < datos.length; i++) {
+      bajo += (azar() * 2 - 1 - bajo) * sube;
+      grave += (bajo - grave) * baja;
+      datos[i] = (bajo - grave) * Math.exp(-6.9 * (i - antes) / (datos.length - antes));
+    }
+  }
+  eco.buffer = aire;
+  vuelve.gain.value = 0.11;
+  sala.connect(seca);
+  sala.connect(eco).connect(vuelve).connect(seca);
+  mesa = { de: c, seca, sala };
+  return mesa;
+}
+
 /** Volumen que sube en `entra` segundos y se apaga del todo en `dura`. */
 function envolvente(c: AudioContext, t: number, dura: number, volumen: number, entra: number): GainNode {
   const g = c.createGain();
-  g.gain.setValueAtTime(entra ? 0.0001 : volumen, t);
-  if (entra) g.gain.exponentialRampToValueAtTime(volumen, t + entra);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(volumen, t + entra);
   g.gain.exponentialRampToValueAtTime(0.0005, t + dura);
-  g.connect(c.destination);
+  g.connect(salidas(c).seca);
   return g;
 }
 
+/** Una nota que resbala de una frecuencia a otra. Las ondas con filo pasan por un filtro que se lo lima. */
 function tono(tipo: OscillatorType, de: number, a: number, dura: number, volumen: number, retraso = 0): void {
   if (!activo || !ctx || ctx.state !== 'running') return;
-  const t = ctx.currentTime + retraso;
-  const o = ctx.createOscillator();
+  const t = ctx.currentTime + retraso, o = ctx.createOscillator(), g = envolvente(ctx, t, dura, volumen, 0.004);
   o.type = tipo;
   o.frequency.setValueAtTime(de, t);
   o.frequency.exponentialRampToValueAtTime(a, t + dura);
-  o.connect(envolvente(ctx, t, dura, volumen, 0));
+  if (tipo === 'sine') o.connect(g);
+  else {
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.Q.value = 0;
+    f.frequency.value = Math.min(6000, Math.max(de, a) * 3);
+    o.connect(f).connect(g);
+  }
   o.start(t);
   o.stop(t + dura);
 }
 
 /** Aire, roces y golpes: ruido por un filtro que se mueve de una frecuencia a otra. */
-function ruido(filtro: BiquadFilterType, de: number, a: number, dura: number, volumen: number, retraso = 0, q = 1, entra = 0): void {
+function ruido(filtro: BiquadFilterType, de: number, a: number, dura: number, volumen: number, retraso = 0, q = 1, entra = 0.001): void {
   if (!activo || !ctx || ctx.state !== 'running') return;
   if (!siseo) {
     siseo = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -70,8 +111,57 @@ function ruido(filtro: BiquadFilterType, de: number, a: number, dura: number, vo
   s.stop(t + dura);
 }
 
+/** Los sonidos calculados, que se hacen una sola vez. */
+const muestras = new Map<string, AudioBuffer>();
+function calcular(c: AudioContext, nombre: string, hacer: (hz: number) => Float32Array): AudioBuffer {
+  let datos = muestras.get(nombre);
+  if (!datos) {
+    const s = hacer(c.sampleRate);
+    datos = c.createBuffer(1, s.length, c.sampleRate);
+    datos.getChannelData(0).set(s);
+    muestras.set(nombre, datos);
+  }
+  return datos;
+}
+const calcularLamina = (c: AudioContext, nota: number) => calcular(c, `lamina ${Math.round(nota)}`, hz => lamina(nota, hz));
+
+/** Los deja hechos de uno en uno, para que el primer golpe no llegue tarde. Si suenan antes, se hacen en ese momento. */
+function preparar(c: AudioContext): void {
+  const faltan = [0, 2, 4, 5, 7, 9, 11, 12].map(s => () => calcularLamina(c, 523.2511 * 2 ** (s / 12)));
+  faltan.push(() => calcular(c, 'balido', balido), () => calcular(c, 'cacareo', cacareo));
+  const seguir = () => { faltan.shift()?.(); if (faltan.length) setTimeout(seguir, 90); };
+  setTimeout(seguir, 90);
+}
+
+/** `brillo`: hasta qué frecuencia pasa. Devuelve su volumen, para poder pararlo. */
+function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, retraso = 0, ritmo = 1, brillo = 12000): GainNode {
+  const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
+  s.buffer = datos;
+  s.playbackRate.value = ritmo;
+  g.gain.value = volumen;
+  f.type = 'lowpass';
+  f.Q.value = 0;
+  f.frequency.value = brillo;
+  s.connect(f).connect(g).connect(salidas(c).sala);
+  s.start(c.currentTime + retraso);
+  return g;
+}
+function animal(nombre: string, hacer: (hz: number) => Float32Array, volumen: number, retraso: number, ritmo: number): void {
+  if (activo && ctx?.state === 'running') muestra(ctx, calcular(ctx, nombre, hacer), volumen, retraso, ritmo);
+}
+
+/** El último golpe de cada lámina: la maza, al volver a dar, para lo que quedaba. */
+const vibrando = new Map<number, GainNode>();
+function golpear(nota: number, volumen: number, retraso = 0): void {
+  if (!activo || !ctx || ctx.state !== 'running') return;
+  // Dos golpes de verdad nunca son iguales.
+  const g = muestra(ctx, calcularLamina(ctx, nota), volumen * (0.92 + Math.random() * 0.12), retraso, 1, 5500 + Math.random() * 4500);
+  vibrando.get(nota)?.gain.setTargetAtTime(0, ctx.currentTime + retraso, 0.012);
+  vibrando.set(nota, g);
+}
+
 export interface Coro {
-  /** Un tono que se sostiene hasta `callar`. Si ya suena, se mueve hasta la nota nueva. */
+  /** Un tono que se sostiene hasta `callar`. Si ya suena, se desliza hasta la nota nueva. Se puede llamar en cada fotograma. */
   sonar(nota: number): void;
   callar(): void;
   /** Una nota suelta, con la misma voz. */
@@ -81,51 +171,76 @@ export interface Coro {
   cerrar(): void;
 }
 
-/** Una sola voz para el gallo y para quien juega: lo único que cambia entre los dos es la altura. */
+/** `corte` solo se usa para acabar: así nunca pisa lo que el volumen tenga a medias, que es lo que chasca. */
+interface Voz { ondas: { o: OscillatorNode; g: GainNode }[]; entra: GainNode; corte: GainNode; nota: number }
+
+/**
+ * Una sola voz para el gallo y para quien juega: lo único que cambia entre los dos es la altura. Es casi un seno, con un poco de octava
+ * y de doceava que crecen en las graves, para que un altavoz de móvil las dé con cuerpo. No lleva nada que no sea múltiplo de la nota
+ * ni voces desafinadas: moverían la altura que se oye, y al sonar dos notas juntas temblarían aunque casaran.
+ */
 export function crearCoro(): Coro {
-  let onda: PeriodicWave | null = null, voz: { o: OscillatorNode; g: GainNode } | null = null;
-  const sueltas = new Set<{ o: OscillatorNode; g: GainNode }>();
-  function cantor(c: AudioContext, nota: number): { o: OscillatorNode; g: GainNode } {
-    // Con armónicos, un altavoz pequeño da bien hasta las graves.
-    onda ??= c.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, 0.42, 0.26, 0.12, 0.07, 0.04]));
-    const o = c.createOscillator(), g = c.createGain();
-    o.setPeriodicWave(onda);
-    o.frequency.value = nota;
-    g.gain.value = 0;
-    o.connect(g).connect(c.destination);
-    return { o, g };
-  }
+  let voz: Voz | null = null, vaiven: OscillatorNode | null = null;
+  const sueltas = new Set<Voz>();
   /** Las agudas se oyen más fuertes: se compensa para que la altura no se adivine por el volumen. */
-  const fuerza = (nota: number) => 0.3 * (440 / nota) ** 0.35;
-  const apagar = ({ o, g }: { o: OscillatorNode; g: GainNode }) => {
+  const fuerza = (nota: number, i: number) => 0.3 * (440 / nota) ** 0.5 * [1, 0.16 * 440 / nota, 0.05 * 440 / nota][i]!;
+  function cantor(c: AudioContext, nota: number, t: number): Voz {
+    // El vaivén es uno para todas: si suenan dos a la vez se mueven juntas, y entre ellas solo se oye lo que se llevan.
+    if (!vaiven) { vaiven = c.createOscillator(); vaiven.frequency.value = 4.2; vaiven.start(); }
+    const entra = c.createGain(), corte = c.createGain(), hondo = c.createGain();
+    entra.gain.value = 0;
+    entra.connect(corte).connect(salidas(c).sala);
+    hondo.gain.value = 0;
+    hondo.gain.setValueAtTime(0, t + 0.35);
+    hondo.gain.linearRampToValueAtTime(2.5, t + 1.1);
+    vaiven.connect(hondo);
+    const ondas = [1, 2, 3].map((veces, i) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.frequency.value = nota * veces;
+      g.gain.value = fuerza(nota, i);
+      hondo.connect(o.detune);
+      o.connect(g).connect(entra);
+      o.start(t);
+      return { o, g };
+    });
+    ondas[0]!.o.onended = () => { hondo.disconnect(); corte.disconnect(); };
+    return { ondas, entra, corte, nota };
+  }
+  const parar = (v: Voz, t: number) => { for (const { o } of v.ondas) o.stop(t); };
+  const apagar = (v: Voz) => {
     const t = ctx!.currentTime;
-    g.gain.cancelScheduledValues(t);
-    g.gain.setTargetAtTime(0, t, 0.04);
-    o.stop(t + 0.3);
+    v.corte.gain.setTargetAtTime(0, t, 0.06);
+    parar(v, t + 0.6);
   };
   const coro: Coro = {
     sonar(nota) {
       if (!activo || !ctx || ctx.state !== 'running') return;
       const t = ctx.currentTime;
-      if (!voz) { voz = cantor(ctx, nota); voz.o.start(); }
-      voz.o.frequency.setTargetAtTime(nota, t, 0.012);
-      voz.g.gain.setTargetAtTime(fuerza(nota), t, 0.02);
+      if (!voz) {
+        voz = cantor(ctx, nota, t);
+        voz.entra.gain.setValueAtTime(0, t);
+        voz.entra.gain.linearRampToValueAtTime(0.55, t + 0.06);
+        voz.entra.gain.setTargetAtTime(1, t + 0.06, 0.14);
+      }
+      if (voz.nota === nota) return;
+      voz.nota = nota;
+      voz.ondas.forEach(({ o, g }, i) => { o.frequency.setTargetAtTime(nota * (i + 1), t, 0.018); g.gain.setTargetAtTime(fuerza(nota, i), t, 0.03); });
     },
     callar() { if (voz) { apagar(voz); voz = null; } },
     nota(nota, retraso, dura, volumen = 1) {
       if (!activo || !ctx || ctx.state !== 'running') return;
-      const t = ctx.currentTime + retraso, uno = cantor(ctx, nota), v = fuerza(nota) * volumen, { gain } = uno.g;
+      const t = ctx.currentTime + retraso, una = cantor(ctx, nota, t), { gain } = una.entra, sube = Math.min(0.08, dura * 0.3), baja = Math.min(0.2, dura * 0.45);
       gain.setValueAtTime(0, t);
-      gain.linearRampToValueAtTime(v, t + 0.025);
-      gain.setValueAtTime(v, t + Math.max(0.03, dura - 0.08));
+      gain.linearRampToValueAtTime(volumen * 0.8, t + sube);
+      gain.linearRampToValueAtTime(volumen, t + dura - baja);
+      gain.linearRampToValueAtTime(volumen * 0.25, t + dura - baja * 0.4);
       gain.linearRampToValueAtTime(0, t + dura);
-      uno.o.start(t);
-      uno.o.stop(t + dura + 0.02);
-      uno.o.onended = () => sueltas.delete(uno);
-      sueltas.add(uno);
+      parar(una, t + dura + 0.02);
+      una.ondas[2]!.o.onended = () => sueltas.delete(una);
+      sueltas.add(una);
     },
     cortar() { sueltas.forEach(apagar); sueltas.clear(); },
-    cerrar() { coro.callar(); coro.cortar(); },
+    cerrar() { coro.callar(); coro.cortar(); vaiven?.stop(ctx!.currentTime + 0.7); vaiven = null; },
   };
   return coro;
 }
@@ -189,20 +304,15 @@ export const sonidos = {
     for (let i = 0; i < 6; i++) tono('sine', 500 + Math.random() * 700, 900 + Math.random() * 700, 0.05, 0.08, 0.35 + i * 0.12);
   },
   trapo: () => { ruido('lowpass', 900, 200, 0.14, 0.7); ruido('bandpass', 420, 260, 0.2, 0.25, 0.05, 1.5, 0.05); },
-  /** Una lámina de madera: la nota, su doceava y un armónico alto que se apagan enseguida, y el toc de la maza. */
-  lamina: (nota: number) => {
-    tono('sine', nota, nota, 0.95, 0.34);
-    tono('sine', nota * 3, nota * 3, 0.22, 0.12);
-    tono('sine', nota * 6.3, nota * 6.2, 0.05, 0.05);
-    ruido('bandpass', 1500, 900, 0.025, 0.4, 0, 2);
-  },
+  /** Una lámina de madera, con su golpe de maza. */
+  lamina: (nota: number) => golpear(nota, 0.62),
   /** Una cabra ofendida: la voz tiembla. */
-  balido: () => { for (let i = 0; i < 9; i++) { const f = 430 - i * 13 + (i % 2) * 34; tono('sawtooth', f, f * 0.93, 0.085, 0.07, 0.1 + i * 0.07); tono('square', f * 2.02, f * 1.9, 0.07, 0.018, 0.1 + i * 0.07); } },
+  balido: () => animal('balido', balido, 0.36, 0.08, 0.96 + Math.random() * 0.1),
   /** Un corral espantado. */
-  cacareo: () => {
-    [0, 0.13, 0.25, 0.36].forEach((r, i) => { const f = 520 + i * 40; tono('sawtooth', f, f * 0.7, 0.08, 0.07, r); ruido('bandpass', 1500, 900, 0.06, 0.2, r, 3); });
-    tono('sawtooth', 640, 980, 0.2, 0.07, 0.5); tono('sawtooth', 980, 560, 0.24, 0.07, 0.7);
-    for (let i = 0; i < 6; i++) ruido('bandpass', 900, 500, 0.06, 0.22, 0.1 + i * 0.11, 1, 0.02);
+  cacareo: () => animal('cacareo', cacareo, 0.4, 0, 0.97 + Math.random() * 0.07),
+  /** Carrerilla por las láminas y, al llegar arriba, el acorde. */
+  fanfarria: () => {
+    [523.25, 659.26, 783.99, 1046.5].forEach((f, i) => golpear(f, 0.2 + i * 0.025, 0.12 + i * 0.085));
+    [659.26, 783.99, 1046.5].forEach(f => golpear(f, 0.18, 0.6));
   },
-  fanfarria: () => [523, 659, 784, 1047].forEach((f, i) => tono('triangle', f, f, 0.16, 0.2, 0.12 + i * 0.07)),
 };

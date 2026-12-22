@@ -14,6 +14,12 @@ export const PUNTOS_MAXIMOS = 100;
 /** Hasta aquí casi nadie nota la diferencia: cuenta como clavada. A partir de un tritono arriba o abajo, nada. */
 export const CLAVADA = 5, PERDIDA = 600;
 
+/**
+ * Centésimas de semitono que mueve cada punto de arrastre según lo rápido que vaya el dedo, en puntos por segundo.
+ * Despacio, una centésima pide casi dos puntos; de un tirón, media pantalla recorre las dos octavas.
+ */
+export const centesimasPorPunto = (rapidez: number) => 0.6 * Math.min(30, Math.max(1, rapidez / 40)) ** 0.8;
+
 export const frecuencia = (altura: number) => MAS_GRAVE * 2 ** (altura / 1200);
 const NOMBRES = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];
 /** La nota más cercana del piano. */

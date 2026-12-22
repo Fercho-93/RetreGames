@@ -3,9 +3,25 @@
 .gallo .botones { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(calc(100% - 24px), 340px); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .25s; }
 .gallo .mandos .botones { opacity: 1; pointer-events: auto; }
 .gallo .botones .boton { width: auto; padding-inline: 8px; white-space: nowrap; }
-.gallo .punteria { bottom: calc(env(safe-area-inset-bottom) + 76px); }
-.gallo .punteria > div { min-width: 118px; }
-.gallo .pista { bottom: calc(env(safe-area-inset-bottom) + 142px); }
+/* Los hercios mandan; debajo, en pequeño, qué nota es y cómo quedó la anterior. */
+.gallo .punteria { bottom: calc(env(safe-area-inset-bottom) + 72px); grid-template-columns: auto; justify-items: center; width: max-content; padding: 3px 16px 6px; }
+.gallo .punteria > div { min-width: 0; padding: 0; }
+.gallo .punteria > div + div { display: flex; align-items: baseline; gap: 7px; border: 0; }
+.gallo .punteria .rotulo { display: none; }
+.gallo .punteria > div:first-child .valor { display: flex; align-items: baseline; font-size: 42px; line-height: 1.15; }
+.gallo .punteria .valor span { width: .63em; text-align: center; }
+.gallo .punteria .valor .decimal { width: .3em; }
+.gallo .punteria .valor .unidad { width: auto; margin-left: 7px; font-size: 20px; font-weight: 700; }
+.gallo .punteria > div + div .valor:not(:empty) { min-width: 34px; }
+.gallo .pista { bottom: calc(env(safe-area-inset-bottom) + 158px); }
+/* Con el móvil tumbado la columna es muy estrecha. */
+@media (max-height: 450px) {
+  .gallo .punteria { padding-inline: 10px; }
+  .gallo .punteria > div:first-child .valor { font-size: 30px; }
+  .gallo .punteria .valor .unidad { margin-left: 4px; font-size: 15px; }
+  .gallo .botones { gap: 6px; width: calc(100% - 12px); grid-template-columns: auto auto; }
+  .gallo .botones .boton { padding-inline: 4px; font-size: 13px; }
+}
 .gallo .datos span:last-child { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
 .gallo .datos .prisa { color: #a83224; }
 .gallo .dedo { left: calc(50% + 120px); top: 64%; animation-name: subir-dedo; }
