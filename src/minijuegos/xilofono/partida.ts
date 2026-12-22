@@ -9,7 +9,7 @@ import urlTeclas from './arte/teclas.webp';
 import './estilo.css';
 import {
   CANCIONES_QUE_CUENTAN, ESPERA, FRECUENCIAS, NOTAS, NOTAS_POR_CANCION, POR_TRAMO, TRAMOS, TRAMOS_DE_PRUEBA,
-  anotar, compasDe, crearPrograma, repasar, type Jugada, type Repaso,
+  anotar, compasDe, crearPrograma, desliz, repasar, type Jugada, type Repaso,
 } from './reglas.ts';
 
 // La cabra canta tres notas nuevas y quien juega toca la canción entera desde el principio. Cada toque se anota con el momento en
@@ -88,7 +88,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   let estado: Estado = 'llega', t = 0, tiro = 0, puntos = 0, reloj = 0;
   let cancion = programa[0]!, tramos = TRAMOS_DE_PRUEBA, vuelta = 1, sitio = 0, jugada: Jugada = [], ratos: number[] = [];
   /** El instante del último toque y lo que se lleva sin tocar. */
-  let ultimo = 0, espera = 0, sonadas = 0, alzada = -1, repaso: Repaso | null = null, avisado = false, ficha = 0, aviso = '', antes = 0;
+  let ultimo = 0, espera = 0, sonadas = 0, alzada = -1, repaso: Repaso | null = null, marcada = -1, avisado = false, ficha = 0, aviso = '', antes = 0;
   const brillo = NOTAS.map(() => 0), mazas: Maza[] = [0, 1].map(() => ({ x: 0, y: 0, tx: 0, ty: 0, falta: 0, hace: 9 }));
   let sueltas: Suelta[] = [], canta = 0, bota = 0;
 
@@ -110,6 +110,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     jugada = [];
     ratos = [];
     repaso = null;
+    marcada = -1;
     titulo.textContent = '¿Cuál será?';
     premio.classList.remove('ver');
     decir(tiro === 1 ? '¡Ahora va en serio!' : elegir(FRASES.empieza));
@@ -184,7 +185,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     titulo.textContent = cancion.nombre;
     antes = repaso.notas;
     decir(elegir(entera ? FRASES.entera : fallo ? FRASES.mal : FRASES.blanco));
-    aviso = entera ? `¡Entera! Compás al ${Math.round(compas * 100)} %` : fallo ? `Era ${nombreDe(cancion.notas[fallo.sitio]!)}, no ${nombreDe(fallo.tocada)}` : `Se acabó el tiempo: tocaba ${nombreDe(cancion.notas[sitio]!)}`;
+    const peor = entera && compas < 0.95 ? desliz(cancion, ratos) : null;
+    if (peor) marcada = peor.sitio;
+    aviso = entera ? `${peor ? '' : '¡Entera! '}Compás al ${Math.round(compas * 100)} %${peor ? `: ${peor.corta ? 'aguanta más' : 'acorta'} la roja` : ''}` : fallo ? `Era ${nombreDe(cancion.notas[fallo.sitio]!)}, no ${nombreDe(fallo.tocada)}` : `Se acabó el tiempo: tocaba ${nombreDe(cancion.notas[sitio]!)}`;
     if (gana) {
       premio.textContent = `+${gana}`;
       premio.classList.toggle('oro', entera);
@@ -206,6 +209,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     if (estado !== 'toca' || y < techo - 16 || y > base + 30) return;
     tocar(limitar(Math.floor((x - 6) / paso), 0, 7), x, limitar(y, techo + 20, base - 16), ev.timeStamp);
   }, { signal });
+  // Lo que se pasa fuera de la app no cuenta para el compás.
+  let fuera = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) fuera = performance.now(); else if (fuera) { ultimo += performance.now() - fuera; fuera = 0; } }, { signal });
 
   // ---- Avance ----
 
@@ -223,7 +229,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
           Object.assign(mazaPara(x), { tx: x, ty: techo + (base - techo) * 0.42, falta: Math.max(0.01, va.cuando - t), hace: 9 });
         }
         if (t >= va.cuando) { sonadas++; sonar(va.nota); }
-      } else if (t > Math.min(notas.at(-1)!.hasta, notas.at(-1)!.cuando + 0.7)) {
+      } else if (t > Math.min(notas.at(-1)!.hasta, notas.at(-1)!.cuando + 0.45)) {
         espera = 0;
         avisado = false;
         decir(elegir(FRASES.toca));
@@ -340,7 +346,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       if (mal || i === suena) { c.fillStyle = CORAL; c.fill(); } else if (hecha || i >= meta()) { c.fillStyle = hecha ? TINTA : 'rgb(74 56 44 / .4)'; c.fill(); } else { c.lineWidth = 1.7; c.strokeStyle = 'rgb(74 56 44 / .6)'; c.stroke(); }
     }
     // El tiempo que queda, cuando empieza a apretar.
-    if (estado === 'toca' && espera > PRISA) { c.fillStyle = CORAL; c.fillRect(12, alto - 8, (ancho - 24) * (1 - (espera - PRISA) / (ESPERA - PRISA)), 3); }
+    if (estado === 'toca' && espera > PRISA) { c.fillStyle = 'rgb(74 56 44 / .2)'; c.fillRect(12, alto - 9, ancho - 24, 5); c.fillStyle = CORAL; c.fillRect(12, alto - 9, (ancho - 24) * (1 - (espera - PRISA) / (ESPERA - PRISA)), 5); }
     c.restore();
   }
 
@@ -387,7 +393,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       if (hueca) { c.fillStyle = '#fbeccb'; c.fill(); c.stroke(); } else c.fill();
     };
     const llega = fallo ? fallo.sitio : sitio;
-    for (let i = 0; i < llega; i++) nota(i, cancion.notas[i]!, TINTA, false);
+    for (let i = 0; i < llega; i++) nota(i, cancion.notas[i]!, i === marcada ? '#c0432f' : TINTA, false);
     if (llega < tramos * POR_TRAMO) nota(llega, cancion.notas[llega]!, TINTA, true);
     if (fallo) nota(fallo.sitio, fallo.tocada, '#c0432f', false, 11);
     c.restore();
@@ -415,7 +421,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     globo.style.left = `${limitar(gx, 12, w - 146)}px`;
     globo.style.top = `${Math.max(gy, arriba + 40)}px`;
     premio.style.left = `${w * 0.2}px`;
-    premio.style.top = `${techo - 84}px`;
+    premio.style.top = `${techo - 124}px`;
   }
 
   const mide = new ResizeObserver(medir);

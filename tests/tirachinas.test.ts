@@ -31,6 +31,18 @@ test('sin viento cae como dicen los libros, con algo de freno del aire', () => {
   assert.equal(p.x, 0);
 });
 
+test('el paso de tiempo no se nota: coincide al milímetro con una cuenta más fina', () => {
+  const { camino } = lanzar(0, 20, 0.3, 0, VACIA), v = velocidadDe(0.3), paso = 0.001, a = 20 * Math.PI / 180, k = 0.5 * 1.2 * 0.47 * Math.PI * 0.008 ** 2 / 0.0045;
+  // Con un paso cuatro veces menor y el punto medio.
+  let y = HORQUETA.y, z = HORQUETA.z, vy = v * Math.sin(a), vz = v * Math.cos(a);
+  for (let i = 0; i < 600; i++) {
+    const r = Math.hypot(vy, vz), my = vy - (GRAVEDAD + k * r * vy) * paso / 2, mz = vz - k * r * vz * paso / 2, m = Math.hypot(my, mz);
+    y += my * paso; z += mz * paso; vy -= (GRAVEDAD + k * m * my) * paso; vz -= k * m * mz * paso;
+  }
+  const p = camino[0.6 / PASO]!;
+  assert.ok(Math.abs(p.y - y) < 0.001 && Math.abs(p.z - z) < 0.001, `${p.y - y} ${p.z - z}`);
+});
+
 test('cada mando hace lo suyo y el viento empuja más a la china lenta', () => {
   const en = (giro: number, alza: number, fuerza: number, viento = 0) => lanzar(giro, alza, fuerza, 0, { ...VACIA, viento }).camino.find(p => p.z >= 8)!;
   assert.ok(en(0, 12, 0.6).y > en(0, 8, 0.6).y + 0.4 && en(0, 8, 0.9).y > en(0, 8, 0.6).y + 0.1);
@@ -91,14 +103,26 @@ test('con cualquier semilla se puede dar a todos los globos y nada se pisa', () 
 
 test('las cinco se suman, lo reventado no vuelve y la última vale el doble', () => {
   const c = crearCondiciones(8), por = (clase: Globo['clase']) => c.globos.findIndex(g => g.clase === clase);
-  const dorado = acertar(c, por('dorado'))!, grande = acertar(c, por('grande'))!, nada = anotar(-16, 32, 0.1, 0, 0);
+  const dorado = acertar(c, por('dorado'))!, luego = dorado[4] / 1000 + 4, grande = acertar(c, por('grande'), luego)!, otra = acertar(c, por('dorado'), luego)!, nada = anotar(-16, 32, 0.1, 0, 0);
+  const alFinal = acertar(c, por('dorado'), 20)!, fallos = [0, 4, 8, 12].map(t => anotar(-16, 32, 0.1, 0, t));
   const uno = (j: Jugada) => simular(c, j).puntos;
   assert.equal(uno(nada), 0);
   assert.equal(puntuar(8, [dorado, grande]), uno(dorado) + uno(grande));
-  assert.equal(puntuar(8, [dorado, dorado]), uno(dorado));
-  assert.equal(puntuar(8, [nada, nada, nada, nada, dorado]), 2 * uno(dorado));
+  assert.equal(puntuar(8, [dorado, otra]), uno(dorado));
+  assert.equal(puntuar(8, [...fallos, alFinal]), 2 * uno(alFinal));
   assert.equal(puntuar(8, [...Array<Jugada>(TIRADAS).fill(nada), dorado]), 0);
   assert.equal(puntuar(8, []), 0);
+});
+
+test('no sale una china mientras vuela la anterior', () => {
+  const c = crearCondiciones(8), n = c.globos.findIndex(g => g.clase === 'grande'), lenta = anotar(-16, 32, 0.1, 0, 0);
+  const vuela = (simular(c, lenta).camino.length - 1) * PASO, tarde = acertar(c, n, vuela + 0.01)!, pronto: Jugada = [tarde[0], tarde[1], tarde[2], tarde[3], 0];
+  assert.equal(puntuar(8, [lenta, tarde]), simular(c, tarde).puntos);
+  assert.ok(vuela > 0.5 && puntuar(8, [tarde, tarde]) === simular(c, tarde).puntos);
+  assert.equal(puntuar(8, [tarde, pronto]), puntuar(8, [tarde]));
+  // Con otra china en el aire no vale ni acertando.
+  const antes = acertar(c, n, 0)!, encima = anotar(-16, 32, 0.1, 0, Math.max(0, antes[4] / 1000 - 0.1));
+  assert.equal(puntuar(8, [encima, antes]), 0);
 });
 
 test('bien jugada ronda los doscientos: los del vecino, los pequeños y el dorado al final', () => {

@@ -33,6 +33,8 @@ export const GLOBOS: Record<Clase, { nombre: string; puntos: number; radio: numb
 };
 /** Por cada globo de más con la misma china. La última china vale el doble. */
 export const CARAMBOLA = 20;
+/** Segundos: a partir de aquí el pulso ya no cambia. */
+export const AGUANTE_MAXIMO = 60;
 export const PUNTOS_MAXIMOS = 300;
 /** Por debajo la goma no lanza nada. */
 export const FUERZA_MINIMA = 0.1;
@@ -69,9 +71,9 @@ export const direccion = (giro: number, alza: number): Punto => ({
   x: Math.sin(giro * RAD) * Math.cos(alza * RAD), y: Math.sin(alza * RAD), z: Math.cos(giro * RAD) * Math.cos(alza * RAD),
 });
 
-/** Pulso de verdad: el brazo deriva despacio y, si aguantas mucho la goma, tiembla. Cuanto más tensa, peor. */
+/** Pulso de verdad: el brazo deriva despacio y, si aguantas mucho la goma, tiembla. A tope la deriva se dispara: recta, pero difícil de sujetar. */
 export function pulso(s: number, fuerza: number): { giro: number; alza: number } {
-  const deriva = 0.05 + 0.32 * fuerza ** 2, cansancio = (0.03 + 0.4 * fuerza) * Math.min(1, Math.max(0, s - 3) / 3);
+  const deriva = 0.05 + 1.1 * fuerza ** 4, cansancio = (0.03 + 0.4 * fuerza) * Math.min(1, Math.max(0, s - 3) / 3);
   return {
     giro: deriva * (Math.sin(s * 1.7) * 0.6 + Math.sin(s * 2.9 + 1) * 0.4) + cansancio * Math.sin(s * 47) * Math.sin(s * 5.3),
     alza: deriva * (Math.sin(s * 1.4 + 2) * 0.7 + Math.sin(s * 3.3) * 0.3) + cansancio * Math.sin(s * 53 + 1) * Math.sin(s * 4.1),
@@ -96,9 +98,10 @@ export function lanzar(giro: number, alza: number, fuerza: number, instante: num
   const camino: Punto[] = [{ ...p }], sucesos: Suceso[] = [], reventados: number[] = [];
   let roce: Roce | null = null;
   for (let i = 1; i < 4 / PASO; i++) {
-    const vx = v.x - c.viento, aire = FRENO * Math.hypot(vx, v.y, v.z) * PASO, antes = { ...p };
+    const vx = v.x - c.viento, aire = FRENO * Math.hypot(vx, v.y, v.z) * PASO, antes = { ...p }, sale = { ...v };
     v.x -= vx * aire; v.y -= v.y * aire + GRAVEDAD * PASO; v.z -= v.z * aire;
-    p.x += v.x * PASO; p.y += v.y * PASO; p.z += v.z * PASO;
+    // Avanza con la velocidad media del paso: así cae lo mismo que en los libros.
+    p.x += (sale.x + v.x) / 2 * PASO; p.y += (sale.y + v.y) / 2 * PASO; p.z += (sale.z + v.z) / 2 * PASO;
     const t = instante + i * PASO, ex = p.x - antes.x, ey = p.y - antes.y, ez = p.z - antes.z, e2 = ex * ex + ey * ey + ez * ez;
     // Lo que toca en este paso, por orden: va tan deprisa que hay que mirar todo el tramo y no solo dónde acaba.
     const toques: { k: number; tipo: Suceso['tipo']; globo: number; q: Punto }[] = [];
@@ -176,7 +179,7 @@ export function anotar(giro: number, alza: number, fuerza: number, aguante: numb
   const entero = (n: number, a: number, b: number) => Math.max(a, Math.min(b, Math.round(Number(n) || 0)));
   return [
     entero(giro * 100, -GIRO_MAXIMO * 100, GIRO_MAXIMO * 100), entero(alza * 100, ALZA_MINIMA * 100, ALZA_MAXIMA * 100),
-    entero(fuerza * 1000, FUERZA_MINIMA * 1000, 1000), entero(aguante * 1000, 0, 60_000), entero(instante * 1000, 0, 36e5),
+    entero(fuerza * 1000, FUERZA_MINIMA * 1000, 1000), entero(aguante * 1000, 0, AGUANTE_MAXIMO * 1000), entero(instante * 1000, 0, 864e5),
   ];
 }
 
@@ -189,12 +192,15 @@ export function simular(c: Condiciones, jugada: readonly number[], gastados?: Re
 /** Lo que suma una china: la última vale el doble. `tiro` empieza en 1. */
 export const valor = (puntos: number, tiro: number) => puntos * (tiro === TIRADAS ? 2 : 1);
 
-/** Se suman todas. El globo que revienta ya no vuelve. */
+/** Se suman todas. El globo que revienta ya no vuelve, y no puede salir una china mientras vuela la anterior. */
 export function puntuar(semilla: number, jugadas: readonly (readonly number[])[]): number {
   const c = crearCondiciones(semilla), gastados = new Set<number>();
-  let suma = 0;
+  let suma = 0, libre = 0;
   jugadas.slice(0, TIRADAS).forEach((j, i) => {
-    const { reventados, puntos } = simular(c, j, gastados);
+    const instante = anotar(0, 0, 0, 0, j[4]! / 1000)[4] / 1000;
+    if (instante < libre) return;
+    const { reventados, puntos, camino } = simular(c, j, gastados);
+    libre = instante + (camino.length - 1) * PASO;
     for (const n of reventados) gastados.add(n);
     suma += valor(puntos, i + 1);
   });

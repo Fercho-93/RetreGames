@@ -10,7 +10,7 @@ import urlRopa from './arte/ropa.webp';
 import urlVecino from './arte/vecino.webp';
 import './estilo.css';
 import {
-  ALZA_MAXIMA, ALZA_MINIMA, CARAMBOLA, CHINA, CUERDAS, FUERZA_MINIMA, GIRO_MAXIMO, GLOBOS, MURO, PASO, PUNTOS_MAXIMOS, TELAS, TIRADAS, VECINO,
+  AGUANTE_MAXIMO, ALZA_MAXIMA, ALZA_MINIMA, CARAMBOLA, CHINA, CUERDAS, FUERZA_MINIMA, GIRO_MAXIMO, GLOBOS, MURO, PASO, PUNTOS_MAXIMOS, TELAS, TIRADAS, VECINO,
   anotar, crearCondiciones, cuerdaEn, globoEn, lanzar, pulso, simular, vaivenDe, valor, vecinoEn, velocidadDe,
   type Clase, type Globo, type Jugada, type Punto, type Tela, type Vuelo,
 } from './reglas.ts';
@@ -38,7 +38,7 @@ const FRASES = {
   rival: ['¡Que está helada!', '¡A traición, no!', '¡Mi bigote!'],
   carambola: ['¡Eso es trampa!', '¡Pero cuántas van!'],
   vecino: ['¡Ay! ¡Que me das!', '¡Llamo a la comunidad!'],
-  pared: ['¡Recién encalao!', '¡Más arriba, melón!'],
+  pared: ['¡Recién encalao!', '¡La fachada, melón!'],
   suelo: ['¿Eso es una china o un chicle?', '¡No llegas ni en taxi!'],
   lejos: ['¡Al del quinto le has dao!', '¡Eso ya es Portugal!'],
 };
@@ -111,6 +111,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   /** Los que ya no están. En la prueba no se gasta ninguno. */
   const gastados = new Set<number>();
   let motas: Mota[] = [], charcos: { x: number; z: number; r: number; t: number }[] = [];
+  /** Desde dónde apunta el dedo, y si sigue puesto desde el turno anterior: entonces se cuenta desde donde esté. */
+  let desde = { ...quiere }, sigue = false, recorrido = 1;
   let zoom = 0, mira: [number, number] = [0, 0], sacudida = 0, apuntado = false;
   let mojado = 0, golpeado = -9, meneo = ropa.map(() => 0), venganza = false, empapa = -1;
 
@@ -134,6 +136,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     globo.textContent = tiro === TIRADAS ? '¡La última vale doble!' : tiro ? '¡Ahora va en serio!' : '¡A que no me das!';
     premio.classList.remove('ver');
     llega = 0;
+    sigue = true;
     pasar('lista');
     tablero.rotular(tiro, puntos);
   }
@@ -149,9 +152,11 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     cargar();
   }
 
+  /** Sin tirar: la goma vuelve sola y los números con ella. */
+  function aflojar(): void { quiere.fuerza = 0; pasar('lista'); }
   function soltar(): void {
     fuerza = quiere.fuerza;
-    if (fuerza < FUERZA_MINIMA) { pasar('lista'); return; }
+    if (fuerza < FUERZA_MINIMA) { aflojar(); return; }
     // Se tira con la jugada ya redondeada: así el recálculo da exactamente lo mismo.
     const jugada = anotar(quiere.giro, quiere.alza, fuerza, aguante, reloj + GOMA), p = pulso(jugada[3] / 1000, jugada[2] / 1000);
     giro = quiere.giro + p.giro;
@@ -230,13 +235,14 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     return seMueve();
   };
 
-  let desde = { ...quiere }, recorrido = 1;
   arrastrar(lienzo, signal, puede, {
-    empezar: () => { desde = { ...quiere }; },
+    empezar: () => { desde = { ...quiere }; sigue = false; },
     llevar: (dx, dy) => {
+      if (sigue) { desde = { ...quiere, giro: quiere.giro - dx * GRADOS, alza: quiere.alza + dy * GRADOS }; sigue = false; }
       quiere.giro = redondo(limitar(desde.giro + dx * GRADOS, -GIRO_MAXIMO, GIRO_MAXIMO), 10);
       quiere.alza = redondo(limitar(desde.alza - dy * GRADOS, ALZA_MINIMA, ALZA_MAXIMA), 10);
-      if (Math.hypot(dx, dy) > 30) apuntado = true;
+      // El bocadillo no tapa lo que se está apuntando.
+      if (Math.hypot(dx, dy) > 30) { apuntado = true; globo.classList.remove('ver'); }
     },
   });
   arrastrar(mandoFuerza.zona, signal, puede, {
@@ -247,7 +253,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       pasar('tensa');
     },
     llevar: (_, dy) => { quiere.fuerza = redondo(limitar(dy / recorrido), 200); },
-    acabar: suelta => { if (estado === 'tensa') { if (suelta) soltar(); else pasar('lista'); } },
+    acabar: suelta => { if (estado === 'tensa') { if (suelta) soltar(); else aflojar(); } },
   });
 
   // ---- Avance ----
@@ -308,7 +314,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     }
     if (estado === 'tensa') {
       fuerza = mezclar(fuerza, quiere.fuerza, 1 - Math.exp(-dt * 26));
-      if (quiere.fuerza >= FUERZA_MINIMA) aguante += dt;
+      if (quiere.fuerza >= FUERZA_MINIMA) { aguante = Math.min(AGUANTE_MAXIMO, aguante + dt); globo.classList.remove('ver'); }
       if (Math.abs(quiere.fuerza - crujido) > 0.07) { crujido = quiere.fuerza; sonidos.goma(crujido); }
     } else if (estado === 'lista') {
       fuerza = Math.max(0, fuerza - dt * 5);

@@ -28,16 +28,16 @@ export const CANCIONES: Cancion[] = [
   cancion('Himno a la alegría', 0.44, '2 2 3 4 4 3 2 1 0 0 1 2 2:1.5 1:0.5 1:2 2 2 3'),
   cancion('Estrellita, ¿dónde estás?', 0.46, '0 0 4 4 5 5 4:2 3 3 2 2 1 1 0:2 4 4 3 3'),
   cancion('Martinillo', 0.44, '0 1 2 0 0 1 2 0 2 3 4:2 2 3 4:2 4:0.5 5:0.5 4:0.5 3:0.5'),
-  cancion('Jingle Bells', 0.36, '2 2 2:2 2 2 2:2 2 4 0:1.5 1:0.5 2:3 3 3 3:1.5 3:0.5 3 2 2'),
-  cancion('La cucaracha', 0.5, '0:0.5 0:0.5 0:0.5 3:1.5 5 0:0.5 0:0.5 0:0.5 3:1.5 5:1.5 3 3:0.5 2:0.5 2:0.5 1:0.5 1:0.5 0:2 0:0.5'),
+  cancion('Jingle Bells', 0.36, '2 2 2:2 2 2 2:2 2 4 0:1.5 1:0.5 2:4 3 3 3:1.5 3:0.5 3 2 2'),
+  cancion('La cucaracha', 0.5, '0:0.5 0:0.5 0:0.5 3 5:0.5 0:0.5 0:0.5 0:0.5 3 5:2 3:0.5 3:0.5 2:0.5 2:0.5 1:0.5 1:0.5 0:1.5 0:0.5'),
   cancion('El puente de Londres', 0.42, '4:1.5 5:0.5 4 3 2 3 4:2 1 2 3:2 2 3 4:2 4:1.5 5:0.5 4 3 2'),
-  cancion('¡Oh, Susana!', 0.42, '0:0.5 1:0.5 2 4 4:1.5 5:0.5 4 2 0:1.5 1:0.5 2 2 1 0 1:2.5 0:0.5 1:0.5 2'),
-  cancion('When the Saints', 0.36, '0 2 3 4:3 0 2 3 4:3 0 2 3 4:2 2:2 0:2 2:2 1:3 2 2'),
-  cancion('Claro de luna', 0.4, '0 0 0 1 2:2 1:2 0 2 1 1 0:3 0 0 0 1 2:2 1:2 0'),
-  cancion('El cancán', 0.52, '0:1.5 1:0.5 3:0.5 2:0.5 1:0.5 4 4 4:0.5 5:0.5 2:0.5 3:0.5 1 1 1:0.5 3:0.5 2:0.5 1:0.5 0'),
+  cancion('¡Oh, Susana!', 0.42, '0:0.5 1:0.5 2 4 4:1.5 5:0.5 4 2 0:1.5 1:0.5 2 2 1 0 1:3 0:0.5 1:0.5 2'),
+  cancion('When the Saints', 0.3, '0 2 3 4:5 0 2 3 4:5 0 2 3 4:2 2:2 0:2 2:2 1:5 2 2'),
+  cancion('Claro de luna', 0.4, '0 0 0 1 2:2 1:2 0 2 1 1 0:4 0 0 0 1 2:2 1:2 0'),
+  cancion('El cancán', 0.52, '0:2 1:0.5 3:0.5 2:0.5 1:0.5 4 4 4:0.5 5:0.5 2:0.5 3:0.5 1 1 1:0.5 3:0.5 2:0.5 1:0.5 0'),
   cancion('Mary tenía un corderito', 0.42, '2:1.5 1:0.5 0 1 2 2 2:2 1 1 1:2 2 4 4:2 2:1.5 1:0.5 0 1 2'),
-  cancion('En la granja de Pepito', 0.4, '3 3 3 0 1 1 0:2 5 5 4 4 3:2.5 0:0.5 3 3 3 0 1'),
-  cancion('Rema en tu barca', 0.5, '0:1.5 0:1.5 0 1:0.5 2:1.5 2 1:0.5 2 3:0.5 4:2 7:0.5 7:0.5 7:0.5 4:0.5 4:0.5 4:0.5 2:0.5 2:0.5'),
+  cancion('En la granja de Pepito', 0.4, '3 3 3 0 1 1 0:2 5 5 4 4 3:3 0 3 3 3 0 1'),
+  cancion('Rema en tu barca', 0.5, '0:1.5 0:1.5 0 1:0.5 2:1.5 2 1:0.5 2 3:0.5 4:3 7:0.5 7:0.5 7:0.5 4:0.5 4:0.5 4:0.5 2:0.5 2:0.5'),
 ];
 
 /** La de prueba y las tres que cuentan, todas distintas. */
@@ -50,12 +50,19 @@ export function crearPrograma(semilla: number): Cancion[] {
 export type Jugada = number[];
 export const anotar = (jugada: Jugada, lamina: number, ms: number): Jugada => [...jugada, lamina, Math.max(0, Math.min(ESPERA * 1000, Math.round(ms)))];
 
-/** De 0 a 1, cuánto se parecen los ratos entre notas a los de la canción. La velocidad la pone quien toca: solo cuenta la proporción. */
-export function compasDe(c: Cancion, ratos: number[]): number {
-  if (ratos.length < 2) return 0;
+/** Lo que se va cada nota de lo que debía durar, en logaritmos: negativo, corta. La velocidad la pone quien toca: solo cuenta la proporción. */
+function desvios(c: Cancion, ratos: number[]): number[] {
   const veces = ratos.map((ms, i) => Math.max(1, ms) / c.figuras[i]!), ritmo = [...veces].sort((a, b) => a - b)[veces.length >> 1]!;
-  // Hasta un 25 % de más o de menos ni se nota; al doble o a la mitad, ya es otra figura.
-  return veces.reduce((s, v) => s + Math.max(0, Math.min(1, (0.69 - Math.abs(Math.log(v / ritmo))) / 0.47)), 0) / veces.length;
+  return veces.map(v => Math.log(v / ritmo));
+}
+/** De 0 a 1, cuánto se parecen los ratos entre notas a los de la canción. */
+export const compasDe = (c: Cancion, ratos: number[]): number =>
+  // Hasta un 10 % de más o de menos es error de dedo; con un 60 % ya es otra figura.
+  ratos.length < 2 ? 0 : desvios(c, ratos).reduce((s, d) => s + Math.max(0, Math.min(1, (0.47 - Math.abs(d)) / 0.37)), 0) / ratos.length;
+/** La nota que más se ha ido del compás y hacia dónde: lo que hay que corregir. */
+export function desliz(c: Cancion, ratos: number[]): { sitio: number; corta: boolean } {
+  const ds = desvios(c, ratos), sitio = ds.reduce((peor, d, i) => Math.abs(d) > Math.abs(ds[peor]!) ? i : peor, 0);
+  return { sitio, corta: ds[sitio]! < 0 };
 }
 
 export interface Repaso {
