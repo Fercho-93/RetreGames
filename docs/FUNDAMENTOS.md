@@ -223,7 +223,8 @@ La prueba que decide si seguir es el final de la fase 2: un grupo de amigos ret�
 ## Por decidir
 
 1. Dominio para los enlaces de invitación.
-2. Estilo pastel, plano y sencillo, y tiro con un solo gesto. Hay una muestra jugable en `/prueba/`, aparte del juego.
+2. Muestra jugable en `/prueba/`, aparte del juego, con un solo gesto y el estilo elegido por el titular: cuento pintado,
+   gouache de tonos cálidos. El personaje, el paisaje y el arco son láminas de una misma ilustración (`src/prueba/arte/`).
    Si el titular la aprueba, sustituye al Barrigón en 3D y su estilo pasa a toda la app; si no, se borra.
 
 Ya decidido: identificador `com.retregames.app`, ranking semanal que vuelve a cero los lunes y unos siete minijuegos para

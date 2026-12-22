@@ -2,7 +2,7 @@
 // Metros, segundos y grados. x: derecha · y: arriba · z: hacia el fondo, con el arco en 0.
 
 export interface Punto { x: number; y: number; z: number }
-/** `d`: hacia dónde apunta la flecha, que no siempre es hacia donde va. */
+/** `p`: la punta. `d`: hacia dónde apunta la flecha, que no siempre es hacia donde va. */
 export interface Estado { p: Punto; v: Punto; d: Punto }
 export interface Tanda { distancia: number; viento: number }
 export type Donde = 'ombligo' | 'barriga' | 'cuerpo' | 'cara' | 'suelo';
@@ -10,22 +10,42 @@ export interface Vuelo { camino: Estado[]; donde: Donde; puntos: number; dx: num
 
 export const PASO = 1 / 240;
 export const GRAVEDAD = 9.81;
-/** Arco de madera ligero. Uno de competición pasa de 60, pero no daría tiempo a ver la curva. */
-export const VELOCIDAD = 26;
-export const RECORRIDO = 0.42;
-/** La cuerda empuja como un muelle: un cuarto de oscilación, 25 ms. */
+/** Una flecha con ventosa pesa: sale a 54 km/h y la curva se aprecia. */
+export const VELOCIDAD = 15;
+export const RECORRIDO = 0.4;
+/** La cuerda empuja como un muelle: un cuarto de oscilación, 42 ms. */
 export const SUELTA = ((Math.PI / 2) * RECORRIDO) / VELOCIDAD;
-export const LARGO = 0.85;
-export const ARCO: Punto = { x: 0, y: 1.35, z: 0 };
+export const LARGO = 0.8;
+/** De la empuñadura a la cuerda en reposo. */
+export const CUERDA = 0.12;
+export const ARCO: Punto = { x: 0, y: 1.58, z: 0 };
 
 /** Freno por metro: de punta el aire apenas nota la flecha; de lado, las plumas la empujan más. */
 const FRENO = 0.006, FRENO_LADO = 0.02;
 /** Las plumas la enderezan como a una veleta, con un cabeceo que se apaga. */
-const VELETA = 22, AMORTIGUA = 7;
+const VELETA = 22, AMORTIGUA = 14;
 
-export const BARRIGA = { y: 1.75, radio: 1.3 };
-export const DIANA = 0.95;
-export const OMBLIGO = 0.17;
+/** El ombligo es el centro de la diana. */
+export const BARRIGA = { y: 1.634, radio: 0.58 };
+export const DIANA = 0.4;
+export const OMBLIGO = 0.07;
+
+/** Puntos de la ilustración por metro, y dónde caen el ombligo y los pies en ella. */
+export const ILUSTRACION = { metro: 178, x: 373, pies: 853 };
+const aMetros = (x: number, y: number) => ({ x: (x - ILUSTRACION.x) / ILUSTRACION.metro, y: (ILUSTRACION.pies - y) / ILUSTRACION.metro });
+/** Lo que ocupa el cuerpo aparte de la barriga: tramos redondeados, en puntos de la ilustración. */
+const CUERPO = ([
+  [310, 470, 425, 470, 42], [265, 480, 232, 520, 22], [232, 520, 265, 580, 18], [470, 480, 500, 500, 24], [500, 500, 482, 585, 18],
+  [320, 660, 410, 660, 50], [300, 710, 245, 835, 28], [400, 710, 400, 835, 26],
+] as const).map(([ax, ay, bx, by, r]) => ({ a: aMetros(ax, ay), b: aMetros(bx, by), r: r / ILUSTRACION.metro }));
+const TRIPA = { ...aMetros(373, 550), r: 104 / ILUSTRACION.metro }, CARA = { ...aMetros(353, 385), r: 0.27 };
+
+function toca(x: number, y: number): boolean {
+  return CUERPO.some(({ a, b, r }) => {
+    const lx = b.x - a.x, ly = b.y - a.y, f = Math.max(0, Math.min(1, ((x - a.x) * lx + (y - a.y) * ly) / (lx * lx + ly * ly)));
+    return Math.hypot(x - a.x - lx * f, y - a.y - ly * f) < r;
+  });
+}
 
 const RAD = Math.PI / 180;
 export const direccion = (giro: number, alza: number): Punto => ({
@@ -42,8 +62,8 @@ export function pulso(s: number, tension: number): { giro: number; alza: number 
 }
 
 export function volar(giro: number, alza: number, tension: number, { distancia, viento }: Tanda): Vuelo {
-  const d = direccion(giro, alza), k = tension * VELOCIDAD;
-  let e: Estado = { p: { ...ARCO }, v: { x: d.x * k, y: d.y * k, z: d.z * k }, d };
+  const d = direccion(giro, alza), k = tension * VELOCIDAD, sale = LARGO - CUERDA;
+  let e: Estado = { p: { x: ARCO.x + d.x * sale, y: ARCO.y + d.y * sale, z: ARCO.z + d.z * sale }, v: { x: d.x * k, y: d.y * k, z: d.z * k }, d };
   let w = { x: 0, y: 0 };
   const camino = [e];
   for (let i = 0; i < 5 / PASO; i++) {
@@ -53,9 +73,10 @@ export function volar(giro: number, alza: number, tension: number, { distancia, 
       y: v.y - (GRAVEDAD + FRENO * rapidez * v.y) * PASO,
       z: v.z - FRENO * rapidez * v.z * PASO,
     };
-    // La punta busca el aire que le viene de frente: cae con la curva y se tuerce contra el viento.
+    // La punta busca el aire que le viene de frente: cae con la curva y se tuerce contra el viento (la mitad,
+    // para que no parezca que vuela de lado).
     w = {
-      x: w.x + (((ux / rapidez - e.d.x) * VELETA ** 2) - 2 * AMORTIGUA * w.x) * PASO,
+      x: w.x + ((((v.x - viento / 2) / rapidez - e.d.x) * VELETA ** 2) - 2 * AMORTIGUA * w.x) * PASO,
       y: w.y + (((v.y / rapidez - e.d.y) * VELETA ** 2) - 2 * AMORTIGUA * w.y) * PASO,
     };
     const dx = e.d.x + w.x * PASO, dy = e.d.y + w.y * PASO;
@@ -63,16 +84,19 @@ export function volar(giro: number, alza: number, tension: number, { distancia, 
     e = { p: np, v: nv, d: { x: dx, y: dy, z: Math.sqrt(Math.max(0.01, 1 - dx * dx - dy * dy)) } };
     camino.push(e);
 
-    const x = np.x, y = np.y - BARRIGA.y, lejos = Math.hypot(x, y);
-    if (np.y <= 0.02) return { camino, donde: 'suelo', puntos: 0, dx: x, dy: y };
+    const x = np.x, y = np.y - BARRIGA.y, lejos = Math.hypot(x, y), hondo = np.z - distancia;
+    const fin = (donde: Donde, puntos = 0): Vuelo => ({ camino, donde, puntos, dx: x, dy: y });
+    if (np.y <= 0.02) return fin('suelo');
     // Barriga redonda: el borde queda más al fondo que el ombligo.
-    if (lejos < BARRIGA.radio && np.z >= distancia + BARRIGA.radio * 0.6 * (1 - Math.sqrt(1 - (lejos / BARRIGA.radio) ** 2))) {
-      const r = lejos / DIANA;
-      if (lejos <= OMBLIGO) return { camino, donde: 'ombligo', puntos: 150, dx: x, dy: y };
-      if (r <= 1) return { camino, donde: 'barriga', puntos: Math.max(10, Math.round(100 * (1 - r))), dx: x, dy: y };
-      return { camino, donde: 'cuerpo', puntos: 0, dx: x, dy: y };
+    const rt = Math.hypot(x - TRIPA.x, np.y - TRIPA.y) / TRIPA.r;
+    if (rt < 1 && hondo < 0.5 && hondo >= 0.3 * (1 - Math.sqrt(1 - rt * rt))) {
+      if (lejos <= OMBLIGO) return fin('ombligo', 150);
+      return lejos <= DIANA ? fin('barriga', Math.max(10, Math.round(100 * (1 - lejos / DIANA)))) : fin('cuerpo');
     }
-    if (np.z >= distancia + 0.4 && np.z < distancia + 0.9 && Math.hypot(x, np.y - 3.1) < 0.5) return { camino, donde: 'cara', puntos: 0, dx: x, dy: y };
+    if (hondo >= 0.2 && hondo < 0.45) {
+      if (Math.hypot(x - CARA.x, np.y - CARA.y) < CARA.r) return fin('cara');
+      if (toca(x, np.y)) return fin('cuerpo');
+    }
   }
   return { camino, donde: 'suelo', puntos: 0, dx: 0, dy: 0 };
 }
