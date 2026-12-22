@@ -144,8 +144,8 @@ function preparar(c: AudioContext): void {
   }
 }
 
-/** `brillo`: hasta qué frecuencia pasa. Devuelve su volumen, para poder pararlo. */
-function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, retraso = 0, ritmo = 1, brillo = 12000, desde = 0): GainNode {
+/** Suena en el segundo `t` del reloj de sonido. `brillo`: hasta qué frecuencia pasa. Devuelve su volumen, para poder pararlo. */
+function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, t: number, ritmo: number, brillo: number, desde = 0): GainNode {
   const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
   s.buffer = datos;
   s.playbackRate.value = ritmo;
@@ -154,21 +154,43 @@ function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, retraso =
   f.Q.value = 0;
   f.frequency.value = brillo;
   s.connect(f).connect(g).connect(salidas(c).sala);
-  s.start(c.currentTime + retraso, desde);
+  s.start(t, desde);
   return g;
 }
 
 /** El último golpe de cada lámina: la maza, al volver a dar, para lo que quedaba. */
 const vibrando = new Map<number, GainNode>();
-function golpear(nota: number, volumen: number, retraso = 0): void {
+/** `cero`: el segundo del que parte `retraso`. Se fija una vez, porque el reloj sigue andando mientras se prepara el golpe. */
+function golpear(nota: number, volumen: number, retraso = 0, cero = ctx?.currentTime ?? 0): GainNode | undefined {
   if (!activo || !ctx || ctx.state !== 'running') return;
   // Dos golpes de verdad nunca son iguales.
-  const vol = volumen * (0.92 + Math.random() * 0.12), brillo = 5500 + Math.random() * 4500, lejos = (x: Grabacion) => Math.abs(Math.log(nota / x.nota));
+  const t = cero + retraso, vol = volumen * (0.92 + Math.random() * 0.12), brillo = 5500 + Math.random() * 4500, lejos = (x: Grabacion) => Math.abs(Math.log(nota / x.nota));
   // La grabación más cercana, estirada hasta la nota: nunca más de tres semitonos, para que siga sonando a la misma madera.
   const real = XILOFONO.reduce((a, b) => lejos(b) < lejos(a) ? b : a);
-  const g = real.datos ? muestra(ctx, real.datos, vol * real.volumen, retraso, nota / real.nota, brillo, real.desde) : muestra(ctx, calcular(ctx, `lamina ${Math.round(nota)}`, hz => lamina(nota, hz)), vol, retraso, 1, brillo);
-  vibrando.get(nota)?.gain.setTargetAtTime(0, ctx.currentTime + retraso, 0.012);
+  const g = real.datos ? muestra(ctx, real.datos, vol * real.volumen, t, nota / real.nota, brillo, real.desde) : muestra(ctx, calcular(ctx, `lamina ${Math.round(nota)}`, hz => lamina(nota, hz)), vol, t, 1, brillo);
+  vibrando.get(nota)?.gain.setTargetAtTime(0, t, 0.012);
   vibrando.set(nota, g);
+  return g;
+}
+
+/** En qué instante de `performance.now` se oye lo que toca en el segundo `t` del reloj de sonido: tras el retardo del altavoz o de los cascos. */
+function seOye(c: AudioContext, t: number): number {
+  const ahora = performance.now(), va = ahora + (t - c.currentTime + (c.outputLatency || c.baseLatency || 0)) * 1000, { contextTime = 0, performanceTime = 0 } = c.getOutputTimestamp?.() ?? {}, fino = performanceTime + (t - contextTime) * 1000;
+  // El primero salta de bloque en bloque y el segundo no, pero hay navegadores que al arrancar lo dan mal.
+  return contextTime && Math.abs(fino - va) < 100 ? fino : va;
+}
+
+export interface Melodia {
+  /** El instante de `performance.now` en que se oye el segundo cero: el dibujo va detrás del sonido. */
+  cero: number;
+  /** Corta lo que suene y lo que falte por sonar. */
+  parar(): void;
+}
+/** Deja puestas de antemano en el reloj de sonido láminas que dan en el segundo `en`: así ningún tirón de la pantalla mueve una nota. */
+export function tocarMelodia(notas: { nota: number; en: number }[]): Melodia {
+  if (!activo || !ctx || ctx.state !== 'running') return { cero: performance.now(), parar() {} };
+  const c = ctx, cero = c.currentTime + 0.02, golpes = notas.map(({ nota, en }) => golpear(nota, 0.7, en, cero));
+  return { cero: seOye(c, cero), parar: () => golpes.forEach(g => g?.gain.setTargetAtTime(0, c.currentTime, 0.012)) };
 }
 
 export interface Coro {
@@ -301,7 +323,7 @@ export const sonidos = {
   },
   trapo: () => { ruido('lowpass', 900, 200, 0.14, 0.7); ruido('bandpass', 420, 260, 0.2, 0.25, 0.05, 1.5, 0.05); },
   /** Una lámina del xilófono, con su golpe de maza. */
-  lamina: (nota: number) => golpear(nota, 0.7),
+  lamina: (nota: number) => { golpear(nota, 0.7); },
   /** Carrerilla por las láminas y, al llegar arriba, el acorde. */
   fanfarria: () => {
     [523.25, 659.26, 783.99, 1046.5].forEach((f, i) => golpear(f, 0.2 + i * 0.025, 0.12 + i * 0.085));

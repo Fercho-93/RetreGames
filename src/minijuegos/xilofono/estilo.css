@@ -1,6 +1,10 @@
 /* Lo común a todas las partidas está en nucleo/escena.css. */
 .xilofono canvas { cursor: pointer; }
-/* Aquí no se arrastra nada: la ayuda ocupa el sitio de los números mientras dura la prueba. */
-.xilofono .ensena .dedo { display: none; }
-.xilofono .ensena .punteria { opacity: 0; }
-.xilofono .pista { bottom: calc(env(safe-area-inset-bottom) + 24px); }
+/* Aquí no hay números que mirar mientras se toca: ese papel solo marca hasta dónde baja el xilófono. */
+.xilofono .punteria { visibility: hidden; }
+.xilofono .pista, .xilofono .ensena .dedo, .xilofono .globo::after { display: none; }
+.xilofono .premio { left: 50%; }
+.xilofono .globo { left: 50%; max-width: none; white-space: nowrap; transform: translate(-50%, -100%) scale(0); transform-origin: 50% 100%; }
+.xilofono .globo.ver { transform: translate(-50%, -100%); }
+/* Con el móvil tumbado no hay sitio para la ficha y lo de arriba. */
+.xilofono.justo :is(.datos, .premio) { visibility: hidden; }

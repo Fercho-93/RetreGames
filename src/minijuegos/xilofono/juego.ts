@@ -12,14 +12,14 @@ async function cargar(): Promise<void> {
 
 export const xilofonoJuego: Minijuego = {
   id: 'xilofono',
-  version: 2,
+  version: 3,
   nombre: 'Xilófono',
   categoria: 'Memoria',
   resumen: 'Repite la canción al xilófono, cada vez más larga.',
   instrucciones: [
-    'Escucha tres notas y repítelas tocando las láminas.',
-    'Luego suenan otras tres. Toca todo desde el principio: las de antes y las nuevas. Y así hasta dieciocho.',
-    'Cada nota que recuerdes seguida vale 5 puntos. Llevar el compás de la canción suma hasta 10 más.',
+    'Mira y escucha dónde da la maza, y repítelo tocando las láminas.',
+    'Luego suena otro trozo. Toca todo desde el principio: lo de antes y lo nuevo. Y así hasta dieciocho notas.',
+    'Cada nota que recuerdes seguida vale 50 puntos. Llevar el compás de la canción suma hasta 100 más.',
     'La canción acaba con el primer fallo, o si pasas siete segundos sin tocar.',
     'La primera canción es corta y de prueba. Luego tienes tres y vale la mejor.',
   ],

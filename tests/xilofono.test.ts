@@ -1,28 +1,33 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CANCIONES, FRECUENCIAS, NOTAS_POR_CANCION, POR_TRAMO, PUNTOS_MAXIMOS, TRAMOS, anotar, compasDe, crearPrograma, desliz, puntuar, repasar, type Cancion, type Jugada,
+  CANCIONES, FRECUENCIAS, NOTAS_POR_CANCION, PUNTOS_MAXIMOS, REBOTE, anotar, compasDe, crearPrograma, desliz, laminaDe, puntuar, repasar, type Cancion, type Jugada,
 } from '../src/minijuegos/xilofono/reglas.ts';
 
+const de = (nombre: string) => CANCIONES.find(c => c.nombre === nombre)!;
 /** Toca `vueltas` enteras y, de la siguiente, las notas que se digan. `rato`: milisegundos hasta esa nota. */
 function tocar(c: Cancion, vueltas: number, notas = 0, rato = (i: number) => c.figuras[i - 1]! * c.pulso * 1000): Jugada {
   let j: Jugada = [];
-  for (let v = 1; v <= vueltas + 1; v++) for (let i = 0; i < (v > vueltas ? notas : v * POR_TRAMO); i++) j = anotar(j, c.notas[i]!, i ? rato(i) : 0);
+  for (const hasta of [...c.tramos.slice(0, vueltas), notas]) for (let i = 0; i < hasta; i++) j = anotar(j, c.notas[i]!, i ? rato(i) : 0);
   return j;
 }
+/** Lo justo para llegar a `m` notas seguidas. */
+const hasta = (c: Cancion, m: number, rato?: (i: number) => number) => tocar(c, c.tramos.filter(t => t < m).length, m, rato);
 
 test('las láminas están afinadas: La es 880 y de Do a Do hay una octava', () => {
   assert.ok(Math.abs(FRECUENCIAS[5]! - 880) < 1e-9 && Math.abs(FRECUENCIAS[7]! / FRECUENCIAS[0]! - 2) < 1e-12);
   assert.ok(FRECUENCIAS.every((f, i) => !i || f > FRECUENCIAS[i - 1]!));
 });
 
-test('todas las canciones caben en las ocho láminas y tienen sus dieciocho notas', () => {
+test('todas las canciones caben en las ocho láminas, tienen dieciocho notas y crecen de dos a cinco', () => {
   for (const c of CANCIONES) {
     assert.equal(c.notas.length, NOTAS_POR_CANCION, c.nombre);
     assert.equal(c.figuras.length, NOTAS_POR_CANCION, c.nombre);
     assert.ok(c.notas.every(n => Number.isInteger(n) && n >= 0 && n < 8), c.nombre);
-    // Ninguna nota tan corta que no dé tiempo a verla ni a tocarla.
-    assert.ok(c.figuras.every(f => f * c.pulso >= 0.18 && f * c.pulso <= 1.6), c.nombre);
+    assert.equal(c.tramos.at(-1), NOTAS_POR_CANCION, c.nombre);
+    assert.ok(c.tramos.map((t, i) => t - (c.tramos[i - 1] ?? 0)).every(n => n >= 2 && n <= 5), c.nombre);
+    // Ninguna nota tan corta que no dé tiempo a verla ni a tocarla, ni que se confunda con el roce de otro dedo.
+    assert.ok(c.figuras.every(f => f * c.pulso >= 0.18 && f * c.pulso <= 1.61 && f * c.pulso * 1000 > 2 * REBOTE), c.nombre);
   }
   assert.equal(new Set(CANCIONES.map(c => c.notas.slice(0, 9).join())).size, CANCIONES.length);
 });
@@ -36,60 +41,73 @@ test('la misma semilla da el mismo programa, sin repetir canción', () => {
   assert.equal(new Set(Array.from({ length: 200 }, (_, s) => crearPrograma(s)[1]!.nombre)).size, CANCIONES.length);
 });
 
+test('entre dos láminas vale la buena; en el resto de la lámina, la que se toca', () => {
+  assert.deepEqual([laminaDe(3.5, 0), laminaDe(3.1, 2), laminaDe(3.1, 3), laminaDe(2.9, 3), laminaDe(3.1, 5)], [3, 2, 3, 3, 3]);
+  assert.deepEqual([laminaDe(3.2, 2), laminaDe(2.8, 3)], [3, 2]);
+  assert.deepEqual([laminaDe(-0.5, 4), laminaDe(8, 0), laminaDe(0, 0)], [0, 7, 0]);
+});
+
 test('clavar una canción con su compás da el máximo, a la velocidad que sea', () => {
   for (const c of CANCIONES) for (const k of [0.7, 1, 1.6]) {
-    const r = repasar(c, tocar(c, TRAMOS, 0, i => c.figuras[i - 1]! * c.pulso * 1000 * k));
+    const r = repasar(c, tocar(c, 9, 0, i => c.figuras[i - 1]! * c.pulso * 1000 * k));
     assert.deepEqual([r.notas, r.puntos, r.fallo], [NOTAS_POR_CANCION, PUNTOS_MAXIMOS, null], c.nombre);
   }
 });
 
-test('recordar dos notas más siempre vale más que llevar mejor el compás', () => {
-  for (const c of CANCIONES) for (let n = 1; n < NOTAS_POR_CANCION - 1; n++) {
-    const hasta = (m: number, rato?: (i: number) => number) => repasar(c, tocar(c, Math.floor(m / POR_TRAMO), m % POR_TRAMO ? m : 0, rato)).puntos;
-    assert.ok(hasta(n + 2, i => i % 2 ? 90 : 1900) > hasta(n), `${c.nombre} ${n}`);
+test('recordar dos notas más siempre vale más que llevar mejor el compás, y una más nunca resta', () => {
+  for (const c of CANCIONES) for (let n = 1; n < NOTAS_POR_CANCION; n++) {
+    const bien = repasar(c, hasta(c, n)).puntos, peor = (m: number) => repasar(c, hasta(c, m, i => i % 2 ? 90 : 1900)).puntos;
+    if (n < NOTAS_POR_CANCION - 1) assert.ok(peor(n + 2) > bien, `${c.nombre} ${n}`);
+    assert.ok(repasar(c, hasta(c, n + 1, i => i === n ? 3000 : c.figuras[i - 1]! * c.pulso * 1000)).puntos > bien, `${c.nombre} ${n}`);
   }
 });
 
 test('un fallo acaba la canción y se queda la mejor vuelta', () => {
   const c = CANCIONES[0]!, dos = tocar(c, 2), mal = (c.notas[0]! + 1) % 8;
   const r = repasar(c, anotar(anotar(dos, mal, 0), c.notas[0]!, 0));
-  assert.deepEqual([r.notas, r.fallo], [6, { sitio: 0, tocada: mal }]);
+  assert.deepEqual([r.notas, r.fallo], [c.tramos[1], { sitio: 0, tocada: mal }]);
   assert.equal(r.puntos, repasar(c, dos).puntos);
   assert.equal(repasar(c, anotar([], mal, 0)).puntos, 0);
-  assert.equal(repasar(c, tocar(c, 1, 5)).notas, 5);
+  assert.equal(repasar(c, tocar(c, 1, 6)).notas, 6);
 });
 
-test('el compás distingue tocar con ritmo de aporrear', () => {
-  const c = CANCIONES.find(x => x.nombre === 'La cucaracha')!, bien = c.figuras.slice(0, 8).map(f => f * 500);
-  assert.equal(compasDe(c, bien), 1);
-  // Unos milisegundos de error de dedo no se notan; cuarenta, ya sí.
-  const mece = (error: number) => compasDe(c, bien.map((ms, i) => ms + (i % 2 ? error : -error)));
-  assert.equal(mece(10), 1);
-  assert.ok(mece(40) > 0.6 && mece(40) < 0.95, `${mece(40)}`);
-  // Tocarlas todas iguales nunca llega a los diez puntos, y de media se deja la tercera parte.
+test('el mismo pulso saca el mismo compás en todas las canciones, y más pulso saca más', () => {
+  // Una mano normal: 15 ms de error fijo y un 4,5 % de lo que dura la nota. El azar es siempre el mismo.
+  const media = (c: Cancion, mano: number) => {
+    let x = 7, suma = 0;
+    const azar = () => (x = x * 16807 % 2147483647) / 2147483647, normal = () => Math.sqrt(-2 * Math.log(azar())) * Math.cos(2 * Math.PI * azar());
+    for (let i = 0; i < 400; i++) suma += compasDe(c, c.figuras.slice(0, -1).map(f => { const ms = f * c.pulso * 1000; return ms + normal() * mano * Math.hypot(15, 0.045 * ms); }));
+    return suma / 400;
+  };
+  const [fina, normal, torpe] = [0.5, 1, 2].map(mano => CANCIONES.map(c => media(c, mano))) as [number[], number[], number[]];
+  for (const l of [fina, normal, torpe]) assert.ok(Math.max(...l) - Math.min(...l) < 0.03, `${l}`);
+  assert.ok(Math.min(...fina) > 0.98 && Math.max(...normal) < 0.97 && Math.min(...normal) > 0.93 && Math.max(...torpe) < 0.87, `${fina[0]} ${normal[0]} ${torpe[0]}`);
+});
+
+test('tocarlas todas iguales no es llevar el compás', () => {
   const iguales = CANCIONES.map(k => compasDe(k, k.figuras.slice(0, -1).map(() => 400)));
-  assert.ok(iguales.every(n => n < 0.9) && iguales.reduce((a, b) => a + b) / iguales.length < 0.75, `${iguales}`);
-  assert.equal(compasDe(c, [300]), 0);
+  assert.ok(iguales.every(n => n < 0.8) && iguales.reduce((a, b) => a + b) / iguales.length < 0.5, `${iguales}`);
+  assert.equal(compasDe(CANCIONES[0]!, [300]), 0);
+  assert.ok(Number.isFinite(compasDe(CANCIONES[0]!, [0, 0, 0])));
 });
 
 test('dice qué nota corregir y si le falta o le sobra', () => {
-  const c = CANCIONES.find(x => x.nombre === 'Himno a la alegría')!, bien = c.figuras.slice(0, -1).map(f => f * 400), con = (i: number, k: number) => desliz(c, bien.map((ms, j) => j === i ? ms * k : ms));
+  const c = de('Himno a la alegría'), bien = c.figuras.slice(0, -1).map(f => f * 400), con = (i: number, k: number) => desliz(c, bien.map((ms, j) => j === i ? ms * k : ms));
   assert.deepEqual(con(12, 0.6), { sitio: 12, corta: true });
   assert.deepEqual(con(4, 1.5), { sitio: 4, corta: false });
 });
 
 test('cada frase cuadra con los compases de su partitura', () => {
-  // Pulsos de cada compás desde el primero entero, con `desde` notas de entrada.
-  for (const [nombre, desde, por] of [
-    ['Himno a la alegría', 0, 4], ['Estrellita, ¿dónde estás?', 0, 4], ['Martinillo', 0, 4], ['Jingle Bells', 0, 4], ['La cucaracha', 3, 4], ['El puente de Londres', 0, 4],
-    ['¡Oh, Susana!', 2, 4], ['When the Saints', 3, 4], ['Claro de luna', 0, 4], ['El cancán', 0, 2], ['Mary tenía un corderito', 0, 4], ['En la granja de Pepito', 0, 4], ['Rema en tu barca', 0, 3],
+  // Pulsos de cada compás desde el primero entero, con `desde` notas de entrada, y las rayas que una nota ligada pasa por encima.
+  for (const [nombre, desde, por, ligadas] of [
+    ['Himno a la alegría', 0, 4, 0], ['Estrellita, ¿dónde estás?', 0, 4, 0], ['Martinillo', 0, 4, 0], ['Jingle Bells', 0, 4, 0], ['La cucaracha', 3, 4, 1], ['El puente de Londres', 0, 4, 0],
+    ['¡Oh, Susana!', 2, 4, 0], ['When the Saints', 3, 4, 3], ['Au clair de la lune', 0, 4, 0], ['El cancán', 0, 2, 0], ['Mary tenía un corderito', 0, 4, 0], ['En la granja de Pepito', 0, 4, 0], ['Rema en tu barca', 0, 3, 0],
   ] as const) {
-    const c = CANCIONES.find(x => x.nombre === nombre)!, caen = new Set([0]);
+    const c = de(nombre), caen = new Set([0]);
     let suma = 0;
     for (const f of c.figuras.slice(desde)) caen.add(suma += f);
-    // Una nota puede atarse por encima de la raya; las demás rayas caen donde empieza una nota.
     const rayas = Array.from({ length: Math.floor(suma / por) }, (_, i) => (i + 1) * por);
-    assert.ok(rayas.filter(r => !caen.has(r)).length <= (nombre === 'When the Saints' ? 3 : 0), `${nombre}: ${rayas.filter(r => !caen.has(r))}`);
+    assert.ok(rayas.filter(r => !caen.has(r)).length <= ligadas, `${nombre}: ${rayas.filter(r => !caen.has(r))}`);
   }
 });
 
@@ -99,6 +117,6 @@ test('vale la mejor canción y una jugada trucada no pasa de los límites', () =
     assert.equal(puntuar(s, js), repasar(b, js[1]!).puntos);
     assert.equal(puntuar(s, []), 0);
     assert.equal(puntuar(s, [[NaN, 0], [0.5]]), 0);
-    assert.equal(puntuar(s, [[...tocar(a, TRAMOS), ...tocar(a, TRAMOS)]]), PUNTOS_MAXIMOS);
+    assert.equal(puntuar(s, [[...tocar(a, 9), ...tocar(a, 9)]]), PUNTOS_MAXIMOS);
   }
 });
