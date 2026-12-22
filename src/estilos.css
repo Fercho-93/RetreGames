@@ -79,6 +79,7 @@ h2, .titulo { position: relative; justify-self: start; max-width: 100%; margin: 
 .redondo:active { transform: scale(.95); }
 
 .mascota { position: relative; flex: none; align-self: center; width: 200px; margin-bottom: -170px; }
+.mascota.corro { width: 270px; margin-bottom: -34px; }
 .mascota img { display: block; width: 100%; height: auto; }
 .mascota i { position: absolute; left: 38.5%; top: 4.75%; width: 27.1%; height: 17.6%; background-size: 400% 100%; }
 .mascota .dolor { background-position: 66.67% 0; }

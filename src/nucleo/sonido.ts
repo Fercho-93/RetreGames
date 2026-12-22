@@ -85,5 +85,23 @@ export const sonidos = {
   seco: () => { ruido('bandpass', 1900, 700, 0.06, 0.8, 0, 2); tono('triangle', 340, 160, 0.09, 0.3); },
   fallo: () => tono('sine', 420, 110, 0.4, 0.12, 0.18),
   recargar: () => { ruido('bandpass', 1400, 2600, 0.12, 0.1, 0, 2, 0.05); ruido('bandpass', 2400, 1800, 0.03, 0.35, 0.3, 5); },
-  ombligo: () => [523, 659, 784, 1047].forEach((f, i) => tono('triangle', f, f, 0.16, 0.2, 0.12 + i * 0.07)),
+  /** La bola contra el suelo: masa que retumba y chinas que saltan. */
+  bote: (golpe: number, blando: number) => {
+    const f = Math.min(1, golpe / 6);
+    tono('sine', 150 - 50 * blando, 48, 0.12 + 0.1 * f, 0.15 + 0.55 * f);
+    ruido('bandpass', 2600 - 1500 * blando, 500, 0.07 + 0.1 * f, 0.1 + 0.55 * f, 0, 0.9);
+  },
+  /** Un granito del rodar: suenan muchos seguidos. */
+  china: (rapidez: number) => ruido('bandpass', 700 + 500 * Math.random() + 250 * rapidez, 420, 0.05, Math.min(0.22, 0.05 + 0.06 * rapidez), 0, 2.5),
+  /** Acero contra madera. */
+  toque: (golpe: number) => {
+    const f = Math.min(1, 0.35 + golpe / 3);
+    tono('triangle', 2350, 2200, 0.16, 0.16 * f);
+    tono('sine', 3900, 3750, 0.1, 0.07 * f);
+    ruido('bandpass', 3000, 1500, 0.03, 0.5 * f, 0, 2);
+  },
+  tabla: (golpe: number) => { tono('triangle', 260, 120, 0.12, Math.min(0.45, 0.12 + golpe * 0.08)); ruido('bandpass', 1100, 500, 0.06, Math.min(0.6, 0.15 + golpe * 0.1), 0, 2); },
+  /** El brazo que pasa. */
+  brazo: (fuerza: number) => ruido('bandpass', 500, 1300, 0.22, 0.12 + 0.2 * fuerza, 0, 1.2, 0.1),
+  fanfarria: () => [523, 659, 784, 1047].forEach((f, i) => tono('triangle', f, f, 0.16, 0.2, 0.12 + i * 0.07)),
 };

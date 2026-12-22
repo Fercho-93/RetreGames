@@ -1,0 +1,6 @@
+/* Lo común a todas las partidas está en nucleo/escena.css. */
+.petanca .datos span:nth-child(2) { padding-right: 8px; border-right: 1.5px solid rgb(74 56 44 / .25); }
+/* La flecha cae hacia donde baja el terreno. */
+.petanca .veleta { rotate: 22deg; }
+.petanca .veleta.izda { rotate: 158deg; }
+.petanca .retroceso .pomo::before { inset: 7px 8px 9px; background: var(--azul); clip-path: none; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4.2 5.2a6.4 6.4 0 1 1-1.4 5.6' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M1.2 1.6l.9 6.6 6-2.6z'/%3E%3C/svg%3E") center / contain no-repeat; }

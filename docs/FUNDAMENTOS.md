@@ -84,7 +84,7 @@ Un reto guarda la versión con la que se creó: si cambia la dificultad, los ret
 
 | Categoría | Qué mide | Ejemplo |
 | --- | --- | --- |
-| Puntería | Puntos | Tiro a la diana en la barriga |
+| Puntería | Puntos | Tiro a la diana en la barriga, petanca |
 | Velocidad | Tiempo | Desenrollar el papel sin romperlo |
 | Memoria | Aciertos seguidos | Repetir una secuencia que crece |
 | Cálculo | Aciertos en 60 segundos | Cuentas rápidas |
@@ -129,19 +129,41 @@ cuentan. Con condiciones distintas, la mejor tirada sería casi siempre la más 
 cuántos centímetros se ha desviado y hacia dónde, y los mandos guardan la marca del tiro anterior para poder corregir. La
 puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula quien juega.
 
+**Petanca de Jubilados** (versión 1):
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Mandos | Tres, independientes: arrastrar por la escena apunta, la barra izquierda da retroceso y la derecha, fuerza. Al soltarla, lanza |
+| Fuerza | De 2 a 9 m/s de salida |
+| Inclinación y giro | De 5 a 75 grados y hasta 14 a cada lado. Rasa rueda mucho; bombeada bota y se para antes |
+| Retroceso | Golpe de muñeca que hace girar la bola al revés y la frena al caer |
+| Bote y rodadura | La bola bota, patina hasta que su giro se acompasa con el avance y entonces rueda hasta pararse |
+| Suelo | Tierra dura, gravilla o arena: cambia cuánto bota, cuánto agarra y cuánto rueda |
+| Caída del terreno | De 0,5 a 2 % hacia un lado. Se nota más rodando que por el aire |
+| Boliche | De 6 a 9,5 metros. Se mueve si la bola le pega, y se mide donde acabe |
+| Pista | 4 × 15 metros, con tablas. Si van bajas la devuelven; si la bola sale, cero |
+| Pulso | Empeora con la fuerza y con la espera |
+| Puntos | 100 pegada al boliche y 0 a dos metros |
+
+Bola de 7,5 cm y boliche de 3 cm, dentro de medidas reales. No hay medidas publicadas de cuánto bota o rueda una bola
+en cada suelo: esos valores son plausibles, ajustados para que se comporte de forma creíble, no medidos.
+
 ### Estilo visual
 
 Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo de una película de animación clásica.
 **Es el estilo de todos los minijuegos**, los de ahora y los que vengan.
 
 - Pocas cosas en pantalla y ninguna de adorno: el paisaje, el personaje y lo que se maneja.
-- Todo lo que sale en una escena viene de **la misma ilustración**, recortada en láminas (`src/minijuegos/barrigon/arte/`).
+- **Cada minijuego, en su lugar.** El barrigón, en la pradera; la petanca, en un parque de barrio español: pista de tierra con
+  tablas, plátanos de sombra, bancos verdes, farola de fundición, bloques con toldos y vecinos mirando.
+- Todo lo que sale en una escena viene de **la misma ilustración**, recortada en láminas (carpeta `arte/` de cada minijuego).
   Mezclar dibujos de distinto origen es lo que hacía que no convenciera.
 - Tinta marrón sobre papel crema, teja para lo principal y dorado para lo que destaca. Los colores están en
   `src/estilos.css` y los minijuegos usan los mismos.
 - **La interfaz también está pintada.** Papel para lo que se lee, tablones de madera para los encabezados y tablas de
   color para los botones. Son láminas de `src/arte/`, sacadas de la madera y el grano de la misma ilustración, con la
   sombra ya pintada: nada de rectángulos lisos ni sombras de sistema. Un minijuego nuevo usa las clases `retal` y `etiqueta`.
+- **Las partidas comparten tablero** (`src/nucleo/escena.ts`): marcador, tiradas, barras, lecturas, globo y ayuda.
 - **En la portada, solo el paisaje y el título.** Los personajes salen en su juego y en el resultado de su partida.
 - Una sola letra, Playpen Sans (licencia libre, en `src/arte/letra/`), también dentro de los juegos.
 - Las preguntas y avisos son de la app, en papel o madera; nunca las ventanas del navegador.
