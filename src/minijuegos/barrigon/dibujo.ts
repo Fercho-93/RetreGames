@@ -145,7 +145,6 @@ function cabeza(c: C, x: number, y: number, cara: Cara): void {
   forma(c, '#f09a7c', () => c.ellipse(x, y + 8, 7, 6, 0, 0, Math.PI * 2), 3);
   c.beginPath();
   c.fillStyle = TINTA;
-  c.fillStyle = TINTA;
   if (cara === 'dolor' || cara === 'susto') { c.ellipse(x, y + 26, 7, 6, 0, 0, Math.PI * 2); c.fill(); }
   else { c.arc(x, y + 18, 10, 0.2, Math.PI - 0.2); c.stroke(); }
   forma(c, '#5b3a29', () => {
