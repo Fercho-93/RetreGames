@@ -276,13 +276,18 @@ export const sonidos = {
     tono('sawtooth', 105, 92, 0.22, 0.09 * tension, 0.01);
   },
   silbido: (segundos: number, tension: number) => ruido('bandpass', 1500, 650, segundos, 0.16 * tension, 0.04, 3, segundos * 0.35),
-  /** Palmada en la barriga: chasquido de piel y masa que retumba. */
+  /** Palmada en la carne: chasquido de piel y masa que retumba. */
   carne: (fuerza: number) => {
     ruido('lowpass', 2600, 160, 0.13, 0.35 + 0.6 * fuerza);
     tono('sine', 135, 42, 0.32, 0.45 + 0.4 * fuerza);
     tono('sine', 88, 60, 0.3, 0.14, 0.12);
   },
-  ventosa: () => { tono('sine', 190, 60, 0.2, 0.4); tono('sine', 700, 240, 0.07, 0.15, 0.02); },
+  /** Flecha que entra en la paja, y el astil que queda temblando. Desde lejos llega más tarde. */
+  clavar: (fuerza: number, tarda: number) => {
+    ruido('lowpass', 1500, 220, 0.09, 0.5 + 0.5 * fuerza, tarda, 0.8);
+    tono('sine', 165, 72, 0.13, 0.35 + 0.3 * fuerza, tarda);
+    tono('triangle', 92, 88, 0.32, 0.12 * fuerza, tarda + 0.02);
+  },
   /** Golpe seco contra el suelo. */
   seco: () => { ruido('bandpass', 1900, 700, 0.06, 0.8, 0, 2); tono('triangle', 340, 160, 0.09, 0.3); },
   fallo: () => tono('sine', 420, 110, 0.4, 0.12, 0.18),

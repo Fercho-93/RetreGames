@@ -13,16 +13,16 @@ async function cargar(): Promise<void> {
 
 export const arcoJuego: Minijuego = {
   id: 'arco',
-  version: 1,
+  version: 2,
   nombre: 'Tiro con Arco',
   categoria: 'Puntería',
-  resumen: 'Clávale un desatascador en el ombligo.',
+  resumen: 'Tres flechas a una diana de paja, a treinta, cuarenta o cincuenta metros.',
   instrucciones: [
-    'Apunta: arrastra el dedo por la pantalla. Lo que marques se queda puesto.',
-    'Altura: a la izquierda. Agachado tiembla menos el pulso; de pie, el tiro sale más recto.',
-    'Fuerza: tira de la barra de la derecha y suelta para disparar. A tope vuela más tensa, pero tiembla más.',
-    'El viento arrastra la flecha, y más si va alta o lenta.',
-    'La primera flecha es de prueba. Luego tiras tres y cuenta la mejor. En el centro del ombligo, 150.',
+    'Apunta: arrastra por la pantalla. La mira es hacia donde miras por encima de la punta. Cerca, la flecha da más arriba; lejos, más abajo.',
+    'Fuerza: tira de la barra de la derecha y suelta. A más fuerza, menos caída y peor pulso.',
+    'El brazo tarda un segundo en asentarse, y a los pocos segundos se cansa.',
+    'El viento se lleva la flecha, sobre todo si va lenta.',
+    'Una flecha de prueba y tres que cuentan: vale la mejor. Cada anillo son cien puntos, y el centro, 1100.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,
   preparar: () => (cargando ??= cargar().catch(e => { cargando = null; throw e; })),

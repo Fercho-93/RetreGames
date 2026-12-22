@@ -1,162 +1,177 @@
 import { crearAzar } from '../../nucleo/azar.ts';
 
 // Reglas puras y deterministas: con la semilla y las jugadas se recalculan los puntos en cualquier sitio.
-// Metros, segundos y grados. x: derecha · y: arriba · z: hacia el fondo, con el arco en 0.
+// Metros, segundos, kilos y grados. x: derecha · y: arriba · z: hacia la diana, con el arco en 0.
 
 export interface Punto { x: number; y: number; z: number }
 /** `p`: la punta. `d`: hacia dónde apunta la flecha, que no siempre es hacia donde va. */
 export interface Estado { p: Punto; v: Punto; d: Punto }
 /** Lo que toca en un reto: es igual para todos y en todas sus tiradas. */
 export interface Condiciones { distancia: number; viento: number }
-export type Donde = 'ombligo' | 'barriga' | 'cuerpo' | 'cara' | 'suelo';
-export interface Vuelo { camino: Estado[]; donde: Donde; puntos: number; dx: number; dy: number }
+export type Donde = 'diana' | 'paja' | 'madera' | 'suelo';
+/** `dx` y `dy`: del centro de la diana al del astil, sobre el papel. `cruza`: el paso en que llega al plano de la diana, o −1. */
+export interface Vuelo { camino: Estado[]; donde: Donde; puntos: number; dx: number; dy: number; cruza: number }
 
-/** Lo que queda de un tiro, en enteros: giro y alza en centésimas de grado, tensión en milésimas, aguante en ms y altura en cm. */
-export type Jugada = [giro: number, alza: number, tension: number, aguante: number, altura: number];
+/** Lo que queda de un tiro, en enteros: giro e inclinación en centésimas de grado, tensión en milésimas y aguante en ms. */
+export type Jugada = [giro: number, alza: number, tension: number, aguante: number];
 
 /** Las que cuentan. Antes hay una de prueba, que no se anota. */
 export const TIRADAS = 3;
-/** El ombligo va de 100 en el borde a 150 en el mismo centro. */
-export const PUNTOS_OMBLIGO = 100, PUNTOS_MAXIMOS = 150;
-/** Por debajo de esta tensión la flecha no sale. */
-export const TENSION_MINIMA = 0.28;
-export const GIRO_MAXIMO = 14, ALZA_MINIMA = -3, ALZA_MAXIMA = 35;
-/** Del arco al suelo: rodilla en tierra o de pie, bien estirado. */
-export const ALTURA_MINIMA = 1.3, ALTURA_MAXIMA = 1.9;
-
 export const PASO = 1 / 240;
 export const GRAVEDAD = 9.81;
-/** Una flecha con ventosa pesa: sale a 54 km/h y la curva se aprecia. */
-export const VELOCIDAD = 15;
-export const RECORRIDO = 0.4;
-/** La cuerda empuja como un muelle: un cuarto de oscilación, 42 ms. */
+
+/** Arco de madera de iniciación, de unas 24 libras: guarda 27 J y le da a la flecha 20. */
+export const VELOCIDAD = 42;
+/** De la empuñadura a la cuerda en reposo, y lo que se abre de ahí a la cara. */
+export const CUERDA = 0.18, RECORRIDO = 0.52;
+/** La cuerda empuja como un muelle: un cuarto de oscilación, 19 ms. */
 export const SUELTA = ((Math.PI / 2) * RECORRIDO) / VELOCIDAD;
-export const LARGO = 0.8;
-/** De la empuñadura a la cuerda en reposo. */
-export const CUERDA = 0.12;
+/** Altura de la flecha en el arco. */
+export const ALTURA = 1.5;
+/** Por debajo de esta tensión la flecha no sale. */
+export const TENSION_MINIMA = 0.4;
+/** Con el peor viento basta con grado y medio de giro. */
+export const GIRO_MAXIMO = 3, ALZA_MINIMA = -2, ALZA_MAXIMA = 20;
 
-/** Freno por metro: de punta el aire apenas nota la flecha; de lado, las plumas la empujan más. */
-const FRENO = 0.006, FRENO_LADO = 0.02;
-/** El viento se mide a 1,6 m. Pegado al suelo lo frena la hierba; arriba sopla más. */
-const ALTURA_VIENTO = 1.6, ROCE = 0.2;
-export const vientoA = (y: number, viento: number) => viento * (Math.max(0.05, y) / ALTURA_VIENTO) ** ROCE;
-/** Las plumas la enderezan como a una veleta, con un cabeceo que se apaga. */
-const VELETA = 22, AMORTIGUA = 14;
+export interface Flecha { masa: number; largo: number; radio: number; inercia: number; freno: number; empuje: number; endereza: number }
+/**
+ * Cedro de 5/16 con plumas naturales. Los tres coeficientes, medidos en túnel de viento y referidos a la sección del astil:
+ * freno de una flecha de madera con pluma (Sawada, 2012), y empuje de lado y enderezado por radián (Ortiz, 2020).
+ */
+export const FLECHA: Flecha = { masa: 0.023, largo: 0.75, radio: 0.004, inercia: 0.126 * 0.023 * 0.75 ** 2, freno: 3.5, empuje: 62.1, endereza: 33.9 };
+/** El peso va delante, por la punta: el centro de gravedad queda a esta distancia de ella. */
+const DELANTE = 0.38 * FLECHA.largo;
 
-/** El ombligo es el centro de la diana. */
-export const BARRIGA = { y: 1.634, radio: 0.58 };
-export const DIANA = 0.4;
-export const OMBLIGO = 0.07;
+/** El viento se mide a dos metros. Sobre hierba crece con el logaritmo de la altura. */
+const ALTURA_VIENTO = 2, HIERBA = 0.01;
+export const vientoA = (y: number, viento: number) => viento * Math.log(Math.max(0.02, y) / HIERBA) / Math.log(ALTURA_VIENTO / HIERBA);
 
-/** Puntos de la ilustración por metro, y dónde caen el ombligo y los pies en ella. */
-export const ILUSTRACION = { metro: 178, x: 373, pies: 853 };
-const aMetros = (x: number, y: number) => ({ x: (x - ILUSTRACION.x) / ILUSTRACION.metro, y: (ILUSTRACION.pies - y) / ILUSTRACION.metro });
-/** Lo que ocupa el cuerpo aparte de la barriga: tramos redondeados, en puntos de la ilustración. */
-const CUERPO = ([
-  [310, 470, 425, 470, 42], [265, 480, 232, 520, 22], [232, 520, 265, 580, 18], [470, 480, 500, 500, 24], [500, 500, 482, 585, 18],
-  [320, 660, 410, 660, 50], [300, 710, 245, 835, 28], [400, 710, 400, 835, 26],
-] as const).map(([ax, ay, bx, by, r]) => ({ a: aMetros(ax, ay), b: aMetros(bx, by), r: r / ILUSTRACION.metro }));
-const TRIPA = { ...aMetros(373, 550), r: 104 / ILUSTRACION.metro }, CARA = { ...aMetros(353, 385), r: 0.27 };
-
-function toca(x: number, y: number): boolean {
-  return CUERPO.some(({ a, b, r }) => {
-    const lx = b.x - a.x, ly = b.y - a.y, f = Math.max(0, Math.min(1, ((x - a.x) * lx + (y - a.y) * ly) / (lx * lx + ly * ly)));
-    return Math.hypot(x - a.x - lx * f, y - a.y - ly * f) < r;
-  });
+/** Diana de reglamento: papel de 122 cm con diez anillos, centro a 1,30 m y echada 12 grados hacia atrás, sobre un disco de paja. */
+export const DIANA = { y: 1.3, radio: 0.61, anillo: 0.061, paja: 0.68, inclina: 12 * Math.PI / 180 };
+/** Dónde está la pata delantera del caballete a cada altura, y su medio grueso. */
+export const pata = (y: number) => 0.62 - 0.27 * y, PATA = 0.03;
+/** Cada anillo son cien puntos y dentro se afina de uno en uno: 870 es un ocho a punto de ser nueve. */
+export const PUNTOS_MAXIMOS = 1100;
+/** Manda el borde del astil más cercano al centro: así, la flecha que toca la raya se lleva el anillo mejor, como en el reglamento. */
+export function valorar(lejos: number): number {
+  const borde = Math.max(0, lejos - FLECHA.radio) / DIANA.anillo;
+  return borde > 10 ? 0 : Math.floor(PUNTOS_MAXIMOS - borde * 100 + 1e-9);
 }
-
-/** El punto que queda a `f` del camino entre dos. */
-const entre = (a: Punto, b: Punto, f: number): Punto => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f });
 
 const RAD = Math.PI / 180;
 export const direccion = (giro: number, alza: number): Punto => ({
   x: Math.sin(giro * RAD) * Math.cos(alza * RAD), y: Math.sin(alza * RAD), z: Math.cos(giro * RAD) * Math.cos(alza * RAD),
 });
 
-/** Pulso de verdad: el brazo deriva despacio, respira y, si aguantas mucho, tiembla. Más con el arco a tope; menos agachado. */
-export function pulso(s: number, tension: number, altura: number): { giro: number; alza: number } {
-  const firme = 1 - 0.4 * (ALTURA_MAXIMA - altura) / (ALTURA_MAXIMA - ALTURA_MINIMA);
-  const deriva = (0.06 + 0.32 * tension ** 2) * firme, cansancio = (0.02 + 0.15 * Math.min(1, Math.max(0, s - 3.5 + 1.5 * tension) / 3)) * firme;
+/** El ojo queda 11,5 cm por encima de la flecha: la cuerda se abre hasta debajo de la barbilla. */
+const OJO = 0.115;
+/** Dónde corta el plano de la diana la línea que va del ojo a la punta con el arco abierto: ahí se apunta, y no es donde da. */
+export function mira(giro: number, alza: number, distancia: number): Punto {
+  const d = direccion(giro, alza), abre = CUERDA + RECORRIDO, k = (distancia + d.z * abre) / (d.z * FLECHA.largo);
+  return { x: d.x * (FLECHA.largo * k - abre), y: ALTURA - d.y * abre + OJO + (d.y * FLECHA.largo - OJO) * k, z: distancia };
+}
+
+/**
+ * El tirón sacude el arco, el brazo se asienta en un segundo, deriva despacio y acaba cansándose. Cerca del tope tiembla.
+ * La mano de la cuerda tampoco está quieta: cede o tira medio punto, y con poca fuerza eso pesa más en la caída.
+ */
+export function pulso(s: number, tension: number): { giro: number; alza: number; fuerza: number } {
+  const asienta = 1 + 1.5 * Math.exp(-s / 0.5), cansa = Math.max(0, Math.min(1, (s - 6 + 2.5 * tension) / 3));
+  const sacude = 0.7 * tension * Math.exp(-s / 0.28), deriva = (0.03 + 0.2 * tension ** 4) * asienta, temblor = 0.1 * tension ** 6 + 0.12 * tension * cansa;
   return {
-    giro: deriva * (Math.sin(s * 1.9) * 0.6 + Math.sin(s * 3.1 + 1) * 0.4) + cansancio * tension * Math.sin(s * 47) * Math.sin(s * 5.3),
-    alza: deriva * (Math.sin(s * 1.5 + 2) * 0.7 + Math.sin(s * 3.7) * 0.3) + cansancio * tension * Math.sin(s * 53 + 1) * Math.sin(s * 4.1),
+    giro: deriva * (Math.sin(s * 1.9) * 0.6 + Math.sin(s * 3.1 + 1) * 0.4) + temblor * Math.sin(s * 57) * Math.cos(s * 5.3) + sacude * Math.sin(s * 41 + 2),
+    alza: deriva * (Math.sin(s * 1.5 + 2) * 0.7 + Math.sin(s * 3.7) * 0.3) + temblor * Math.sin(s * 53 + 1) * Math.cos(s * 4.1) + sacude * Math.cos(s * 37),
+    fuerza: 0.006 * asienta * (Math.sin(s * 2.3 + 0.5) * 0.6 + Math.sin(s * 4.3) * 0.4) - 0.012 * cansa,
   };
 }
 
-export function volar(giro: number, alza: number, tension: number, altura: number, { distancia, viento }: Condiciones): Vuelo {
-  const d = direccion(giro, alza), k = tension * VELOCIDAD, sale = LARGO - CUERDA;
-  let e: Estado = { p: { x: d.x * sale, y: altura + d.y * sale, z: d.z * sale }, v: { x: d.x * k, y: d.y * k, z: d.z * k }, d };
-  let w = { x: 0, y: 0 };
-  const camino = [e];
-  for (let i = 0; i < 5 / PASO; i++) {
-    const { p, v } = e, sopla = vientoA(p.y, viento), ux = v.x - sopla, rapidez = Math.hypot(ux, v.y, v.z);
-    const nv = {
-      x: v.x - FRENO_LADO * rapidez * ux * PASO,
-      y: v.y - (GRAVEDAD + FRENO * rapidez * v.y) * PASO,
-      z: v.z - FRENO * rapidez * v.z * PASO,
-    };
-    // La punta busca el aire que le viene de frente: cae con la curva y se tuerce contra el viento (la mitad,
-    // para que no parezca que vuela de lado).
-    w = {
-      x: w.x + ((((v.x - sopla / 2) / rapidez - e.d.x) * VELETA ** 2) - 2 * AMORTIGUA * w.x) * PASO,
-      y: w.y + (((v.y / rapidez - e.d.y) * VELETA ** 2) - 2 * AMORTIGUA * w.y) * PASO,
-    };
-    const dx = e.d.x + w.x * PASO, dy = e.d.y + w.y * PASO;
-    const np = { x: p.x + (v.x + nv.x) / 2 * PASO, y: p.y + (v.y + nv.y) / 2 * PASO, z: p.z + (v.z + nv.z) / 2 * PASO };
-    e = { p: np, v: nv, d: { x: dx, y: dy, z: Math.sqrt(Math.max(0.01, 1 - dx * dx - dy * dy)) } };
-    camino.push(e);
+const mas = (a: Punto, b: Punto, k: number): Punto => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
+const por = (a: Punto, b: Punto) => a.x * b.x + a.y * b.y + a.z * b.z;
+const CERO: Punto = { x: 0, y: 0, z: 0 };
 
-    // En un paso avanza seis centímetros: el golpe se cuenta donde toca, no donde acaba el paso.
-    const x = np.x, hondo = np.z - distancia;
-    const fin = (falta: number, sobra: number, mira: (lejos: number) => [Donde, number?]): Vuelo => {
-      const q = falta > 0 ? entre(p, np, falta / (falta + sobra)) : np, dx = q.x, dy = q.y - BARRIGA.y, [donde, puntos = 0] = mira(Math.hypot(dx, dy));
-      camino[camino.length - 1] = { ...e, p: q };
-      return { camino, donde, puntos, dx, dy };
+/** `c`: centro de gravedad. `w`: lo que cambia `d` por segundo. */
+export interface Cuerpo { c: Punto; v: Punto; d: Punto; w: Punto }
+
+/** Una varilla en el aire: el freno va contra la corriente; el empuje y el enderezado, según lo que se cruce con ella. */
+function empujar({ c, v, d, w }: Cuerpo, aire: (y: number) => number, f: Flecha): Cuerpo {
+  const u = { ...v, x: v.x - aire(c.y) }, rapidez = Math.hypot(u.x, u.y, u.z), q = 0.6 * Math.PI * f.radio ** 2 * rapidez;
+  // Lo que `d` tiene de través en la corriente, y lo que la corriente tiene de través en la flecha.
+  const cruza = mas(d, u, -por(d, u) / rapidez ** 2), lado = mas(u, d, -por(u, d)), cola = f.endereza * f.largo / f.empuje;
+  const a = mas(mas({ x: 0, y: -GRAVEDAD, z: 0 }, u, -q * f.freno / f.masa), cruza, q * rapidez * f.empuje / f.masa);
+  const gira = mas(mas(mas(CERO, lado, q * f.endereza * f.largo / f.inercia), w, -q * f.empuje * cola ** 2 / f.inercia), d, -por(w, w));
+  return { c: v, v: a, d: w, w: gira };
+}
+const avanzar = (e: Cuerpo, k: Cuerpo, dt: number): Cuerpo => ({ c: mas(e.c, k.c, dt), v: mas(e.v, k.v, dt), d: mas(e.d, k.d, dt), w: mas(e.w, k.w, dt) });
+/** Un paso, por el punto medio. */
+export function mover(e: Cuerpo, dt: number, aire: (y: number) => number, f = FLECHA): Cuerpo {
+  const n = avanzar(e, empujar(avanzar(e, empujar(e, aire, f), dt / 2), aire, f), dt);
+  return { ...n, d: mas(CERO, n.d, 1 / Math.hypot(n.d.x, n.d.y, n.d.z)) };
+}
+
+/** Lo que le falta para el plano de la diana, y su altura sobre él desde el centro. */
+const falta = (p: Punto, distancia: number) => distancia + (p.y - DIANA.y) * Math.tan(DIANA.inclina) - p.z;
+const enPapel = (p: Punto) => (p.y - DIANA.y) / Math.cos(DIANA.inclina);
+
+export function volar(giro: number, alza: number, tension: number, { distancia, viento }: Condiciones, paso = PASO): Vuelo {
+  const d = direccion(giro, alza), aire = (y: number) => vientoA(y, viento);
+  let e: Cuerpo = { c: mas({ x: 0, y: ALTURA, z: 0 }, d, FLECHA.largo - CUERDA - DELANTE), v: mas(CERO, d, tension * VELOCIDAD), d, w: CERO }, cruza = -1;
+  const ver = ({ c, v, d }: Cuerpo): Estado => ({ p: mas(c, d, DELANTE), v, d }), camino = [ver(e)];
+  for (;;) {
+    e = mover(e, paso, aire);
+    const antes = camino.at(-1)!.p, ahora = ver(e), a = falta(antes, distancia), b = falta(ahora.p, distancia);
+    camino.push(ahora);
+    // En un paso avanza 17 cm: el golpe se cuenta donde toca, no donde acaba el paso.
+    const acabar = (f: number, donde: Donde): Vuelo => {
+      const p = mas(antes, mas(ahora.p, antes, -1), f), dx = p.x, dy = enPapel(p);
+      camino[camino.length - 1] = { ...ahora, p };
+      return { camino, donde, puntos: donde === 'diana' ? valorar(Math.hypot(dx, dy)) : 0, dx, dy, cruza };
     };
-    if (np.y <= 0.02) return fin(p.y - 0.02, 0.02 - np.y, () => ['suelo']);
-    // Barriga redonda: el borde queda más al fondo que el ombligo.
-    const dentro = (q: Punto) => q.z - distancia - 0.3 * (1 - Math.sqrt(Math.max(0, 1 - ((q.x - TRIPA.x) ** 2 + (q.y - TRIPA.y) ** 2) / TRIPA.r ** 2)));
-    if (Math.hypot(x - TRIPA.x, np.y - TRIPA.y) < TRIPA.r && hondo < 0.5 && dentro(np) >= 0) return fin(-dentro(p), dentro(np), lejos => {
-      if (lejos <= OMBLIGO) return ['ombligo', PUNTOS_MAXIMOS - Math.round((PUNTOS_MAXIMOS - PUNTOS_OMBLIGO) * lejos / OMBLIGO)];
-      return lejos <= DIANA ? ['barriga', Math.max(10, Math.round(100 * (1 - lejos / DIANA)))] : ['cuerpo'];
-    });
-    if (hondo >= 0.2 && hondo < 0.45) {
-      const falta = distancia + 0.2 - p.z;
-      if (Math.hypot(x - CARA.x, np.y - CARA.y) < CARA.r) return fin(falta, hondo - 0.2, () => ['cara']);
-      if (toca(x, np.y)) return fin(falta, hondo - 0.2, () => ['cuerpo']);
+    if (cruza < 0 && b <= 0) {
+      const f = a / (a - b), q = mas(antes, mas(ahora.p, antes, -1), f), y = enPapel(q), lejos = Math.hypot(q.x, y);
+      cruza = camino.length - 1;
+      if (valorar(lejos)) return acabar(f, 'diana');
+      if (lejos <= DIANA.paja) return acabar(f, 'paja');
+      if (y < 0 && q.y > 0 && Math.abs(Math.abs(q.x) - pata(q.y)) < PATA + FLECHA.radio) return acabar(f, 'madera');
     }
+    if (ahora.p.y <= 0) return acabar(antes.y / (antes.y - ahora.p.y), 'suelo');
   }
-  return { camino, donde: 'suelo', puntos: 0, dx: 0, dy: 0 };
 }
 
 /** Las mismas en la prueba y en las tres tiradas: así se corrige, y gana la puntería. */
 export function crearCondiciones(semilla: number): Condiciones {
-  const azar = crearAzar(semilla), medios = (de: number, a: number) => de + Math.floor(azar() * ((a - de) * 2 + 1)) / 2;
-  return { distancia: medios(7.5, 12), viento: medios(1, 4) * (azar() < 0.5 ? -1 : 1) };
+  const azar = crearAzar(semilla), distancia = 30 + 10 * Math.floor(azar() * 3);
+  return { distancia, viento: (2 + Math.floor(azar() * 7)) / 2 * (azar() < 0.5 ? -1 : 1) };
 }
 
 /** Redondea y mete en los límites: ni el dibujo ni un enlace trucado pueden salirse de ellos. */
-export function anotar(giro: number, alza: number, tension: number, aguante: number, altura: number): Jugada {
+export function anotar(giro: number, alza: number, tension: number, aguante: number): Jugada {
   const entero = (n: number, a: number, b: number) => Math.max(a, Math.min(b, Math.round(Number(n) || 0)));
   return [
     entero(giro * 100, -GIRO_MAXIMO * 100, GIRO_MAXIMO * 100), entero(alza * 100, ALZA_MINIMA * 100, ALZA_MAXIMA * 100),
-    entero(tension * 1000, TENSION_MINIMA * 1000, 1000), entero(aguante * 1000, 0, 60_000), entero(altura * 100, ALTURA_MINIMA * 100, ALTURA_MAXIMA * 100),
+    entero(tension * 1000, TENSION_MINIMA * 1000, 1000), entero(aguante * 1000, 0, 60_000),
   ];
 }
 
 export function simular(condiciones: Condiciones, jugada: readonly number[]): Vuelo {
-  const [giro, alza, tension, aguante, altura] = anotar(jugada[0]! / 100, jugada[1]! / 100, jugada[2]! / 1000, jugada[3]! / 1000, jugada[4]! / 100);
-  const p = pulso(aguante / 1000, tension / 1000, altura / 100);
-  return volar(giro / 100 + p.giro, alza / 100 + p.alza, tension / 1000, altura / 100, condiciones);
+  const [giro, alza, tension, aguante] = anotar(jugada[0]! / 100, jugada[1]! / 100, jugada[2]! / 1000, jugada[3]! / 1000), p = pulso(aguante / 1000, tension / 1000);
+  return volar(giro / 100 + p.giro, alza / 100 + p.alza, tension / 1000 * (1 + p.fuerza), condiciones);
 }
 
-/** Por dónde ha pasado respecto al ombligo, o cuántos metros le han faltado para llegar. */
-export function desvio({ camino, donde, dx, dy }: Vuelo, distancia: number): { x: number; y: number; corta: number } {
+/** Por dónde ha pasado respecto al centro, sobre el plano del papel, o cuántos metros le han faltado para llegar. */
+export function desvio({ camino, donde, dx, dy, cruza }: Vuelo, distancia: number): { x: number; y: number; corta: number } {
   if (donde !== 'suelo') return { x: dx, y: dy, corta: 0 };
-  const i = camino.findIndex(e => e.p.z >= distancia);
-  if (i < 0) return { x: dx, y: dy, corta: distancia - camino.at(-1)!.p.z };
-  const a = camino[i - 1]!.p, b = camino[i]!.p, p = entre(a, b, (distancia - a.z) / (b.z - a.z));
-  return { x: p.x, y: p.y - BARRIGA.y, corta: 0 };
+  if (cruza < 0 || cruza === camino.length - 1) return { x: dx, y: dy, corta: Math.max(0.01, distancia - camino.at(-1)!.p.z) };
+  const a = camino[cruza - 1]!.p, b = camino[cruza]!.p, f = falta(a, distancia), p = mas(a, mas(b, a, -1), f / (f - falta(b, distancia)));
+  return { x: p.x, y: enPapel(p), corta: 0 };
+}
+
+/** Grados que faltan en el giro y en la inclinación, con la misma fuerza y el mismo pulso, para dar en el centro. Nada si no llega. */
+export function corregir(condiciones: Condiciones, [giro, alza, ...resto]: Jugada): { giro: number; alza: number } | null {
+  const pasa = (g: number, a: number) => desvio(simular(condiciones, [giro + g, alza + a, ...resto]), condiciones.distancia), { x, y, corta } = pasa(0, 0);
+  if (corta) return null;
+  // Se tantea sin salirse de los límites del mando.
+  const g = giro > 0 ? -10 : 10, a = alza > ALZA_MAXIMA * 100 - 10 ? -10 : 10;
+  return { giro: -x * g / 100 / (pasa(g, 0).x - x), alza: -y * a / 100 / (pasa(0, a).y - y) };
 }
 
 /** Vale la mejor tirada. */

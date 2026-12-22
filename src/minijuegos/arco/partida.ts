@@ -1,116 +1,113 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
 import {
-  CORAL, TINTA, animar, arrastrar, calma, coma, crear, elegir, lado, laminas, largo, limitar, mezclar, montarEscena, montarTablero, papel, poner, redondo,
+  CORAL, TINTA, animar, arrastrar, calma, coma, crear, lado, laminas, largo, limitar, mezclar, montarEscena, montarTablero, papel, poner, redondo,
 } from '../../nucleo/escena.ts';
 import { sonidos } from '../../nucleo/sonido.ts';
 import urlArco from './arte/arco.webp';
-import urlBarrigon from './arte/barrigon.webp';
-import urlCaras from './arte/caras.webp';
+import urlDiana from './arte/diana.webp';
 import urlPaisaje from './arte/paisaje.webp';
 import urlPalo from '../../arte/palo.webp';
 import urlPluma from './arte/pluma.webp';
-import urlVentosa from './arte/ventosa.webp';
-import urlViento from './arte/viento.webp';
-import { Barrigon, type Gesto } from './barrigon.ts';
-import { ATRAS, Pintor, encuadrar, type Vista, type Zoom } from './pintor.ts';
-import './estilo.css';
+import urlPunta from './arte/punta.webp';
 import {
-  ALTURA_MAXIMA, ALTURA_MINIMA, ALZA_MAXIMA, ALZA_MINIMA, BARRIGA, CUERDA, GIRO_MAXIMO, ILUSTRACION, LARGO, PASO, RECORRIDO, SUELTA,
-  TENSION_MINIMA, TIRADAS, VELOCIDAD, anotar, crearCondiciones, desvio, direccion, pulso, simular, volar, type Donde, type Jugada, type Punto, type Vuelo,
+  ALTURA, ALZA_MAXIMA, ALZA_MINIMA, CUERDA, DIANA, FLECHA, GIRO_MAXIMO, PASO, RECORRIDO, SUELTA, TENSION_MINIMA, TIRADAS, VELOCIDAD,
+  anotar, corregir, crearCondiciones, desvio, direccion, mira, pulso, simular, type Donde, type Jugada, type Punto, type Vuelo,
 } from './reglas.ts';
 
-// Tres mandos sueltos: la escena apunta, la izquierda sube y baja el arco, y la barra de la derecha tensa y dispara.
-// Lo que se pone se queda puesto. La cámara no corta y el tiempo no se frena.
+// Dos mandos sueltos: la escena apunta y la barra de la derecha tensa y dispara. Lo que se apunta se queda puesto.
 
-/** Grados que gira la puntería por punto de dedo, y lo que quedan los ojos por encima del arco. */
-const GRADOS = 0.05, OJOS = 0.29;
-/** Puntos de dedo, como poco, para tensar del todo: en pantallas bajas el carril mide la mitad y no dejaría afinar. */
-const TIRON = 190;
-
-const FRASES: Record<Donde | 'centro', string[]> = {
-  ombligo: ['¡Mi ombligo!', '¡Hasta el fondo!', '¡Eso no es un timbre!'],
-  centro: ['¡Uf, la cena!', '¡Casi me la desatascas!', '¡Qué puntería, bribón!'],
-  barriga: ['¡Ay, el michelín!', '¡Cosquillas!', '¡Que rebota!'],
-  cuerpo: ['¡Eso no cuenta!', '¡Fuera de la diana!'],
-  cara: ['¡En la cara no!', '¡Mi bigote!'],
-  suelo: ['¡Ja, ja, ja!', '¡Regando el césped!', 'Aquí te espero.'],
-};
+/** Grados que gira la puntería por punto de dedo: la mira va con él, casi uno a uno. */
+const GRADOS = 1 / 80;
+/** Puntos de dedo para tensar del todo, si caben: más que el carril, para afinar de uno en uno por ciento. */
+const TIRON = 240;
+/** Lo que tarda el dedo en despegarse, en ms: lo que ruede entretanto no cuenta. */
+const DESPEGA = 60;
 
 type Estado = 'lista' | 'tensa' | 'suelta' | 'vuela' | 'golpe';
-interface Clavada { p: Punto; d: Punto; t: number; enCuerpo: boolean }
+/** `hondo`: lo que ha entrado, según la energía con la que llega. */
+interface Clavada { p: Punto; d: Punto; t: number; hondo: number; donde: Donde }
 
 const suma = (p: Punto, d: Punto, k: number): Punto => ({ x: p.x + d.x * k, y: p.y + d.y * k, z: p.z + d.z * k });
 
+/** El valor que marcaba el dedo justo antes de despegarse. Si en ese rato ha cambiado mucho es que era adrede. */
+function firme(tope: number) {
+  let rastro: [number, number][] = [];
+  return {
+    empezar(v: number): void { rastro = [[-Infinity, v]]; },
+    llevar(v: number): void { rastro.push([performance.now(), v]); },
+    acabar(v: number): number {
+      const limite = performance.now() - DESPEGA, antes = rastro.filter(([t]) => t <= limite).at(-1)?.[1] ?? v;
+      return Math.abs(antes - v) <= tope ? antes : v;
+    },
+  };
+}
+
 // ---- Lo que pesa se carga una vez y sirve para todas las partidas ----
 
-/** Abajo, el cuadro, que pinta la tarjeta gráfica; encima irán el arco y las flechas. */
-const cuadro = document.createElement('canvas'), gordo = new Barrigon();
-let arte: Record<'arco' | 'palo' | 'ventosa' | 'pluma' | 'barrigon', HTMLImageElement>, pintor: Pintor | null = null;
+let arte: Record<'paisaje' | 'diana' | 'arco' | 'palo' | 'pluma' | 'punta', HTMLImageElement> | null = null;
 
 export async function montar(): Promise<void> {
-  if (pintor) return;
+  if (arte) return;
   await montarEscena();
-  const [paisaje, aire, barrigon, caras, arco, palo, ventosa, pluma] = await laminas(
-    urlPaisaje, urlViento, urlBarrigon, urlCaras, urlArco, urlPalo, urlVentosa, urlPluma,
-  ) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
-  arte = { arco, palo, ventosa, pluma, barrigon };
-  pintor = new Pintor(cuadro, gordo, [paisaje, aire, barrigon, caras]);
+  const [paisaje, diana, arco, palo, pluma, punta] = await laminas(urlPaisaje, urlDiana, urlArco, urlPalo, urlPluma, urlPunta);
+  arte = { paisaje: paisaje!, diana: diana!, arco: arco!, palo: palo!, pluma: pluma!, punta: punta! };
+}
+
+// ---- Encuadre ----
+
+/** El paisaje mide 720 × 1280, con el horizonte a 520, y se mira desde 80 cm por detrás del arco y 29 por encima. */
+const ANCHO = 720, ALTO = 1280, HORIZONTE = 520, CENTRO = 373, ATRAS = 0.8, OJO = ALTURA + 0.29;
+/** La diana, en su lámina: puntos por metro y dónde caen su eje y el suelo. */
+const LAMINA = { metro: 760, x: 653, suelo: 1600 };
+
+function encuadrar(w: number, h: number) {
+  const s = Math.max(w / 2 / (ANCHO - CENTRO), h / ALTO), y0 = (h - ALTO * s) * 0.4, horizonte = y0 + HORIZONTE * s;
+  // El fondo se acerca, como con teleobjetivo: si no, a 50 m la diana mediría 25 puntos. Todo pasa por la misma cuenta.
+  const escala = (z: number) => 1958 * s * (ATRAS / Math.max(0.06, z + ATRAS)) ** 0.64;
+  return { w, h, s, x0: w / 2 - CENTRO * s, y0, escala, P: (p: Punto): [number, number] => { const e = escala(p.z); return [w / 2 + p.x * e, horizonte + (OJO - p.y) * e]; } };
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
-  const condiciones = crearCondiciones(op.semilla), { distancia: lejos } = condiciones, jugadas: Jugada[] = [], { marca } = op;
-  const tablero = montarTablero(caja, 'barrigon', urlPaisaje, op, TIRADAS, ['Inclinación', 'Giro']);
-  const { raiz, columna, datos, punteria, lecturas: [verAlza, verGiro], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
-  columna.prepend(cuadro, lienzo);
-  const c = lienzo.getContext('2d')!;
-  const metros = crear('', datos, 'span'), veleta = crear('veleta', datos, 'span'), aire = crear('', datos, 'span');
-  const mandoAltura = tablero.mando('altura izquierda', 'Altura'), mandoFuerza = tablero.mando('fuerza', 'Fuerza'), velocidad = crear('velocidad', mandoFuerza.zona);
+  const condiciones = crearCondiciones(op.semilla), { distancia: lejos, viento } = condiciones, jugadas: Jugada[] = [], { paisaje, diana, arco: madera, palo, pluma: plumas, punta: acero } = arte!;
+  const tablero = montarTablero(caja, 'arco', urlPaisaje, op, TIRADAS, ['Inclinación', 'Giro']);
+  const { raiz, columna, datos, punteria, lecturas: [verAlza, verGiro], premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
+  columna.prepend(lienzo);
+  const c = lienzo.getContext('2d')!, mando = tablero.mando('fuerza', 'Fuerza'), velocidad = crear('velocidad', mando.zona);
+  crear('', datos, 'span').textContent = `${lejos} m`;
+  crear('veleta', datos, 'span').style.transform = viento < 0 ? 'scaleX(-1)' : '';
+  crear('', datos, 'span').textContent = `${coma(Math.abs(viento))} m/s`;
 
-  let vista: Vista, ppp = 1;
+  // «antes 0,44° dcha.» no cabe en la mitad de la columna.
+  punteria.style.width = 'max-content';
 
+  let vista: ReturnType<typeof encuadrar>, ppp = 1;
   function medir(): void {
     const talla = tablero.medir();
     if (!talla) return;
-    const { w, h } = talla;
-    vista = encuadrar(w, h);
+    vista = encuadrar(talla.w, talla.h);
     ppp = Math.min(2.5, devicePixelRatio || 1);
-    for (const l of [cuadro, lienzo]) { l.width = Math.round(w * ppp); l.height = Math.round(h * ppp); }
+    lienzo.width = Math.round(talla.w * ppp); lienzo.height = Math.round(talla.h * ppp);
   }
-
-  const P = (p: Punto): [number, number] => vista.P(p);
+  const P = (p: Punto) => vista.P(p);
 
   // ---- Estado de la partida ----
 
   let estado: Estado = 'lista', t = 0, reloj = 0, tiro = 0;
   /** La mejor tirada hasta ahora. */
   let puntos = 0;
-  /** Lo que marcan los mandos; `tension`, `giro`, `alza` y `altura` van detrás con suavidad. */
-  const quiere = { giro: 0, alza: 4, altura: 1.6, tension: 0 };
-  let tension = 0, { giro, alza, altura } = quiere, aguante = 0, crujido = 0, llega = 0;
-  let vuelo: Vuelo | null = null, cima = 0, ficha = 0, aviso = '', estela = 0, clavadas: Clavada[] = [];
-  let zoom = 0, sacudida = 0, vibra = 9, fuerzaSuelta = 0;
-  let gesto: Gesto = 'normal', apuntado = false;
-  let viento = 0, soplo = 0;
+  /** Lo que marca cada mando. La `tension` va detrás: un brazo no abre el arco de golpe. */
+  const quiere = { giro: 0, alza: 6, tension: 0 };
+  let tension = 0, aguante = 0, crujido = 0, llega = 0;
+  let vuelo: Vuelo | null = null, ficha = 0, aviso: string[] = [], estela = 0, clavadas: Clavada[] = [];
+  let zoom = 0, arrima = 0, vibra = 9, fuerzaSuelta = 0, apuntado = false;
 
   function pasar(e: Estado): void { estado = e; t = 0; }
 
-  function rotular(): void {
-    const { viento: v } = condiciones;
-    tablero.rotular(tiro, puntos);
-    metros.textContent = `${coma(lejos)} m`;
-    aire.textContent = `${coma(Math.abs(v))} m/s`;
-    veleta.style.transform = v < 0 ? 'scaleX(-1)' : '';
-  }
-
   function cargar(): void {
-    tension = quiere.tension = 0;
-    gesto = 'normal';
-    globo.classList.toggle('ver', tiro === 1);
-    if (tiro === 1) globo.textContent = '¡Ahora sí que cuenta!';
+    tension = quiere.tension = llega = 0;
     premio.classList.remove('ver');
-    llega = 0;
     pasar('lista');
-    rotular();
+    tablero.rotular(tiro, puntos);
   }
 
   function siguiente(): void {
@@ -133,75 +130,59 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   function soltar(): void {
     // Cuenta lo que marca el dedo, aunque el arco aún venga detrás: un tirón rápido vale lo mismo que uno lento.
     if (quiere.tension < TENSION_MINIMA) { aflojar(); return; }
-    tension = quiere.tension;
+    tension = fuerzaSuelta = quiere.tension;
     // Se tira con la jugada ya redondeada: así el recálculo da exactamente lo mismo.
-    const jugada = anotar(quiere.giro, quiere.alza, tension, aguante, quiere.altura), p = pulso(jugada[3] / 1000, jugada[2] / 1000, jugada[4] / 100);
-    giro = quiere.giro + p.giro;
-    alza = quiere.alza + p.alza;
-    altura = quiere.altura;
+    const jugada = anotar(quiere.giro, quiere.alza, tension, aguante);
     vuelo = simular(condiciones, jugada);
     if (tiro) {
       jugadas.push(jugada);
       op.alAvanzar({ puntos: Math.max(puntos, vuelo.puntos), jugadas: [...jugadas] });
     }
-    globo.classList.remove('ver');
+    aviso = explicar(jugada);
     estela = 1;
-    fuerzaSuelta = tension;
-    cima = Math.max(...vuelo.camino.map(e => e.p.y));
     columna.classList.add('repite');
-    mandoFuerza.previo.style.top = `${tension * 100}%`;
-    mandoAltura.previo.style.top = arribaDe(quiere.altura);
-    verAlza.antes.textContent = `antes ${coma(quiere.alza, 1)}°`;
-    verGiro.antes.textContent = `antes ${coma(Math.abs(quiere.giro), 1)}°${lado(quiere.giro)}`;
+    mando.previo.style.top = `${tension * 100}%`;
+    verAlza.antes.textContent = `antes ${coma(quiere.alza, 2)}°`;
+    verGiro.antes.textContent = `antes ${coma(Math.abs(quiere.giro), 2)}°${lado(quiere.giro)}`;
     sonidos.disparo(tension);
     sonidos.silbido(vuelo.camino.length * PASO, tension);
-    gesto = 'susto';
-    gordo.asustar();
     pasar('suelta');
   }
 
-  /** Cuánto y hacia dónde ha fallado, para saber qué mando tocar. */
-  function explicar(): string {
-    // En el ombligo cada centímetro son siete puntos: también se dice hacia dónde queda el centro.
-    const { x, y, corta } = desvio(vuelo!, lejos), desde = vuelo!.donde === 'ombligo' ? 0.015 : 0.03;
-    if (corta) return `Se queda corta por ${largo(corta)}`;
-    const alta = Math.abs(y) >= desde ? `${largo(y)} ${y > 0 ? 'alta' : 'baja'}` : '', ladeada = Math.abs(x) >= desde ? `${largo(x)} a la ${x > 0 ? 'derecha' : 'izquierda'}` : '';
-    return [alta, ladeada].filter(Boolean).join(' · ') || '¡En todo el ombligo!';
+  /** Cuánto y hacia dónde ha fallado, y cuánto hay que mover cada mando. */
+  function explicar(jugada: Jugada): string[] {
+    const { x, y, corta } = desvio(vuelo!, lejos), falta = corregir(condiciones, jugada);
+    if (!falta) return [`Se queda corta por ${largo(corta)}`, 'Más fuerza, o más arriba'];
+    const junta = (l: string[], nada: string) => l.filter(Boolean).join(' · ') || nada, alza = redondo(falta.alza, 50), giro = redondo(falta.giro, 50);
+    return [
+      junta([Math.abs(y) >= 0.005 ? `${largo(y)} ${y > 0 ? 'alta' : 'baja'}` : '', Math.abs(x) >= 0.005 ? `${largo(x)} a la ${x > 0 ? 'derecha' : 'izquierda'}` : ''], 'En el mismo centro'),
+      junta([alza ? `${alza > 0 ? 'Sube' : 'Baja'} ${coma(Math.abs(alza), 2)}°` : '', giro ? `gira ${coma(Math.abs(giro), 2)}°${lado(giro)}` : ''], 'No toques nada'),
+    ];
   }
 
   function impactar(): void {
-    const { camino, donde, puntos: gana, dx, dy } = vuelo!, fin = camino.at(-1)!, enCuerpo = donde !== 'suelo';
-    clavadas.push({ p: enCuerpo ? { x: dx, y: dy + BARRIGA.y, z: 0 } : fin.p, d: fin.d, t: 0, enCuerpo });
+    const { camino, donde, puntos: gana } = vuelo!, { p, d, v } = camino.at(-1)!, rapidez = Math.hypot(v.x, v.y, v.z);
+    // La paja prensada la frena con unos 127 N; la tierra, algo más; la madera casi no la deja entrar.
+    const hondo = donde === 'madera' ? 0.03 : 0.5 * FLECHA.masa * rapidez ** 2 / (donde === 'suelo' ? 150 : 127);
+    // La lámina de la diana es plana: en ella el golpe va a la profundidad del centro.
+    clavadas.push({ p: donde === 'suelo' ? p : { ...p, z: lejos }, d, t: 0, hondo, donde });
     if (tiro) puntos = Math.max(puntos, gana);
     tablero.apuntar(tiro, gana);
-    rotular();
-    const centro = donde === 'barriga' && gana >= 60;
-    globo.textContent = elegir(FRASES[centro ? 'centro' : donde]);
-    globo.classList.add('ver');
-    if (enCuerpo) {
+    tablero.rotular(tiro, puntos);
+    if (gana) {
       premio.textContent = String(gana);
-      premio.classList.toggle('oro', donde === 'ombligo');
+      premio.classList.toggle('oro', gana >= 1000);
       premio.classList.add('ver');
-      gordo.golpear(dx, dy + BARRIGA.y, mezclar(0.6, 1.2, fuerzaSuelta));
-      sonidos.carne(fuerzaSuelta);
-      sonidos.ventosa();
-      if (donde === 'ombligo') sonidos.fanfarria();
-      sacudida = calma ? 0 : 1;
-      gesto = 'dolor';
-    } else {
-      sonidos.seco();
-      sonidos.fallo();
-      gesto = 'risa';
-    }
-    aviso = explicar();
+      if (gana >= 1000) sonidos.fanfarria();
+    } else sonidos.fallo();
+    if (donde === 'diana' || donde === 'paja') sonidos.clavar(rapidez / VELOCIDAD, lejos / 343);
+    else sonidos.seco();
     pasar('golpe');
   }
 
   // ---- Dedos ----
 
-  const escuchar = new AbortController(), { signal } = escuchar;
-  const arribaDe = (y: number) => `${(ALTURA_MAXIMA - y) / (ALTURA_MAXIMA - ALTURA_MINIMA) * 100}%`;
-  const seMueve = () => estado === 'lista' || estado === 'tensa';
+  const escuchar = new AbortController(), { signal } = escuchar, seMueve = () => estado === 'lista' || estado === 'tensa';
 
   /** Un toque tras el golpe pasa ya a la siguiente. */
   const puede = (alTocar: boolean) => {
@@ -209,31 +190,37 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     return seMueve();
   };
 
-  let desde = { ...quiere }, recorrido = 1;
+  let desde = { ...quiere, tiro }, recorrido = 1;
+  const quedaGiro = firme(0.08), quedaAlza = firme(0.08), quedaFuerza = firme(0.02);
   arrastrar(lienzo, signal, puede, {
-    empezar: () => { desde = { ...quiere }; },
+    empezar: () => { desde = { ...quiere, tiro }; quedaGiro.empezar(quiere.giro); quedaAlza.empezar(quiere.alza); },
     llevar: (dx, dy) => {
-      quiere.giro = redondo(limitar(desde.giro + dx * GRADOS, -GIRO_MAXIMO, GIRO_MAXIMO), 10);
-      quiere.alza = redondo(limitar(desde.alza - dy * GRADOS, ALZA_MINIMA, ALZA_MAXIMA), 10);
+      // Un dedo que venía apuntando desde antes del tiro ya no manda: daría un salto.
+      if (desde.tiro !== tiro) return;
+      quedaGiro.llevar(quiere.giro = redondo(limitar(desde.giro + dx * GRADOS, -GIRO_MAXIMO, GIRO_MAXIMO), 50));
+      quedaAlza.llevar(quiere.alza = redondo(limitar(desde.alza - dy * GRADOS, ALZA_MINIMA, ALZA_MAXIMA), 50));
       if (Math.hypot(dx, dy) > 30) apuntado = true;
     },
-  });
-  let suelo = 0;
-  arrastrar(mandoAltura.zona, signal, puede, {
-    empezar: () => { suelo = quiere.altura; },
-    llevar: (_, dy) => {
-      quiere.altura = redondo(limitar(suelo - dy / mandoAltura.carril.clientHeight * (ALTURA_MAXIMA - ALTURA_MINIMA), ALTURA_MINIMA, ALTURA_MAXIMA), 100);
+    acabar: () => {
+      if (!seMueve() || desde.tiro !== tiro) return;
+      quiere.giro = quedaGiro.acabar(quiere.giro);
+      quiere.alza = quedaAlza.acabar(quiere.alza);
     },
   });
-  arrastrar(mandoFuerza.zona, signal, puede, {
+  arrastrar(mando.zona, signal, puede, {
     empezar: y => {
       // Si empieza muy abajo queda poco sitio: el mismo tirón en menos recorrido.
-      recorrido = limitar(raiz.getBoundingClientRect().bottom - 24 - y, 70, Math.max(TIRON, mandoFuerza.carril.clientHeight));
+      recorrido = limitar(raiz.getBoundingClientRect().bottom - 24 - y, 70, TIRON);
       quiere.tension = aguante = crujido = 0;
+      quedaFuerza.empezar(0);
       pasar('tensa');
     },
-    llevar: (_, dy) => { if (estado === 'tensa') quiere.tension = redondo(limitar(dy / recorrido), 200); },
-    acabar: suelta => { if (estado === 'tensa') { if (suelta) soltar(); else aflojar(); } },
+    llevar: (_, dy) => { if (estado === 'tensa') quedaFuerza.llevar(quiere.tension = redondo(limitar(dy / recorrido), 100)); },
+    acabar: suelta => {
+      if (estado !== 'tensa') return;
+      quiere.tension = quedaFuerza.acabar(quiere.tension);
+      if (suelta) soltar(); else aflojar();
+    },
   });
   // Si la aplicación pasa a segundo plano a medio tirar, no se dispara al volver.
   document.addEventListener('visibilitychange', () => { if (document.hidden && estado === 'tensa') aflojar(); }, { signal });
@@ -245,43 +232,28 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     t += dt;
     vibra += dt;
     llega = Math.min(1, llega + dt * 4);
-    viento += (condiciones.viento - viento) * (1 - Math.exp(-dt * 2));
-    soplo += dt * (viento < 0 ? -1 : 1) * (0.6 + Math.abs(viento) * 0.35);
+    for (const f of clavadas) f.t += dt;
 
-    if (seMueve()) {
-      const k = 1 - Math.exp(-dt * 20);
-      giro = mezclar(giro, quiere.giro, k);
-      alza = mezclar(alza, quiere.alza, k);
-      altura = mezclar(altura, quiere.altura, k);
-    }
     if (estado === 'tensa') {
       tension = limitar(quiere.tension, tension - dt * 4, tension + dt * 3);
-      if (tension >= TENSION_MINIMA) aguante += dt;
+      aguante += dt;
       if (tension < crujido) crujido = tension;
       if (tension - crujido > 0.09) { crujido = tension; sonidos.crujido(tension); }
-    } else if (estado === 'lista') {
-      tension = Math.max(0, tension - dt * 5);
-      if (t > 2.4) globo.classList.remove('ver');
-    }
+    } else if (estado === 'lista') tension = Math.max(0, tension - dt * 5);
     else if (estado === 'suelta' && t >= SUELTA) {
-      tension = 0;
-      vibra = 0;
-      pasar('vuela');
-    } else if (estado === 'vuela' && t >= (vuelo!.camino.length - 1) * PASO) impactar();
-    else if (estado === 'golpe' && t > 1.7) siguiente();
-
-    // Un parón brevísimo al dar, para que se note el golpe.
-    const quieto = estado === 'golpe' && t < 0.05;
-    if (!quieto) {
-      gordo.mover(dt, gesto);
-      for (const f of clavadas) f.t += dt;
+      t -= SUELTA;
+      tension = vibra = 0;
+      estado = 'vuela';
     }
-    if (estado === 'golpe' || estado === 'lista') estela = Math.max(0, estela - dt / 1.3);
-    ficha = estado === 'vuela' || estado === 'golpe' || (estado === 'lista' && t < 2) ? 1 : Math.max(0, ficha - dt * 4);
-    if (gesto === 'dolor' && estado === 'golpe' && t > 0.95) gesto = 'risa';
-    sacudida = Math.max(0, sacudida - dt * 3.5);
-    const cerca = calma ? 0 : estado === 'vuela' || (estado === 'golpe' && t < 1.25) ? 1 : estado === 'tensa' ? 0.12 * tension : 0;
-    zoom += (cerca - zoom) * (1 - Math.exp(-dt * (cerca === 1 ? 5.5 : 7)));
+    if (estado === 'vuela' && t >= (vuelo!.camino.length - 1) * PASO) impactar();
+    else if (estado === 'golpe' && t > 2.6) siguiente();
+
+    if (seMueve()) estela = Math.max(0, estela - dt / 1.3);
+    ficha = estado === 'golpe' || estado === 'vuela' || (estado === 'lista' && t < 2) ? 1 : Math.max(0, ficha - dt * 4);
+    // En el vuelo cabe el papel entero, y al dar se arrima hasta el golpe, sin perder de vista el centro. Si acaba en la hierba, se aparta para verla.
+    const cerca = (estado === 'golpe' && vuelo!.donde !== 'suelo') || (estado === 'vuela' && !calma) ? 1 : 0, llegar = (v: number, a: number, prisa: number) => calma ? a : v + (a - v) * (1 - Math.exp(-dt * prisa));
+    zoom = llegar(zoom, cerca, cerca ? 5 : 7);
+    arrima = llegar(arrima, estado === 'golpe' ? 1 : 0, cerca ? 6 : 7);
   }
 
   // ---- Dibujo ----
@@ -292,56 +264,40 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     return [r, { x: d.y * r.z, y: d.z * r.x - d.x * r.z, z: -d.y * r.x }];
   }
 
-  /** De lejos se dibuja algo mayor, para no perderla de vista. `aplasta`: la ventosa contra la piel. */
-  function flecha(punta: Punto, d: Punto, { flexion = 0, aplasta = 0 } = {}): void {
-    const agranda = 1 + limitar(punta.z, 0, 8) * 0.075, largo = LARGO * Math.min(agranda, 1.25), cola = suma(punta, d, -largo);
-    const [ax, ay] = P(cola), [bx, by] = P(punta), tramo = Math.hypot(bx - ax, by - ay), giro = Math.atan2(bx - ax, ay - by);
-    const e = vista.escala(punta.z) * agranda;
-
-    // Ventosa. La lámina la enseña algo de lado: de frente, el cuello se va al centro.
-    const [cx, cy] = P(suma(punta, d, 0.06)), sesgo = limitar(Math.hypot(cx - bx, cy - by) / (0.06 * vista.escala(punta.z)) / 0.25, 0, 1.15);
-    c.save();
-    c.translate(bx, by);
-    c.rotate(giro);
-    c.scale((e * 0.0923 / 130) * (1 + aplasta * 0.22), (e * 0.0923 / 130) * (1 - aplasta * 0.12));
-    c.drawImage(arte.ventosa, -72.5, -61 - 33 * sesgo, 144, 122);
-    c.restore();
-
-    const [r, u] = ejes(d), pluma = (angulo: number, fila: number) => {
-      const o = suma(suma(cola, d, 0.035 * largo), r, flexion), lado = suma({ x: 0, y: 0, z: 0 }, r, Math.cos(angulo)), hacia = suma(lado, u, Math.sin(angulo));
-      const [ox, oy] = P(o), [fx, fy] = P(suma(o, d, 0.2 * largo)), [px, py] = P(suma(o, hacia, 0.037 * agranda));
+  /** `oculta`: lo que ya no se ve por la punta. `cimbrea`: lo que se aparta la cola, con la flecha sujeta por delante. */
+  function flecha(punta: Punto, d: Punto, oculta = 0, cimbrea = 0): void {
+    const k = 1 + zoom * (acerca - 1), cola = suma(punta, d, -FLECHA.largo), [r, u] = ejes(d);
+    // De lejos el astil no llega a un punto de grueso: se le da el justo para no perderlo de vista.
+    const grueso = (z: number) => Math.max(1.9 / k, vista.escala(z) * 0.011), agranda = limitar(grueso(punta.z) / vista.escala(punta.z) / 0.011, 1, 2.2);
+    const en = (m: number) => suma(suma(cola, d, m), u, cimbrea * (1 - m / (FLECHA.largo - oculta)) ** 2);
+    const tira = (de: number, a: number, dibuja: (ancho: number, alto: number) => void, veces = 1) => {
+      const p = en(de), q = en(a), [ax, ay] = P(p), [bx, by] = P(q);
+      if (Math.min(ay, by) > vista.h + 20) return;
       c.save();
-      c.beginPath(); c.moveTo(ox, oy); c.lineTo(px, py);
-      c.lineWidth = Math.max(1, vista.escala(cola.z) * 0.0035);
-      c.strokeStyle = fila ? '#e4d6b8' : '#b54f3a'; c.stroke();
-      c.transform((fx - ox) / 192, (fy - oy) / 192, (px - ox) / 96, (py - oy) / 96, ox, oy);
-      c.drawImage(arte.pluma, 0, fila * 96, 192, 96, 0, 0, 192, 96);
+      c.translate(bx, by);
+      c.rotate(Math.atan2(bx - ax, ay - by));
+      dibuja(grueso((p.z + q.z) / 2) * veces, Math.hypot(ax - bx, ay - by));
       c.restore();
+    };
+    const pluma = (angulo: number, fila: number) => {
+      const o = en(0.03), [ox, oy] = P(o), [fx, fy] = P(en(0.03 + 0.11 * agranda)), [px, py] = P(suma(suma(o, r, Math.cos(angulo) * 0.02 * agranda), u, Math.sin(angulo) * 0.02 * agranda));
+      c.save();
+      c.transform((fx - ox) / 192, (fy - oy) / 192, (px - ox) / 96, (py - oy) / 96, ox, oy);
+      c.drawImage(plumas, 0, fila * 96, 192, 96, 0, 0, 192, 96);
+      c.restore();
+      // De frente no se ve más que el canto.
+      c.beginPath(); c.moveTo(ox, oy); c.lineTo(px, py);
+      c.lineWidth = Math.max(1 / k, vista.escala(cola.z) * 0.002); c.strokeStyle = fila ? '#e4d6b8' : '#b54f3a'; c.stroke();
     };
     pluma(Math.PI * 7 / 6, 0);
     pluma(-Math.PI / 6, 0);
-
-    // Palo a rebanadas: más ancho cuanto más cerca.
-    const n = Math.ceil(limitar(tramo / 4, 2, 80)), za = cola.z + ATRAS, zb = punta.z + ATRAS;
-    for (let i = 0; i < n; i++) {
-      const en = (s: number) => {
-        const z = 1 / ((1 - s) / za + s / zb), f = Math.abs(zb - za) < 0.01 ? s : (z - za) / (zb - za), dobla = flexion * Math.cos(f * Math.PI * 2);
-        const [x, y] = P(suma(suma(cola, d, largo * f), r, dobla));
-        return { f, x, y, g: Math.max(2.2, vista.escala(z - ATRAS) * 0.027 * agranda) };
-      };
-      const a = en(i / n), b = en((i + 1) / n), g = (a.g + b.g) / 2;
-      if (Math.min(a.y, b.y) > vista.h + 20) continue;
-      c.save();
-      c.translate(b.x, b.y);
-      c.rotate(giro);
-      c.drawImage(arte.palo, 5, (1 - b.f) * 511, 52, Math.max(1, (b.f - a.f) * 511), -g / 2, -0.4, g, Math.hypot(a.x - b.x, a.y - b.y) + 0.9);
-      c.restore();
-    }
-    // Culatín, con su muesca.
-    const g = Math.max(1.1, vista.escala(cola.z) * 0.0135 * agranda);
-    c.beginPath(); c.arc(...P(suma(cola, r, flexion)), g, 0, 7); c.fillStyle = '#c99c63'; c.fill();
-    c.lineWidth = g * 0.35; c.strokeStyle = '#7b5433';
-    c.beginPath(); c.moveTo(ax - g * 0.8, ay); c.lineTo(ax + g * 0.8, ay); c.stroke();
+    const PUNTA = 0.035, fin = FLECHA.largo - Math.max(PUNTA, oculta), n = punta.z < 3 ? 30 : 4;
+    for (let i = 0; i < n; i++) tira(fin * i / n, fin * (i + 1) / n, (g, l) => c.drawImage(palo, 5, (1 - (i + 1) / n) * 511, 52, 511 / n, -g / 2, -0.4, g, l + 0.9));
+    if (!oculta) tira(fin, FLECHA.largo, (g, l) => c.drawImage(acero, -g / 2, 0, g, Math.max(l, g)), 1.12);
+    // Culatín.
+    const [x, y] = P(en(0)), g = grueso(cola.z) * 0.62;
+    c.beginPath(); c.arc(x, y, g, 0, 7); c.fillStyle = '#c99c63'; c.fill();
+    c.lineWidth = g * 0.4; c.strokeStyle = '#7b5433'; c.stroke();
     pluma(Math.PI / 2, 1);
   }
 
@@ -350,8 +306,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     // Al soltar, la cuerda pasa de largo y zumba hasta pararse.
     const zumba = Math.exp(-vibra * 7) * Math.sin(vibra * Math.PI * 2 * 24) * fuerzaSuelta;
     const tira = estado === 'suelta' ? tension * Math.cos(limitar(t / SUELTA) * Math.PI / 2) : tension;
-    const empuje = Math.exp(-vibra * 9) * Math.sin(Math.min(vibra, 0.35) * 9) * 0.06 * fuerzaSuelta;
-    const centro = suma({ x: 0, y: altura, z: 0 }, d, empuje), [r] = ejes(d), dobla = 0.035 + 0.085 * tira - zumba * 0.018;
+    const centro = { x: 0, y: ALTURA, z: 0 }, [r] = ejes(d), dobla = 0.035 + 0.085 * tira - zumba * 0.018;
     const punto = (m: number): Punto => { const s = Math.abs(m) / 0.16; return suma(suma(centro, r, m), d, -dobla * (s < 1 ? s * s : 1.6 * s - 0.6)); };
 
     // La lámina llega hasta 18 cm por lado; de ahí a la punta se repite la madera en espejo.
@@ -364,192 +319,137 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       c.save();
       c.translate(ax, ay);
       c.rotate(Math.atan2(by - ay, bx - ax));
-      c.drawImage(arte.arco, Math.min(x0, x1) * 2, 3, Math.abs(x1 - x0) * 2, 122, -0.4, -g / 2, Math.hypot(bx - ax, by - ay) + 1, g);
+      c.drawImage(madera, Math.min(x0, x1) * 2, 3, Math.abs(x1 - x0) * 2, 122, -0.4, -g / 2, Math.hypot(bx - ax, by - ay) + 1, g);
       c.restore();
     }
 
-    const nudo = suma(centro, d, -(CUERDA + RECORRIDO * tira) + zumba * 0.04), [nx, ny] = P(nudo), gordura = Math.max(1.8, vista.w * 0.0065);
+    const nudo = suma(centro, d, -(CUERDA + RECORRIDO * tira) + zumba * 0.04), [nx, ny] = P(nudo), gordura = Math.max(1.6, vista.w * 0.005);
     for (const [ancho, color] of [[gordura * 1.9, 'rgb(60 42 28 / .4)'], [gordura, '#efe2c4']] as const) {
       c.lineWidth = ancho; c.strokeStyle = color; c.lineCap = 'round';
       c.beginPath(); c.moveTo(...P(punto(-0.42))); c.lineTo(nx, ny); c.lineTo(...P(punto(0.42))); c.stroke();
     }
-
-    if (estado === 'lista' || estado === 'tensa' || estado === 'suelta') {
-      const entra = 1 - (1 - llega) ** 3;
-      c.globalAlpha = entra;
-      flecha(suma(nudo, d, LARGO - (1 - entra) * 0.25), d);
-      c.globalAlpha = 1;
-    }
+    if (estado === 'golpe' || estado === 'vuela') return;
+    const entra = 1 - (1 - llega) ** 3;
+    c.globalAlpha = entra;
+    flecha(suma(nudo, d, FLECHA.largo - (1 - entra) * 0.25), d);
+    c.globalAlpha = 1;
   }
 
-  const petalos = Array.from({ length: 11 }, (_, i) => ({ x: i / 11, y: (i * 0.618) % 1, f: i * 2.4, r: 2 + (i % 4) * 0.7 }));
-  function volarPetalos(dt: number): void {
-    const { w, h } = vista;
-    for (const p of petalos) {
-      p.x = (p.x + (viento * 0.045 + Math.sin(reloj * 0.7 + p.f) * 0.01) * dt * 1.6 + 1.1) % 1.1;
-      p.y = (p.y + (0.018 + Math.sin(reloj + p.f) * 0.012) * dt * 1.6 + 1) % 1;
-      c.save();
-      c.translate((p.x - 0.05) * w, h * (0.14 + p.y * 0.6));
-      c.rotate(reloj * (0.6 + Math.abs(viento) * 0.4) + p.f);
-      c.scale(1, 0.45 + 0.35 * Math.sin(reloj * 2.2 + p.f));
-      c.beginPath(); c.ellipse(0, 0, p.r * 1.35, p.r, 0, 0, 7);
-      c.fillStyle = p.f % 3 < 1.5 ? 'rgb(255 248 232 / .9)' : 'rgb(240 176 160 / .9)'; c.fill();
-      c.restore();
-    }
+  function blanco(): void {
+    const k = vista.escala(lejos) / LAMINA.metro, [x, y] = P({ x: 0, y: 0, z: lejos });
+    c.drawImage(diana, x - LAMINA.x * k, y - LAMINA.suelo * k, diana.width * k, diana.height * k);
   }
 
-  function pintarEstela(hasta: number): void {
-    const { camino } = vuelo!, tope = Math.min(hasta, camino.length - 1);
+  function pintarEstela(hasta: number, k: number): void {
+    const { camino } = vuelo!;
     c.lineCap = 'butt';
-    for (let i = 3; i <= tope; i += 3) {
-      const p = camino[i]!.p, viejo = (tope - i) / camino.length;
-      c.strokeStyle = `rgb(255 250 232 / ${estela * 0.6 * Math.max(0, 1 - viejo * 1.3)})`;
-      c.lineWidth = limitar(vista.escala(p.z) * 0.02, 1.5, 4.5) * (1 - viejo * 0.6);
+    for (let i = 3; i <= hasta; i += 3) {
+      const p = camino[i]!.p, viejo = (hasta - i) / camino.length;
+      c.strokeStyle = `rgb(255 250 232 / ${estela * 0.55 * Math.max(0, 1 - viejo * 1.3)})`;
+      c.lineWidth = limitar(vista.escala(p.z) * 0.012, 1.5 / k, 4 / k);
       c.beginPath(); c.moveTo(...P(camino[i - 3]!.p)); c.lineTo(...P(p)); c.stroke();
     }
-    c.lineCap = 'round';
   }
 
-  /** Rayitas de golpe alrededor de la ventosa. */
-  function estallido([x, y]: [number, number], e: number, s: number): void {
-    if (s > 0.3) return;
-    const f = s / 0.3, sale = 1 - (1 - f) ** 3;
-    c.lineCap = 'round';
-    c.strokeStyle = `rgb(255 246 224 / ${1 - f * f})`;
-    for (let i = 0; i < 9; i++) {
-      const a = i * 0.698 + 0.3, r0 = e * (0.12 + 0.2 * sale), r1 = r0 + e * (i % 2 ? 0.13 : 0.08) * (1 - f);
-      c.lineWidth = e * 0.024 * (1 - f * 0.6);
-      c.beginPath(); c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); c.stroke();
+  /** A donde se mira por encima de la punta. Si queda fuera del cuadro, una cuña en el borde dice por dónde. */
+  function pintarMira(giro: number, alza: number): void {
+    const [mx, my] = P(mira(giro, alza, lejos)), x = limitar(mx, 18, vista.w - 18), y = Math.max(my, datos.offsetTop + datos.offsetHeight + 18), hacia = x === mx && y === my ? null : Math.atan2(my - y, mx - x);
+    for (const [ancho, color] of [[4, 'rgb(60 42 28 / .75)'], [1.8, '#fff6dc']] as const) {
+      c.lineWidth = ancho; c.strokeStyle = color; c.lineCap = c.lineJoin = 'round';
+      c.beginPath();
+      if (hacia !== null) for (const g of [2.4, 0, -2.4]) c.lineTo(x + (g ? 13 * Math.cos(hacia + g) : 0), y + (g ? 13 * Math.sin(hacia + g) : 0)); else {
+        c.arc(x, y, 9, 0, 7);
+        for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { c.moveTo(x + i * 6, y + j * 6); c.lineTo(x + i * 13, y + j * 13); }
+        c.moveTo(x, y); c.lineTo(x, y + 0.01);
+      }
+      c.stroke();
     }
   }
 
-  /** Rectángulo que ocupa el recorte del barrigón, a `e` puntos por metro y con los pies en `x`, `y`. */
-  function silueta(x: number, y: number, e: number): void {
-    const k = e / ILUSTRACION.metro;
-    c.drawImage(arte.barrigon, x + (168 - ILUSTRACION.x) * k, y - (ILUSTRACION.pies - 308) * k, 369 * k, 569 * k);
-  }
-
-  /** El mismo vuelo visto de lado y a escala: aquí se aprecia toda la parábola. */
+  /** El mismo vuelo visto de lado y a escala, y qué corregir. */
   function perfil(hasta: number): void {
-    const ancho = 244, alto = 98, m = Math.min((ancho - 48) / (lejos + 1), (alto - 38) / Math.max(3.1, cima)), { camino } = vuelo!;
-    const X = (z: number) => 22 + z * m, Y = (y: number) => alto - 10 - y * m;
+    const ancho = Math.min(256, vista.w - 12), alto = 96, { camino } = vuelo!, m = Math.min((ancho - 40) / (lejos + 3), (alto - 60) / Math.max(...camino.map(e => e.p.y))), X = (z: number) => 18 + z * m, Y = (y: number) => alto - 13 - y * m;
     c.save();
     c.setTransform(ppp, 0, 0, ppp, 0, 0);
     c.translate((vista.w - ancho) / 2, punteria.offsetTop - alto - 8);
     c.globalAlpha = ficha * 0.95;
     papel(c, ancho, alto);
+    c.beginPath(); c.rect(0, 0, ancho, alto); c.clip();
     c.fillStyle = '#a9be6c'; c.fillRect(0, Y(0), ancho, alto);
-    silueta(X(lejos) + 0.45 * m, Y(0), m);
-    // Quien tira, con el arco a la altura elegida.
-    c.lineWidth = 2.4; c.strokeStyle = c.fillStyle = TINTA; c.lineCap = c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(X(0) - 9, Y(0)); c.lineTo(X(0) - 9, Y(altura - 0.1)); c.lineTo(X(0), Y(altura)); c.stroke();
-    c.beginPath(); c.arc(X(0) - 9, Y(altura + 0.2), 3.2, 0, 7); c.fill();
-    c.strokeStyle = '#8a5a34';
-    c.beginPath(); c.arc(X(0) - 6, Y(altura), 9, -1, 1); c.stroke();
-    c.strokeStyle = CORAL;
+    c.lineCap = 'round';
+    const inclina = (y: number) => X(lejos + (y - DIANA.y) * Math.tan(DIANA.inclina));
+    for (const [gordo, color, a, b] of [[1.5, '#8a6238', 0, 1.3], [4, '#cfa24c', 0.64, 1.96]] as const) {
+      c.lineWidth = gordo; c.strokeStyle = color;
+      c.beginPath(); c.moveTo(inclina(a), Y(a)); c.lineTo(inclina(b), Y(b)); c.stroke();
+    }
+    c.lineWidth = 2; c.strokeStyle = CORAL;
     c.beginPath();
-    for (let i = 0; i <= hasta; i += 3) c.lineTo(X(camino[i]!.p.z), Y(camino[i]!.p.y));
-    c.stroke();
+    for (let i = 0; i < hasta; i += 3) c.lineTo(X(camino[i]!.p.z), Y(camino[i]!.p.y));
     const { p } = camino[hasta]!;
+    c.lineTo(X(p.z), Y(p.y)); c.stroke();
     c.fillStyle = TINTA;
-    c.beginPath(); c.arc(X(p.z), Y(p.y), 3.2, 0, 7); c.fill();
+    c.beginPath(); c.arc(X(p.z), Y(p.y), 2.6, 0, 7); c.fill();
     if (estado !== 'vuela') {
       c.font = letra;
       c.textAlign = 'center';
-      c.fillText(aviso, ancho / 2, 19, ancho - 20);
+      aviso.forEach((linea, i) => c.fillText(linea, ancho / 2, 22 + i * 18, ancho - 20));
     }
     c.restore();
   }
 
-  function pintar(dt: number): void {
-    const { w, h } = vista, temblor = sacudida ** 2 * 5;
-    vista.ojo = altura + OJOS;
-    // De lejos se acerca más, para ver igual de bien el golpe.
-    const de = P({ x: 0, y: BARRIGA.y, z: lejos }), k = 1 + zoom * (0.42 + (lejos - 8) * 0.11);
-    // El ombligo, algo por encima del centro, pero sin meter la cabeza debajo del marcador.
-    const alto = Math.max(h * 0.45, (marca ? 164 : 130) + 1.43 * vista.escala(lejos) * k);
-    const foco: Zoom = { de, a: [mezclar(de[0], w / 2, zoom) + Math.sin(reloj * 71) * temblor, mezclar(de[1], alto, zoom) + Math.cos(reloj * 83) * temblor], k };
-    const enPantalla = ([x, y]: [number, number]): [number, number] => [foco.a[0] + (x - de[0]) * k, foco.a[1] + (y - de[1]) * k];
+  /** Lo que se acerca el encuadre para ver el golpe. */
+  let acerca = 1;
+  function pintar(): void {
+    const { w, h, s, x0, y0 } = vista, de = P({ x: 0, y: DIANA.y, z: lejos }), dio = vuelo?.puntos ? Math.hypot(vuelo.dx, vuelo.dy) : 1;
+    acerca = Math.min(w * 0.375, h * 0.2) / mezclar(DIANA.radio, limitar(dio * 1.2, 0.28, DIANA.radio), arrima) / vista.escala(lejos);
+    const k = 1 + zoom * (acerca - 1), ax = mezclar(de[0], w / 2, zoom), ay = mezclar(de[1], h * 0.45, zoom);
+    c.setTransform(ppp * k, 0, 0, ppp * k, ppp * (ax - de[0] * k), ppp * (ay - de[1] * k));
+    c.drawImage(paisaje, x0, y0, ANCHO * s, ALTO * s);
 
-    pintor!.pintar(vista, foco, lejos, { t: reloj, soplo, fuerza: calma ? 0.25 : 0.8 + Math.abs(viento) * 0.3 });
-
-    c.setTransform(ppp, 0, 0, ppp, 0, 0);
-    c.clearRect(0, 0, w, h);
-    c.translate(...foco.a);
-    c.scale(k, k);
-    c.translate(-de[0], -de[1]);
-
-    const i = estado === 'vuela' ? Math.min(vuelo!.camino.length - 1, Math.floor(t / PASO)) : vuelo ? vuelo.camino.length - 1 : 0;
-    const enVuelo = estado === 'vuela' ? vuelo!.camino[i]! : null, detras = (z: number) => z > lejos + 0.3;
+    const i = estado === 'vuela' ? Math.min(vuelo!.camino.length - 1, Math.floor(t / PASO)) : vuelo ? vuelo.camino.length - 1 : 0, enVuelo = estado === 'vuela' ? vuelo!.camino[i]! : null;
     const suelta = () => {
       if (!enVuelo) return;
       // Su sombra en la hierba dice por dónde va.
       const [x, y] = P({ ...enVuelo.p, y: 0 }), e = vista.escala(enVuelo.p.z);
-      c.beginPath(); c.ellipse(x, y, e * 0.1, e * 0.035, 0, 0, 7); c.fillStyle = 'rgb(38 58 40 / .32)'; c.fill();
-      flecha(enVuelo.p, enVuelo.d, { flexion: 0.022 * fuerzaSuelta * Math.exp(-t * 6) * Math.sin(t * Math.PI * 2 * 16) });
+      c.beginPath(); c.ellipse(x, y, Math.max(2, e * 0.05), Math.max(0.8, e * 0.02), 0, 0, 7); c.fillStyle = 'rgb(38 58 40 / .35)'; c.fill();
+      flecha(enVuelo.p, enVuelo.d);
     };
-    const clavar = (f: Clavada) => {
-      // Al frenar en seco, la cola cabecea; la ventosa cede después y la flecha queda colgando.
-      const cabeceo = Math.exp(-f.t * 4.5) * Math.sin(f.t * 40) * 0.24, posa = 1 - Math.exp(-f.t * 5);
-      const y = mezclar(f.d.y, f.enCuerpo ? 0.24 : -0.42, posa) + cabeceo, x = f.d.x + cabeceo * 0.35;
-      const d = { x, y, z: Math.sqrt(Math.max(0.1, 1 - x * x - y * y)) };
-      if (!f.enCuerpo) { flecha(f.p, d); return; }
-      const [px, py] = gordo.situar(f.p.x, f.p.y);
-      flecha({ x: px, y: py, z: lejos - 0.03 }, d, { aplasta: 0.5 + Math.exp(-f.t * 9) * Math.cos(f.t * 30) });
+    const clavar = ({ p, d, t, hondo, donde }: Clavada) => {
+      // El astil queda como una viga sujeta por la punta: cuanto menos asoma, más deprisa vibra.
+      const asoma = FLECHA.largo - hondo, tiembla = donde === 'suelo' ? 0 : 0.03 * fuerzaSuelta * Math.exp(-t * 9) * Math.sin(t * 2 * Math.PI * 5.2 / asoma ** 2);
+      flecha(suma(p, d, hondo), d, hondo, tiembla);
     };
-
-    for (const f of clavadas) if (!f.enCuerpo && detras(f.p.z)) clavar(f);
+    const detras = (z: number) => z > lejos + 0.2;
+    for (const f of clavadas) if (detras(f.p.z)) clavar(f);
     if (enVuelo && detras(enVuelo.p.z)) suelta();
-    // Lo que cae detrás de él lo tapa su silueta.
-    c.globalCompositeOperation = 'destination-out';
-    silueta(...P({ x: 0, y: 0, z: lejos }), vista.escala(lejos));
-    c.globalCompositeOperation = 'source-over';
-    for (const f of clavadas) if (f.enCuerpo || !detras(f.p.z)) clavar(f);
-    const ultima = clavadas.at(-1);
-    if (estado === 'golpe' && ultima?.enCuerpo) estallido(P({ ...ultima.p, z: lejos }), vista.escala(lejos), t);
-    volarPetalos(dt);
-    if (vuelo && estela > 0 && estado !== 'suelta') pintarEstela(i);
+    blanco();
+    if (vuelo && estela > 0 && estado !== 'suelta') pintarEstela(i, k);
+    for (const f of clavadas) if (!detras(f.p.z)) clavar(f);
     if (enVuelo && !detras(enVuelo.p.z)) suelta();
 
-    // El principio del vuelo en puntos: el resto y el viento los pone quien juega. Sin tensar, con la fuerza del tiro anterior.
-    const tensa = estado === 'tensa' && tension >= TENSION_MINIMA;
-    const p = estado === 'tensa' ? pulso(aguante, tension, altura) : { giro: 0, alza: estado === 'lista' ? Math.sin(reloj * 1.3) * 0.08 : 0 }, d = direccion(giro + p.giro, alza + p.alza);
-    if (seMueve()) {
-      const tope = lejos * 0.42, { camino } = volar(giro + p.giro, alza + p.alza, tensa ? tension : fuerzaSuelta || 1, altura, { distancia: lejos, viento: 0 });
-      let toca = 0.95;
-      for (const { p: q } of camino) {
-        if (q.z > tope) break;
-        if (q.z < toca) continue;
-        const [x, y] = P(q);
-        c.beginPath(); c.arc(x, y, Math.max(1.8, vista.escala(q.z) * 0.011), 0, 7);
-        c.fillStyle = `rgb(255 250 232 / ${(tensa ? 0.95 : 0.55) * (1 - q.z / (tope * 1.15))})`; c.fill();
-        toca *= 1.22;
-      }
-    }
-    arco(d);
-
+    const p = estado === 'tensa' || estado === 'suelta' ? pulso(aguante, tension) : { giro: 0, alza: 0, fuerza: 0 };
+    const giro = quiere.giro + p.giro, alza = quiere.alza + p.alza;
+    if (seMueve()) pintarMira(giro, alza);
+    arco(direccion(giro, alza));
     if (vuelo && ficha > 0 && estado !== 'suelta') perfil(i);
 
     // Rótulos que siguen al dibujo.
     columna.classList.toggle('mandos', seMueve());
     columna.classList.toggle('ensena', tiro === 0 && estado === 'lista');
     columna.classList.toggle('apuntado', apuntado);
-    mandoFuerza.relleno.style.height = mandoFuerza.pomo.style.top = `${tension * 100}%`;
-    mandoAltura.pomo.style.top = arribaDe(altura);
-    poner(mandoAltura.valor, `${coma(quiere.altura, 2)} m`);
-    poner(mandoFuerza.valor, `${coma(redondo(quiere.tension * 100, 2), 1)} %`);
-    poner(velocidad, `${coma(quiere.tension * VELOCIDAD, 1)} m/s`);
-    poner(verAlza.valor, `${coma(quiere.alza, 1)}°`);
-    poner(verGiro.valor, `${coma(Math.abs(quiere.giro), 1)}°${lado(quiere.giro)}`);
+    const marcada = tension * (1 + p.fuerza);
+    mando.relleno.style.height = mando.pomo.style.top = `${limitar(marcada) * 100}%`;
+    poner(mando.valor, `${Math.round(quiere.tension * 100)} %`);
+    poner(velocidad, `${coma(quiere.tension * (1 + p.fuerza) * VELOCIDAD, 1)} m/s`);
+    poner(verAlza.valor, `${coma(quiere.alza, 2)}°`);
+    poner(verGiro.valor, `${coma(Math.abs(quiere.giro), 2)}°${lado(quiere.giro)}`);
     poner(ayuda, apuntado ? 'Tira de la barra y suelta' : 'Arrastra para apuntar');
-    const [gx, gy] = enPantalla(P({ x: 0.27, y: 2.72, z: lejos }));
-    globo.style.left = `${Math.min(gx, w - 142)}px`;
-    globo.style.top = `${Math.max(gy, marca ? 218 : 182)}px`;
-    if (ultima?.enCuerpo) {
-      const [x, y] = enPantalla(P({ x: ultima.p.x, y: ultima.p.y, z: lejos }));
-      premio.style.left = `${x}px`;
-      // Sin pisar la ficha del vuelo, que en pantallas bajas queda cerca.
-      premio.style.top = `${Math.min(y, punteria.offsetTop - 196)}px`;
+    const ultima = clavadas.at(-1);
+    if (ultima && estado === 'golpe') {
+      const [x, y] = P(ultima.p);
+      premio.style.left = `${ax + (x - de[0]) * k}px`;
+      // Por encima de la flecha, que no tape el golpe.
+      premio.style.top = `${Math.max(h * 0.2, ay + (y - de[1]) * k - 170)}px`;
     }
   }
 
@@ -566,7 +466,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   animar(signal, dt => {
     mover(dt);
     // Tras la última flecha ya no queda nada que pintar.
-    if (!signal.aborted) pintar(dt);
+    if (!signal.aborted) pintar();
   });
   return { cerrar };
 }
