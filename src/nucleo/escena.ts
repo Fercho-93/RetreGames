@@ -43,13 +43,13 @@ export function papel(c: CanvasRenderingContext2D, ancho: number, alto: number):
 interface Lectura { valor: HTMLElement; antes: HTMLElement }
 
 /** `suma`: las tiradas se suman y la última vale el doble. Si no, vale la mejor. */
-export function montarTablero(caja: HTMLElement, clase: string, paisaje: string, { marca }: OpcionesPartida, tiradas: number, rotulos: [string, string], suma = false) {
+export function montarTablero(caja: HTMLElement, clase: string, paisaje: string, { marca }: OpcionesPartida, tiradas: number, rotulos: [string, string], suma = false, ultima = '') {
   const raiz = crear(`escena ${clase}`, caja), columna = crear('columna', raiz);
   raiz.style.setProperty('--paisaje', `url(${paisaje})`);
   const arriba = crear('arriba', columna), marcador = crear('marcador', arriba), cuenta = crear('cuenta', arriba), datos = crear('datos retal', arriba);
   /** La de prueba y las que cuentan: cada una se queda con sus puntos. */
   const casillas = Array.from({ length: 1 + tiradas }, () => crear('casilla', cuenta));
-  if (suma) casillas.at(-1)!.textContent = '×2';
+  casillas.at(-1)!.textContent = ultima;
   const batir = marca ? crear('batir etiqueta', arriba) : null;
 
   /** Un carril con su pomo, la marca del tiro anterior y el valor debajo. */

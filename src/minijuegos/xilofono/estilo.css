@@ -4,6 +4,9 @@
 .xilofono .punteria { visibility: hidden; }
 .xilofono .pista, .xilofono .ensena .dedo { display: none; }
 .xilofono .premio { left: 50%; }
+/* Son nueve: más estrechas, para que quepan en un móvil pequeño. */
+.xilofono .cuenta { gap: 3px; }
+.xilofono .casilla { width: 27px; font-size: 12px; }
 .xilofono .globo { left: 50%; max-width: none; white-space: nowrap; transform: translate(-50%, -100%) scale(0); transform-origin: 50% 100%; }
 .xilofono .globo.ver { transform: translate(-50%, -100%); }
 /* Con el móvil tumbado no hay sitio para la ficha y lo de arriba. */

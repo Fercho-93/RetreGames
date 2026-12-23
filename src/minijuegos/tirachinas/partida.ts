@@ -43,7 +43,7 @@ export async function montar(): Promise<void> {
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const condiciones = crearCondiciones(op.semilla), { globos, telas, viento } = condiciones, jugadas: Jugada[] = [];
-  const tablero = montarTablero(caja, 'tirachinas', urlPaisaje, op, TIRADAS, ['Altura', 'Dirección'], true);
+  const tablero = montarTablero(caja, 'tirachinas', urlPaisaje, op, TIRADAS, ['Altura', 'Dirección'], true, '×2');
   const { raiz, columna, datos, punteria, lecturas: [verAlza, verGiro], premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
   const c = lienzo.getContext('2d', { alpha: false })!, familia = letra.slice(letra.indexOf('px') + 3);

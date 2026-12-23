@@ -7,16 +7,18 @@ import urlPaisaje from './arte/paisaje.webp';
 import urlTeclas from './arte/teclas.webp';
 import './estilo.css';
 import {
-  CANCIONES_QUE_CUENTAN, ESPERA, FRECUENCIAS, NOTAS, NOTAS_POR_CANCION, REBOTE, TRAMOS_DE_PRUEBA,
+  ESPERA, FRASES_QUE_CUENTAN, FRECUENCIAS, NOTAS, PULSO, REBOTE,
   anotar, crearPrograma, desliz, laminaDe, repasar, type Jugada, type Repaso,
 } from './reglas.ts';
 
-// La maza toca un trozo nuevo y quien juega toca la canción entera desde el principio. Todo va por instantes, no por fotogramas: lo que
+// La maza toca una frase nueva y quien juega la repite; la siguiente trae una nota más. Todo va por instantes, no por fotogramas: lo que
 // suena queda puesto de antemano en el reloj de sonido y el dibujo lo sigue, y cada toque se anota con el momento en que cae el dedo.
 
 const PINTURA = { ancho: 1080, alto: 1920 };
 /** Segundos: lo que tarda en dar la primera nota, desde la última hasta que se puede tocar, y cuándo se oye la buena tras un fallo. */
 const ENTRADA = 0.5, TURNO = 0.2, ERA = 0.75;
+/** Lo que se queda cada cosa: el premio de una frase limpia, el del final y la ficha de una fallada, que desde `LEIDA` se puede pasar con un toque. */
+const PREMIO = 1, FINAL = 2, FICHERO = 3, LEIDA = 0.8;
 /** Sin tocar, a partir de aquí se ve correr el tiempo. */
 const PRISA = 3;
 /** Lo que se pinta ahora se ve un fotograma después. */
@@ -39,11 +41,11 @@ export async function montar(): Promise<void> {
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const programa = crearPrograma(op.semilla), jugadas: Jugada[] = [];
-  const tablero = montarTablero(caja, 'xilofono', urlPaisaje, op, CANCIONES_QUE_CUENTAN, ['', '']), { raiz, columna, datos, punteria, globo, premio, letra } = tablero, lienzo = document.createElement('canvas');
+  const tablero = montarTablero(caja, 'xilofono', urlPaisaje, op, FRASES_QUE_CUENTAN, ['', ''], true), { raiz, columna, datos, punteria, globo, premio, letra } = tablero, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
   sonarEnSilencio(true);
   const c = lienzo.getContext('2d', { alpha: false })!, familia = letra.slice(letra.indexOf('px') + 3);
-  crear('', datos, 'span').textContent = 'Canción';
+  crear('', datos, 'span').textContent = 'Melodía';
   const titulo = crear('', datos, 'span');
 
   // ---- Medidas ----
@@ -75,7 +77,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   // ---- Estado de la partida ----
 
   let estado: Estado = 'llega', t = 0, tiro = 0, puntos = 0;
-  let cancion = programa[0]!, tramos = cancion.tramos, vuelta = 0, sitio = 0, jugada: Jugada = [];
+  let frase = programa[0]!, sitio = 0, jugada: Jugada = [];
   /** El instante del último toque, o el de empezar el turno. */
   let ultimo = 0, repaso: Repaso | null = null, marcada = -1, avisos: string[] = [];
   /** Los golpes de la maza y el último de cada lámina, en instantes de `performance.now`. */
@@ -84,7 +86,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   /** Toques dados con el sonido dormido. */
   let intentos = 0;
 
-  const meta = () => tramos[vuelta]!, antes = () => tramos[vuelta - 1] ?? 0;
   function pasar(a: Estado): void { estado = a; t = 0; colocar(); }
   function decir(texto: string): void { if (texto) globo.textContent = texto; globo.classList.toggle('ver', !!texto); }
   /** Los letreros van encima de lo que haya sobre las láminas. Si no caben los dos, se queda el premio. */
@@ -105,30 +106,28 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   }
 
   function cargar(): void {
-    cancion = programa[tiro]!;
-    tramos = tiro ? cancion.tramos : cancion.tramos.slice(0, TRAMOS_DE_PRUEBA);
-    vuelta = sitio = 0;
+    frase = programa[tiro]!;
+    sitio = 0;
     jugada = [];
     repaso = null;
-    titulo.textContent = '¿Cuál será?';
+    titulo.textContent = tiro ? `${tiro} de ${FRASES_QUE_CUENTAN}` : 'de prueba';
     premio.classList.remove('ver');
-    decir(tiro ? tiro === 1 ? '¡Ahora va en serio!' : 'Otra canción' : sonidoActivo() ? 'Escucha y repite' : 'Sin sonido: mira dónde da la maza');
+    decir(tiro === 1 ? '¡Ahora va en serio!' : !sonidoActivo() ? 'Mira dónde da la maza' : tiro ? 'Escucha' : 'Escucha y repite');
     pasar('llega');
     tablero.rotular(tiro, puntos);
   }
 
   function escuchar(): void {
-    sitio = 0;
     // Al volver a la app, iPhone tarda en devolver el sonido o espera a un toque. Si ni tocando vuelve, se sigue sin él.
     if (!sonidoDormido()) intentos = 0; else if (intentos < 2) { decir(DORMIDO); pasar('llega'); return; }
+    if (globo.textContent === DORMIDO) decir('Escucha');
     let en = ENTRADA;
-    mandar(cancion.notas.slice(antes(), meta()).map((n, i) => { const va = en; en += cancion.figuras[antes() + i]! * cancion.pulso; return { n, en: va }; }));
-    if (vuelta || globo.textContent === DORMIDO) decir(tiro || !vuelta ? '' : 'Ahora, otro trozo');
+    mandar(frase.notas.map((n, i) => { const va = en; en += frase.figuras[i]! * PULSO; return { n, en: va }; }));
     pasar('escucha');
   }
 
   function siguiente(): void {
-    if (tiro === CANCIONES_QUE_CUENTAN) {
+    if (tiro === FRASES_QUE_CUENTAN) {
       cerrar();
       op.alTerminar({ puntos, jugadas });
       return;
@@ -144,38 +143,39 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     const ms = sitio ? cuando - ultimo : 0;
     ultimo = cuando;
     jugada = anotar(jugada, n, ms);
-    if (n !== cancion.notas[sitio]) { parar(); return; }
+    if (n !== frase.notas[sitio]) { parar(); return; }
     sitio++;
     decir('');
-    if (sitio < meta()) return;
-    if (vuelta === tramos.length - 1) { parar(); return; }
-    if (tiro) op.alAvanzar({ puntos: Math.max(puntos, repasar(cancion, jugada).puntos), jugadas: [...jugadas, jugada] });
-    decir(elegir(BIEN));
-    pasar('bien');
+    if (sitio === frase.notas.length) parar();
   }
 
   function parar(): void {
-    repaso = repasar(cancion, jugada);
-    const { fallo, ratos, compas, puntos: gana } = repaso, entera = sitio === tramos.at(-1), peor = ratos.length > 1 && compas < 0.9 ? desliz(cancion, ratos) : null, era = cancion.notas[sitio]!;
+    repaso = repasar(frase, jugada);
+    const { fallo, ratos, compas, puntos: gana } = repaso, entera = sitio === frase.notas.length, ultima = tiro === FRASES_QUE_CUENTAN, peor = ratos.length > 1 && compas < 0.9 ? desliz(frase, ratos) : null, era = frase.notas[sitio]!, llevado = `Compás, ${Math.round(compas * 100)} %`;
     if (tiro) {
       jugadas.push(jugada);
-      puntos = Math.max(puntos, gana);
+      puntos += gana;
       op.alAvanzar({ puntos, jugadas: [...jugadas] });
     }
     tablero.apuntar(tiro, gana);
     tablero.rotular(tiro, puntos);
-    titulo.textContent = cancion.nombre;
-    marcada = peor?.sitio ?? -1;
-    avisos = [entera ? '¡Entera!' : fallo ? `Era ${nombreDe(era)}, no ${nombreDe(fallo.tocada)}.` : `${ESPERA} segundos sin tocar: era ${nombreDe(era)}.`];
-    if (ratos.length > 1) avisos.push(`Compás, ${Math.round(compas * 100)} %${peor ? `: ▲ más ${peor.corta ? 'larga' : 'corta'}` : ''}`);
-    decir(fallo ? elegir(MAL) : '');
     if (gana) {
       premio.textContent = `+${gana}`;
-      premio.classList.toggle('oro', entera);
+      premio.classList.toggle('oro', entera && !peor);
       premio.classList.add('ver');
     }
-    if (entera) sonidos.fanfarria();
-    else { sonidos.fallo(); mandar([{ n: era, en: ERA }]); }
+    if (entera) {
+      decir(ultima && !peor ? '¡Ni la maza lo hace mejor!' : peor ? llevado : elegir(BIEN));
+      if (ultima) sonidos.fanfarria();
+      pasar('bien');
+      return;
+    }
+    marcada = peor?.sitio ?? -1;
+    avisos = [fallo ? `Era ${nombreDe(era)}, no ${nombreDe(fallo.tocada)}.` : `${ESPERA} segundos sin tocar: era ${nombreDe(era)}.`];
+    if (ratos.length > 1) avisos.push(llevado + (peor ? `: ▲ más ${peor.corta ? 'larga' : 'corta'}` : ''));
+    decir(fallo ? elegir(MAL) : '');
+    sonidos.fallo();
+    mandar([{ n: era, en: ERA }]);
     pasar('golpe');
   }
 
@@ -184,16 +184,16 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const escuchas = new AbortController(), { signal } = escuchas;
   lienzo.addEventListener('pointerdown', ev => {
     despertarSonido();
-    if (estado === 'golpe') { if (t > 1.5) siguiente(); return; }
+    if (estado === 'golpe') { if (t > LEIDA) siguiente(); return; }
     const caja = lienzo.getBoundingClientRect();
     if (ev.clientY - caja.top < techo - 10) return;
     if (estado === 'escucha' || estado === 'llega') { if (!sonidoDormido()) decir('Espera a que acabe'); }
     // Dos dedos a la vez son uno: el segundo ni suena ni cuenta.
-    else if (estado === 'toca' && !(sitio && ev.timeStamp - ultimo < REBOTE)) tocar(laminaDe((ev.clientX - caja.left) / paso, cancion.notas[sitio]!), ev.timeStamp);
+    else if (estado === 'toca' && !(sitio && ev.timeStamp - ultimo < REBOTE)) tocar(laminaDe((ev.clientX - caja.left) / paso, frase.notas[sitio]!), ev.timeStamp);
   }, { signal });
   // iPhone solo despierta el sonido al levantar el dedo.
   raiz.addEventListener('pointerup', () => { if (sonidoDormido()) { intentos++; despertarSonido(); } }, { signal });
-  // Lo que se pasa fuera de la app no cuenta para el compás, y el trozo que se quedó a medias vuelve a sonar.
+  // Lo que se pasa fuera de la app no cuenta para el compás, y la frase que se quedó a medias vuelve a sonar.
   let fuera = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { fuera = performance.now(); melodia.parar(); return; }
@@ -207,12 +207,12 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   function mover(dt: number, ahora: number): void {
     t += dt;
     for (const g of golpes) if (g.t <= ahora) dio[g.n] = Math.max(dio[g.n]!, g.t);
-    if (estado === 'llega' && t > 0.8) escuchar();
+    if (estado === 'llega' && t > (tiro > 1 ? 0.35 : 0.8)) escuchar();
     else if (estado === 'escucha' && ahora > golpes.at(-1)!.t + TURNO * 1000) {
       ultimo = ahora;
-      decir(tiro || !vuelta ? 'Te toca' : 'Tócalo todo, desde el principio');
+      decir('Te toca');
       pasar('toca');
-    } else if (estado === 'toca') { if (ahora - ultimo >= ESPERA * 1000) parar(); } else if (estado === 'bien' && t > 0.4) { vuelta++; escuchar(); } else if (estado === 'golpe' && t > 5) siguiente();
+    } else if (estado === 'toca') { if (ahora - ultimo >= ESPERA * 1000) parar(); } else if (estado === 'bien' ? t > (tiro === FRASES_QUE_CUENTAN ? FINAL : PREMIO) : estado === 'golpe' && t > FICHERO) siguiente();
   }
 
   // ---- Dibujo ----
@@ -235,7 +235,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       const y0 = medio + l * largoDe(0) * 0.31, y1 = medio + l * largoDe(7) * 0.31;
       c.save(); c.translate(0, y0); c.rotate(Math.atan2(y1 - y0, w)); c.drawImage(arte.liston, 0, -grueso / 2, w, grueso); c.restore();
     }
-    const acaba = estado === 'golpe' && sitio < tramos.at(-1)!, era = acaba ? cancion.notas[sitio]! : -1, tocada = acaba && repaso!.fallo ? repaso!.fallo.tocada : -1;
+    const acaba = estado === 'golpe', era = acaba ? frase.notas[sitio]! : -1, tocada = acaba && repaso!.fallo ? repaso!.fallo.tocada : -1;
     for (let n = 0; n < 8; n++) {
       // Se hunde con el golpe y vuelve; la luz tarda más en irse.
       const hace = Math.max(0, ahora - dio[n]!) / 1000, b = Math.exp(-hace * 5), alto = largoDe(n), x = centro(n) - ancho / 2, y = medio - alto / 2 + 6 * Math.exp(-hace * 13), borde = () => { c.beginPath(); c.roundRect(x + 1, y + 1, ancho - 2, alto - 3, ancho * 0.16); };
@@ -277,30 +277,29 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.restore();
   }
 
-  /** La canción sin decir sus notas: una raya por cada una, tan larga como dura. Llenas las hechas, en hueco las de esta vuelta, finas las que faltan. */
+  /** La frase sin decir sus notas: una raya por cada una, tan larga como dura. Llenas las hechas y en hueco las que faltan. */
   function pintarTira(ahora: number): void {
-    const n = tramos.at(-1)!, pulsos = cancion.figuras.slice(0, n).reduce((a, b) => a + b), aire = 9 * (tramos.length - 1), u = Math.min(20, (w - 44 - aire) / pulsos), ancho = u * pulsos + aire + 28;
-    const suena = estado === 'escucha' ? antes() + golpes.filter(g => g.t <= ahora).length - 1 : -1, hechas = estado === 'escucha' ? suena : estado === 'bien' ? meta() : sitio;
+    const { figuras } = frase, pulsos = figuras.reduce((a, b) => a + b), u = Math.min(28, (w - 44) / pulsos), ancho = u * pulsos + 28;
+    const suena = estado === 'escucha' ? golpes.filter(g => g.t <= ahora).length - 1 : -1, hechas = estado === 'escucha' ? suena : sitio;
     c.save();
     c.translate((w - ancho) / 2, techo - TIRA - 8);
     papel(c, ancho, TIRA);
     let x = 14;
-    for (let i = 0; i < n; i++) {
-      if (tramos.includes(i)) x += 9;
-      const largo = cancion.figuras[i]! * u - 2.5, alto = i === suena ? 20 : i < meta() ? 9 : 2.5;
+    figuras.forEach((f, i) => {
+      const largo = f * u - 2.5, alto = i === suena ? 20 : 9;
       c.beginPath(); c.roundRect(x, (TIRA - alto) / 2, largo, alto, Math.min(alto, largo) / 3);
-      if (i !== suena && i >= hechas && i < meta()) { c.lineWidth = 1.5; c.strokeStyle = 'rgb(74 56 44 / .75)'; c.stroke(); } else { c.fillStyle = i === suena ? CORAL : i < hechas ? TINTA : 'rgb(74 56 44 / .5)'; c.fill(); }
-      x += cancion.figuras[i]! * u;
-    }
+      if (i !== suena && i >= hechas) { c.lineWidth = 1.5; c.strokeStyle = 'rgb(74 56 44 / .75)'; c.stroke(); } else { c.fillStyle = i === suena ? CORAL : TINTA; c.fill(); }
+      x += f * u;
+    });
     // El tiempo que queda, cuando empieza a apretar.
     const espera = (ahora - ultimo) / 1000;
     if (estado === 'toca' && espera > PRISA) { c.fillStyle = CORAL; c.fillRect(12, TIRA - 9, (ancho - 24) * (1 - (espera - PRISA) / (ESPERA - PRISA)), 5); }
     c.restore();
   }
 
-  /** La canción en su pentagrama, hasta donde llegó la mejor vuelta, que es la que puntúa: con aspa la que se tocó, en hueco la que era y con un triángulo la que más se fue del compás. */
+  /** La frase entera en su pentagrama: con aspa la que se tocó, en hueco la que era, más claras las que faltaban y con un triángulo la que más se fue del compás. */
   function pintarFicha(): void {
-    const ancho = Math.min(w - 16, 350), linea = 7, suelo = 99, columnaDe = (i: number) => 40 + (i + 0.5) * (ancho - 62) / NOTAS_POR_CANCION, { fallo, notas } = repaso!;
+    const ancho = Math.min(w - 16, 350), linea = 7, suelo = 99, columnaDe = (i: number) => 40 + (i + 0.5) * (ancho - 62) / frase.notas.length, { fallo } = repaso!;
     c.save();
     c.translate((w - ancho) / 2, techo - FICHA - 8);
     c.globalAlpha = limitar(t * 5);
@@ -322,11 +321,10 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       c.fillStyle = hueca ? '#fbeccb' : TINTA; c.fill(); c.stroke();
     };
     c.lineWidth = 1.5;
-    for (let i = 0; i < Math.min(Math.max(notas, sitio + 1), tramos.at(-1)!); i++) {
-      // A las que solo se llegó en la vuelta de antes, más claras.
+    frase.notas.forEach((n, i) => {
       c.globalAlpha = limitar(t * 5) * (i > sitio ? 0.4 : 1);
-      nota(columnaDe(i), cancion.notas[i]!, i === sitio);
-    }
+      nota(columnaDe(i), n, i === sitio);
+    });
     c.globalAlpha = limitar(t * 5);
     c.strokeStyle = c.fillStyle = '#b03a28';
     if (fallo) { c.lineWidth = 2.6; aspa(columnaDe(sitio) + 12, suelo + linea - fallo.tocada * linea / 2, 4); }

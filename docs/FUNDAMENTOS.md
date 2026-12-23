@@ -87,7 +87,7 @@ La portada se actualiza sola al publicar; en el resto de pantallas sale un botó
 | --- | --- | --- |
 | Puntería | Puntos | Tiro a la diana en la barriga, petanca, tirachinas |
 | Velocidad | Tiempo | Desenrollar el papel sin romperlo |
-| Memoria | Aciertos seguidos | Repetir una canción que crece, al xilófono |
+| Memoria | Aciertos seguidos | Repetir melodías cada vez más largas, al xilófono |
 | Oído | Puntos | Encontrar de memoria una nota que acaba de sonar |
 | Cálculo | Aciertos en 60 segundos | Cuentas rápidas |
 | Lógica | Tiempo y fallos | Un puzle corto |
@@ -174,23 +174,27 @@ la garrucha, cuánto antes o más tarde soltar. Postes y cuerdas están pintados
 repintarlo. El trigo empieza a 11,2 metros, levanta uno y se queda con la china que entra. Los puntos están ajustados con partidas
 simuladas, no con personas. El roce del viento en las telas y lo que frena cada globo son valores plausibles, no medidos.
 
-**Xilófono (versión 3), el de memoria**
+**Xilófono (versión 4), el de memoria**
 
 | Factor | Cómo actúa |
 | --- | --- |
 | Láminas | Ocho, de Do5 a Do6, afinadas de verdad y a todo el ancho. Cada una lleva su nombre, su color y su largo |
-| Canción | Dieciocho notas de una melodía popular o de dominio público, con su ritmo. Hay trece y no se repiten en una partida |
-| Vueltas | La maza toca un trozo nuevo, de dos a cinco notas, cortado por donde respira la canción, y se toca todo desde el principio |
+| Melodías | Ocho, de 3, 4, 5, 6, 7, 8, 9 y 10 notas. Cada una es nueva y se toca solo la que acaba de sonar, sin repetir las anteriores |
+| De dónde salen | Se inventan con la semilla: casi todo pasos y terceras, en Do mayor, con compases enteros y acabando en reposo una de cada dos |
 | Toque | Suena y cuenta al caer el dedo. Entre dos láminas vale la buena; un segundo dedo a menos de 60 ms no cuenta |
-| Fallo | El primero acaba la canción, igual que siete segundos sin tocar. Se dice qué nota era, se marca y suena |
-| Puntos | 50 por nota seguida y hasta 100 más por el compás. Máximo, 1000 |
-| Compás | Cuenta la proporción entre notas, no la velocidad. El error se mide en lo que tiembla una mano normal (15 ms y un 4,5 % de la nota). Las figuras raras pesan más. Entre trozo y trozo se puede respirar: lo que sobre ahí, hasta un pulso, no resta. Un triángulo señala la que más se fue |
+| Fallo | Cierra esa melodía, igual que siete segundos sin tocar. Lo acertado se queda, se dice qué nota era y suena la siguiente |
+| Puntos | 20 por nota seguida y hasta 2 más por nota por el compás. Se suman las ocho. Máximo, 1144 |
+| Compás | Cuenta la proporción entre notas, no la velocidad. El error se mide en lo que tiembla una mano normal (15 ms y un 4,5 % de la nota). Las figuras raras pesan más. Un triángulo señala la que más se fue |
 | Sonido | Un xilófono de verdad, grabado. Repetir una lámina corta su vibración anterior |
 
-La de prueba tiene dos trozos. Recordar vale más que el ritmo, y la ficha enseña la vuelta que puntúa. La canción queda puesta de
-antemano en el reloj de sonido y el dibujo la sigue, contando con el retardo del altavoz o los cascos. Una tira enseña cuántas notas
-van y cuánto dura cada una, sin decir cuáles. Sin sonido se puede jugar mirando dónde da la maza. Si se sale de la app a mitad de un
-trozo, vuelve a sonar; si el sonido sigue dormido, espera a un toque.
+Hasta la versión 3 se repetía todo desde el principio, como en el Simon: seis de cada diez toques eran repetición, un desliz pronto
+acababa la canción y, al ser canciones populares, ganaba quien se las supiera. Son cuentas y partidas simuladas, no pruebas con gente.
+
+Antes de las ocho hay una de prueba, de tres notas. En una misma melodía, recordar una nota más siempre vale más que el compás. La
+melodía queda puesta de antemano en el reloj de sonido y el dibujo la sigue, contando con el retardo del altavoz o los cascos. Una
+tira enseña cuántas notas van y cuánto dura cada una, sin decir cuáles. Si sale bien se pasa enseguida a la siguiente; la ficha con
+el pentagrama solo aparece al fallar. Sin sonido se puede jugar mirando dónde da la maza. Si se sale de la app a mitad de una
+melodía, vuelve a sonar; si el sonido sigue dormido, espera a un toque.
 
 **Afinar de Oído (versión 2)**
 
@@ -216,9 +220,22 @@ aunque el iPhone esté en silencio.
 
 ### Sonido
 
-Las láminas del xilófono son grabaciones de [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) (CC0): se pueden usar sin permiso
-ni mención, también en las tiendas. Están en `src/sonidos/`, y mientras cargan suenan otras calculadas. Todo lo demás se calcula en
-el momento. Un sonido nuevo tiene que ser libre de derechos y apuntarse aquí.
+Todo son **grabaciones de verdad y de dominio público (CC0)**: se pueden usar sin permiso ni mención. Están en `src/sonidos/`. Los
+ruidos llevan varias tomas en un mismo archivo: suena una al azar, sin repetir la anterior, y cada vez con un tono y un volumen algo
+distintos. Mientras cargan suenan otros calculados. Solo se calcula siempre el tono de Afinar de Oído, que tiene que ser puro.
+Un sonido nuevo tiene que ser libre de derechos y apuntarse aquí.
+
+| Fuente | Qué suena |
+| --- | --- |
+| [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) | Xilófono; marimba del fallo |
+| Cintas de efectos de la USC, en archive.org: `Red_Library_Foley_Props_1` a `5`, `Red_Library_Footsteps_4`, `Red_Library_Water_1`, `Red_Library_Fights`, `Red_Library_Sports`, `GOLD_TAPE_57_Space_Flight_Chatter`, `SSE_Library_WEAPONS`, `SSE_Library_SPORTS`, `SSE_Library_CARTOON`, `SSE_Library_DIRT_SAND` | Arco, flechas, palmada, corcho, pasos y arena de la petanca, billar que hace de bolas de acero, gomas, globos, agua y lona |
+| [Kenney](https://kenney.nl): Impact Sounds y RPG Audio | Refuerzos de golpes, madera, cuero y tela |
+| Ben Burnes: Melon y Organic Wooshes | Palmada; brazo |
+
+- **Antes de ir a las tiendas hay que revisar las cintas de la USC:** archive.org las da como CC0, pero sin más prueba de los derechos.
+- La petanca suena con parecidos. Lo mejor sería grabar unas bolas de verdad.
+- **ElevenLabs, descartado (diciembre de 2026):** el plan gratuito no da licencia comercial, y sus condiciones no dejan ofrecer los
+  efectos como archivos sueltos, que es lo que hace un repositorio público.
 
 ### Estilo visual
 
@@ -226,14 +243,14 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
 **Es el estilo de todos los minijuegos**, los de ahora y los que vengan.
 
 - **Fondos bucólicos y casi vacíos:** cielo, montes lejanos, campo y solo lo que el juego necesita. Sin edificios, personas,
-  animales ni adornos. La única excepción es el barrigón, por decisión del titular (23 de diciembre de 2026).
+  animales ni adornos. Hay dos excepciones, por decisión del titular (23 de diciembre de 2026): el barrigón y el parque de la petanca.
 - **Cada minijuego, en un paisaje de España.**
 
 | Dónde | Paisaje |
 | --- | --- |
 | Portada | Picos de Europa: prado y caliza, con el Naranjo de Bulnes a la derecha |
 | Tiro al Barrigón | La pradera de la ilustración original |
-| Petanca | Dehesa extremeña, con encinas lejanas |
+| Petanca | Parque de barrio, con plátanos, pisos de toldos verdes y jubilados mirando |
 | Tirachinas | Claro junto a un trigal de Castilla, con seis postes |
 | Xilófono | Lagos de Covadonga a mediodía |
 | Afinar de Oído | Amanecer en la meseta, con los cables sobre lavanda |

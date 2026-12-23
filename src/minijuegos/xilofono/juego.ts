@@ -12,16 +12,16 @@ async function cargar(): Promise<void> {
 
 export const xilofonoJuego: Minijuego = {
   id: 'xilofono',
-  version: 3,
+  version: 4,
   nombre: 'Xilófono',
   categoria: 'Memoria',
-  resumen: 'Repite la canción al xilófono, cada vez más larga.',
+  resumen: 'Repite la melodía al xilófono: cada una trae una nota más.',
   instrucciones: [
     'Mira y escucha dónde da la maza, y repítelo tocando las láminas.',
-    'Luego suena otro trozo. Toca todo desde el principio: lo de antes y lo nuevo. Y así hasta dieciocho notas.',
-    'Cada nota que recuerdes seguida vale 50 puntos. Llevar el compás de la canción suma hasta 100 más.',
-    'La canción acaba con el primer fallo, o si pasas siete segundos sin tocar.',
-    'La primera canción es corta y de prueba. Luego tienes tres y vale la mejor.',
+    'Son ocho melodías y todas son nuevas: toca solo la que acaba de sonar. La primera tiene tres notas y cada una trae una más, hasta diez.',
+    'Cada nota seguida que aciertes vale 20 puntos, y llevar bien el compás suma hasta 2 más por nota.',
+    'Si fallas una nota, o pasas siete segundos sin tocar, te quedas con lo acertado y suena la siguiente.',
+    'Antes hay una de prueba, que no cuenta. Las otras ocho se suman.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,
   preparar: () => (cargando ??= cargar().catch(e => { cargando = null; throw e; })),

@@ -1,4 +1,24 @@
 import { lamina } from '../sonidos/modelos.ts';
+import urlAcero from '../sonidos/acero.mp3';
+import urlAgua from '../sonidos/agua.mp3';
+import urlArena from '../sonidos/arena.mp3';
+import urlBrazo from '../sonidos/brazo.mp3';
+import urlCoger from '../sonidos/coger.mp3';
+import urlCorcho from '../sonidos/corcho.mp3';
+import urlCrujido from '../sonidos/crujido.mp3';
+import urlDisparo from '../sonidos/disparo.mp3';
+import urlFallo from '../sonidos/fallo.mp3';
+import urlGlobo from '../sonidos/globo.mp3';
+import urlGoma from '../sonidos/goma.mp3';
+import urlGomazo from '../sonidos/gomazo.mp3';
+import urlGravilla from '../sonidos/gravilla.mp3';
+import urlLona from '../sonidos/lona.mp3';
+import urlPalmada from '../sonidos/palmada.mp3';
+import urlRodar from '../sonidos/rodar.mp3';
+import urlSeco from '../sonidos/seco.mp3';
+import urlSilbido from '../sonidos/silbido.mp3';
+import urlTabla from '../sonidos/tabla.mp3';
+import urlTierra from '../sonidos/tierra.mp3';
 import urlDo5 from '../sonidos/xilofono-do5.mp3';
 import urlDo6 from '../sonidos/xilofono-do6.mp3';
 import urlSol5 from '../sonidos/xilofono-sol5.mp3';
@@ -140,20 +160,34 @@ interface Grabacion { url: string; nota: number; volumen: number; datos?: AudioB
 const grabar = (url: string, volumen: number, nota = 1): Grabacion => ({ url, nota, volumen, desde: 0 });
 const XILOFONO = [grabar(urlDo5, 1.4, 527), grabar(urlSol5, 1, 790.2), grabar(urlDo6, 1, 1055.8)];
 
+/** Varias tomas del mismo ruido, también de verdad y de dominio público: van seguidas en un archivo, una cada `cada` segundos. */
+interface Tomas { url: string; cada: number; datos?: AudioBuffer; desde: number[]; ultima: number }
+const tomar = (url: string, cuantas: number, cada: number): Tomas => ({ url, cada, desde: Array.from({ length: cuantas }, (_, i) => i * cada), ultima: -1 });
+const TOMAS = {
+  crujido: tomar(urlCrujido, 5, 0.2), disparo: tomar(urlDisparo, 3, 0.4), silbido: tomar(urlSilbido, 5, 0.5),
+  palmada: tomar(urlPalmada, 2, 0.45), corcho: tomar(urlCorcho, 3, 0.2), seco: tomar(urlSeco, 2, 0.4),
+  coger: tomar(urlCoger, 2, 0.5), tierra: tomar(urlTierra, 3, 0.45), gravilla: tomar(urlGravilla, 3, 0.45),
+  arena: tomar(urlArena, 2, 0.45), rodar: tomar(urlRodar, 6, 0.3), acero: tomar(urlAcero, 5, 0.25),
+  tabla: tomar(urlTabla, 4, 0.35), brazo: tomar(urlBrazo, 3, 0.3), goma: tomar(urlGoma, 3, 0.3),
+  gomazo: tomar(urlGomazo, 4, 0.35), globo: tomar(urlGlobo, 4, 0.35), agua: tomar(urlAgua, 1, 1.1),
+  lona: tomar(urlLona, 2, 0.3), fallo: tomar(urlFallo, 1, 1.1),
+};
+
 /** Trae las grabaciones. Mientras llegan, o si no llegan, suenan las calculadas. */
 function preparar(c: AudioContext): void {
-  for (const g of XILOFONO) {
-    fetch(g.url).then(r => r.arrayBuffer()).then(b => c.decodeAudioData(b)).then(datos => {
+  const traer = (url: string, lista: (datos: AudioBuffer, golpe: (desde: number) => number) => void) => {
+    fetch(url).then(r => r.arrayBuffer()).then(b => c.decodeAudioData(b)).then(datos => {
       // Cada navegador deja un silencio distinto al abrir un mp3: se salta, para que el golpe suene con el dedo.
-      const s = datos.getChannelData(0), i = s.findIndex(x => Math.abs(x) > 0.02);
-      g.desde = Math.max(0, i / datos.sampleRate - 0.002);
-      g.datos = datos;
+      const s = datos.getChannelData(0), hz = datos.sampleRate;
+      lista(datos, desde => { let i = Math.round(desde * hz); while (i < s.length && Math.abs(s[i]!) <= 0.02) i++; return Math.max(0, i / hz - 0.002); });
     }).catch(() => { /* se queda la calculada */ });
-  }
+  };
+  for (const g of XILOFONO) traer(g.url, (datos, golpe) => { g.desde = golpe(0); g.datos = datos; });
+  for (const g of Object.values(TOMAS)) traer(g.url, (datos, golpe) => { g.desde = g.desde.map(golpe); g.datos = datos; });
 }
 
 /** Suena en el segundo `t` del reloj de sonido. `brillo`: hasta qué frecuencia pasa. Devuelve su volumen, para poder pararlo. */
-function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, t: number, ritmo: number, brillo: number, desde = 0): GainNode {
+function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, t: number, ritmo: number, brillo: number, desde = 0, dura?: number): GainNode {
   const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
   s.buffer = datos;
   s.playbackRate.value = ritmo;
@@ -162,8 +196,18 @@ function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, t: number
   f.Q.value = 0;
   f.frequency.value = brillo;
   s.connect(f).connect(g).connect(salidas(c).sala);
-  s.start(t, desde);
+  s.start(t, desde, dura);
   return g;
+}
+
+/** Una toma al azar, nunca la de antes, y un poco distinta cada vez. Devuelve si suena: si aún no ha llegado, toca calcularla. */
+function toma(cual: keyof typeof TOMAS, volumen: number, ritmo = 1, brillo = 20000, retraso = 0): boolean {
+  const g: Tomas = TOMAS[cual];
+  if (!activo || !ctx || ctx.state !== 'running' || !g.datos) return false;
+  const n = g.desde.length, i = g.ultima < 0 ? Math.floor(Math.random() * n) : (g.ultima + 1 + Math.floor(Math.random() * (n - 1))) % n;
+  g.ultima = i;
+  muestra(ctx, g.datos, volumen * (0.88 + Math.random() * 0.2), ctx.currentTime + retraso, ritmo * (0.95 + Math.random() * 0.1), brillo, g.desde[i], g.cada - 0.03);
+  return true;
 }
 
 /** El último golpe de cada lámina: la maza, al volver a dar, para lo que quedaba. */
@@ -271,59 +315,101 @@ export function crearCoro(): Coro {
   return coro;
 }
 
+/** Cada uno prueba con las grabaciones y, si aún no están, se calcula. Los golpes flojos, además de sonar menos, suenan más apagados. */
 export const sonidos = {
   /** Crujido de la madera al doblarse: más agudo cuanto más tensa. */
   crujido: (tension: number) => {
+    if (toma('crujido', 0.03 + 0.09 * tension, 0.6 + 0.35 * tension)) return;
     ruido('bandpass', 260 + 520 * tension, 180 + 380 * tension, 0.045, 0.25 + 0.3 * tension, 0, 9);
     tono('sawtooth', 70 + 60 * tension, 55 + 40 * tension, 0.03, 0.035);
   },
   /** Latigazo de la cuerda y zumbido que queda en ella. */
   disparo: (tension: number) => {
+    if (toma('disparo', 0.42 * tension, 0.85 + 0.2 * tension)) return;
     ruido('bandpass', 3200, 500, 0.09, 0.9 * tension, 0, 0.8);
     tono('triangle', 210, 120, 0.3, 0.32 * tension);
     tono('sawtooth', 105, 92, 0.22, 0.09 * tension, 0.01);
   },
-  silbido: (segundos: number, tension: number) => ruido('bandpass', 1500, 650, segundos, 0.16 * tension, 0.04, 3, segundos * 0.35),
+  silbido: (segundos: number, tension: number) => {
+    if (toma('silbido', 0.08 * tension, Math.min(1.1, Math.max(0.6, 0.42 / segundos)), 20000, 0.04)) return;
+    ruido('bandpass', 1500, 650, segundos, 0.16 * tension, 0.04, 3, segundos * 0.35);
+  },
   /** Palmada en la barriga: chasquido de piel y masa que retumba. */
   carne: (fuerza: number) => {
+    if (toma('palmada', 0.55 + 0.65 * fuerza, 1.05 - 0.15 * fuerza, 3000 + 9000 * fuerza)) return;
     ruido('lowpass', 2600, 160, 0.13, 0.35 + 0.6 * fuerza);
     tono('sine', 135, 42, 0.32, 0.45 + 0.4 * fuerza);
     tono('sine', 88, 60, 0.3, 0.14, 0.12);
   },
-  ventosa: () => { tono('sine', 190, 60, 0.2, 0.4); tono('sine', 700, 240, 0.07, 0.15, 0.02); },
+  ventosa: () => {
+    if (toma('corcho', 0.11, 0.75, 20000, 0.03)) return;
+    tono('sine', 190, 60, 0.2, 0.4);
+    tono('sine', 700, 240, 0.07, 0.15, 0.02);
+  },
   /** Golpe seco contra el suelo. */
-  seco: () => { ruido('bandpass', 1900, 700, 0.06, 0.8, 0, 2); tono('triangle', 340, 160, 0.09, 0.3); },
-  fallo: () => tono('sine', 420, 110, 0.4, 0.12, 0.18),
-  recargar: () => { ruido('bandpass', 1400, 2600, 0.12, 0.1, 0, 2, 0.05); ruido('bandpass', 2400, 1800, 0.03, 0.35, 0.3, 5); },
+  seco: () => {
+    if (toma('seco', 0.5)) return;
+    ruido('bandpass', 1900, 700, 0.06, 0.8, 0, 2);
+    tono('triangle', 340, 160, 0.09, 0.3);
+  },
+  fallo: () => { if (!toma('fallo', 0.14, 1, 20000, 0.18)) tono('sine', 420, 110, 0.4, 0.12, 0.18); },
+  recargar: () => {
+    if (toma('coger', 0.12)) return;
+    ruido('bandpass', 1400, 2600, 0.12, 0.1, 0, 2, 0.05);
+    ruido('bandpass', 2400, 1800, 0.03, 0.35, 0.3, 5);
+  },
   /** La bola contra el suelo: masa que retumba y chinas que saltan. */
   bote: (golpe: number, blando: number) => {
     const f = Math.min(1, golpe / 6);
+    if (toma(blando > 0.7 ? 'arena' : blando > 0.2 ? 'gravilla' : 'tierra', (0.1 + 0.7 * f) * (blando > 0.7 ? 0.5 : blando > 0.2 ? 1.25 : 1), 1.1 - 0.2 * f, 1800 + 10000 * f)) return;
     tono('sine', 150 - 50 * blando, 48, 0.12 + 0.1 * f, 0.15 + 0.55 * f);
     ruido('bandpass', 2600 - 1500 * blando, 500, 0.07 + 0.1 * f, 0.1 + 0.55 * f, 0, 0.9);
   },
   /** Un granito del rodar: suenan muchos seguidos. */
-  china: (rapidez: number) => ruido('bandpass', 700 + 500 * Math.random() + 250 * rapidez, 420, 0.05, Math.min(0.22, 0.05 + 0.06 * rapidez), 0, 2.5),
+  china: (rapidez: number) => {
+    if (toma('rodar', Math.min(0.12, 0.02 + 0.028 * rapidez), 0.75 + Math.min(0.35, 0.1 * rapidez), 2500 + 2500 * rapidez)) return;
+    ruido('bandpass', 700 + 500 * Math.random() + 250 * rapidez, 420, 0.05, Math.min(0.22, 0.05 + 0.06 * rapidez), 0, 2.5);
+  },
   /** Acero contra madera. */
   toque: (golpe: number) => {
     const f = Math.min(1, 0.35 + golpe / 3);
+    if (toma('acero', 0.62 * f, 1, 4000 + 12000 * f)) return;
     tono('triangle', 2350, 2200, 0.16, 0.16 * f);
     tono('sine', 3900, 3750, 0.1, 0.07 * f);
     ruido('bandpass', 3000, 1500, 0.03, 0.5 * f, 0, 2);
   },
-  tabla: (golpe: number) => { tono('triangle', 260, 120, 0.12, Math.min(0.45, 0.12 + golpe * 0.08)); ruido('bandpass', 1100, 500, 0.06, Math.min(0.6, 0.15 + golpe * 0.1), 0, 2); },
+  tabla: (golpe: number) => {
+    if (toma('tabla', Math.min(0.48, 0.12 + golpe * 0.072), 0.85, 3000 + 2500 * golpe)) return;
+    tono('triangle', 260, 120, 0.12, Math.min(0.45, 0.12 + golpe * 0.08));
+    ruido('bandpass', 1100, 500, 0.06, Math.min(0.6, 0.15 + golpe * 0.1), 0, 2);
+  },
   /** El brazo que pasa. */
-  brazo: (fuerza: number) => ruido('bandpass', 500, 1300, 0.22, 0.12 + 0.2 * fuerza, 0, 1.2, 0.1),
+  brazo: (fuerza: number) => { if (!toma('brazo', 0.05 + 0.09 * fuerza, 0.65 + 0.25 * fuerza)) ruido('bandpass', 500, 1300, 0.22, 0.12 + 0.2 * fuerza, 0, 1.2, 0.1); },
   /** La goma que cede y, al soltarla, restalla. */
-  goma: (tension: number) => { tono('sawtooth', 120 + 260 * tension, 135 + 300 * tension, 0.05, 0.03); ruido('bandpass', 500 + 900 * tension, 700 + 900 * tension, 0.05, 0.12, 0, 6); },
-  gomazo: (tension: number) => { ruido('bandpass', 2600, 700, 0.06, 0.4 + 0.5 * tension, 0, 1.2); tono('triangle', 320 + 160 * tension, 110, 0.16, 0.3); tono('sawtooth', 190, 150, 0.12, 0.05, 0.02); },
+  goma: (tension: number) => {
+    if (toma('goma', 0.03 + 0.025 * tension, 0.8 + 0.6 * tension)) return;
+    tono('sawtooth', 120 + 260 * tension, 135 + 300 * tension, 0.05, 0.03);
+    ruido('bandpass', 500 + 900 * tension, 700 + 900 * tension, 0.05, 0.12, 0, 6);
+  },
+  gomazo: (tension: number) => {
+    if (toma('gomazo', 0.15 + 0.16 * tension, 0.85 + 0.25 * tension)) return;
+    ruido('bandpass', 2600, 700, 0.06, 0.4 + 0.5 * tension, 0, 1.2);
+    tono('triangle', 320 + 160 * tension, 110, 0.16, 0.3);
+    tono('sawtooth', 190, 150, 0.12, 0.05, 0.02);
+  },
   /** Un globo de agua: el estallido y lo que cae después. */
   reventon: (grande: number) => {
+    if (toma('globo', 0.48, 1.15 - 0.25 * grande)) { toma('agua', 0.17 + 0.13 * grande, 1.25 - 0.3 * grande, 20000, 0.03); return; }
     ruido('highpass', 1800, 900, 0.035, 0.9);
     tono('sine', 620 - 260 * grande, 130, 0.11, 0.4);
     ruido('bandpass', 2600, 500, 0.28 + 0.2 * grande, 0.55, 0.02, 0.8);
     for (let i = 0; i < 5; i++) tono('sine', 700 + Math.random() * 900, 1100 + Math.random() * 900, 0.04, 0.07, 0.18 + i * 0.07 + Math.random() * 0.04);
   },
-  trapo: () => { ruido('lowpass', 900, 200, 0.14, 0.7); ruido('bandpass', 420, 260, 0.2, 0.25, 0.05, 1.5, 0.05); },
+  trapo: () => {
+    if (toma('lona', 0.43)) return;
+    ruido('lowpass', 900, 200, 0.14, 0.7);
+    ruido('bandpass', 420, 260, 0.2, 0.25, 0.05, 1.5, 0.05);
+  },
   /** Una lámina del xilófono, con su golpe de maza. */
   lamina: (nota: number) => { golpear(nota, 0.7); },
   /** Carrerilla por las láminas y, al llegar arriba, el acorde. */

@@ -36,7 +36,7 @@ type Estado = 'lista' | 'tensa' | 'suelta' | 'vuela' | 'golpe';
 type V3 = [number, number, number];
 interface Mota { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; dura: number; r: number }
 
-/** Color que toma la pista según el suelo. Las piedras que estorban se dibujan aparte: son las de las reglas, y no hay otras. */
+/** Color que toma la pista según el suelo. Las piedras que estorban se dibujan aparte: son las de las reglas. Las chinas pintadas no cuentan. */
 const TONOS = { tierra: 'rgb(176 98 52 / .2)', gravilla: 'rgb(128 128 134 / .26)', arena: 'rgb(255 236 190 / .3)' };
 
 const suave = (k: number) => k * k * (3 - 2 * k);
