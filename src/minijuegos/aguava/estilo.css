@@ -1,0 +1,8 @@
+/* Lo común a todas las partidas está en nucleo/escena.css. */
+.aguava .pista { bottom: calc(env(safe-area-inset-bottom) + 74px); }
+/* En los bajitos el sendero llega hasta los datos: la ayuda, por encima del orinal. */
+@media (max-height: 700px) { .aguava .pista { bottom: calc(env(safe-area-inset-bottom) + 162px); } }
+/* Tumbado no cabe el sendero, y aquí no hay carriles que lo digan. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .aguava::after { content: "Pon el móvil de pie para jugar"; position: absolute; inset: 0; display: grid; place-content: center; background: rgb(38 46 28 / .82); color: var(--crema); font-size: 22px; font-weight: 800; }
+}
