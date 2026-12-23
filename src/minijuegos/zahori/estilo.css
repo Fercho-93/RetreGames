@@ -1,0 +1,19 @@
+/* Lo común a todas las partidas está en nucleo/escena.css. */
+.zahori .botones { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); width: min(calc(100% - 24px), 340px); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; transform: translateX(-50%); transition: opacity .25s; }
+.zahori .columna:not(.mandos) .botones { opacity: .35; }
+.zahori .botones .boton { position: relative; min-height: 58px; padding: 6px 8px 8px; line-height: 1.15; white-space: nowrap; touch-action: none; overflow: hidden; }
+.zahori .botones span { display: block; pointer-events: none; }
+.zahori .botones span + span { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Lo que falta para cavar mientras se mantiene pulsado. */
+.zahori .avance { position: absolute; inset: 4px 5px 9px; border-radius: 9px; background: rgb(255 246 224 / .38); transform: scaleX(0); transform-origin: 0 50%; pointer-events: none; }
+.zahori .pista { z-index: 1; bottom: auto; opacity: 1; padding: 0 10px; }
+.zahori .pista p { max-width: 340px; line-height: 1.25; text-align: center; text-wrap: balance; white-space: pre-line; transition: opacity .2s; }
+.zahori .pista p:empty { opacity: 0; }
+.zahori .tapa .batir { visibility: hidden; }
+.zahori .dedo { top: 58%; box-shadow: 0 0 0 2.5px rgb(74 56 44 / .7); }
+.zahori .ensena.apuntado .dedo { display: none; }
+/* Tumbado, un paso se queda en nada. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .zahori .pista { z-index: auto; }
+  .zahori::after { content: "Pon el móvil de pie para jugar"; position: absolute; inset: 0; display: grid; place-content: center; background: rgb(38 46 28 / .82); color: var(--crema); font-size: 22px; font-weight: 800; }
+}
