@@ -43,7 +43,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .tarjeta, .hoja, .instalar, .pregunta { border: 0 solid transparent; border-image: url(./arte/papel.webp) 40 40 56 fill / 20px 20px 28px / 2.5px 4px 9px 3.5px; }
 .retal, .volver, footer { border: 0 solid transparent; border-image: url(./arte/retal.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
 .etiqueta, .marca, .tabla .yo, .lista .toca, .actualizar { border: 0 solid transparent; border-image: url(./arte/etiqueta.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
-.lista button, .tabla { border: 0 solid transparent; border-image: url(./arte/tira.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
+.lista button, .tabla, .juego { border: 0 solid transparent; border-image: url(./arte/tira.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
 input[type=text] { border: 0 solid transparent; border-image: url(./arte/hueco.webp) 26 28 40 fill / 13px 14px 20px / 2.5px 4px 9px 3.5px; }
 /* Los tablones van enteros, sin cortar: al girarlos se verían las juntas. Los clavos, aparte, para que sigan redondos. */
 :is(h2, .titulo, .aviso)::before { content: ""; position: absolute; inset: -2px -2.5px -6px; z-index: -1; background: url(./arte/clavo.webp) 8px calc(50% - 2px) / 12px no-repeat, url(./arte/clavo.webp) calc(100% - 8px) calc(50% - 2px) / 12px no-repeat, url(./arte/rotulo.webp) 0 0 / 100% 100%; }
@@ -106,9 +106,16 @@ h2, .titulo { position: relative; justify-self: start; max-width: 100%; margin: 
 .whatsapp { color: #1c3a14; }
 .volver { align-self: flex-start; min-height: 44px; padding: 0 18px 0 14px; background: none; font-weight: 800; }
 
-.juego { display: grid; gap: 12px; }
+.juegos { display: grid; gap: 10px; }
+.juego summary { display: flex; align-items: center; gap: 12px; padding: 7px 16px 7px 8px; list-style: none; cursor: pointer; touch-action: manipulation; }
+.juego summary::-webkit-details-marker { display: none; }
+.juego summary::after { content: "›"; margin-left: auto; font-weight: 800; font-size: 24px; line-height: 1; transition: transform .2s; }
+.juego[open] summary::after { transform: rotate(90deg); }
+.juego img { flex: none; border: 2px solid var(--tinta); border-radius: 12px 10px 13px 9px; }
 .juego strong, .juego span { display: block; }
-.juego strong { font-size: 18px; }
+.juego strong { font-size: 18px; line-height: 1.2; }
+.juego > p { padding: 2px 14px 10px; }
+.juego > .fila { padding: 0 12px 14px; }
 .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
 .lista { display: grid; gap: 10px; }
@@ -184,4 +191,4 @@ footer { align-self: center; padding: 5px 18px; }
 }
 .actualizar { background: none; color: var(--tinta); }
 
-@media (prefers-reduced-motion: reduce) { .pregunta[open] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pregunta[open] { animation: none; } .juego summary::after { transition: none; } }

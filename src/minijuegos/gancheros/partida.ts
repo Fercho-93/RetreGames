@@ -339,7 +339,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     columna.classList.toggle('mandos', estado !== 'golpe');
     columna.classList.toggle('espera', estado === 'lista' && tiro === 0);
     columna.classList.toggle('ensena', quieto || tiro === 0 && (estado === 'lista' || estado === 'corre' && b.t < 5));
-    poner(ayuda, quieto ? 'Toca un gancho para seguir' : estado === 'lista' ? 'Un gancho por pulgar: llévalo entre las piedras' : 'Al mismo lado lo corres. Al contrario, gira');
+    poner(ayuda, quieto ? 'Toca un gancho para seguir' : estado === 'lista' ? 'Un gancho por pulgar: entre las piedras' : 'Al mismo lado lo corres. Al contrario, gira');
     (['cola', 'punta'] as const).forEach((cual, i) => { mandos[i]!.pomo.style.left = `calc(50% + ${pide[cual] / 100 * TOPE}px)`; });
     premio.style.left = '50%'; premio.style.top = `${Y(-1)}px`;
   }

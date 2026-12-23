@@ -17,6 +17,8 @@ import { alternarSonido, despertarSonido, sonidoActivo } from './nucleo/sonido.t
 
 type Modo = { tipo: 'practica' } | { tipo: 'dia'; dia: string } | { tipo: 'nuevo' } | { tipo: 'reto'; reto: Reto };
 
+const MINIS = import.meta.glob<string>('./minijuegos/*/arte/mini.webp', { eager: true, import: 'default' });
+
 const app = document.getElementById('app')!;
 const yo = leer('jugador', { id: idNuevo(), nombre: '' });
 guardar('jugador', yo);
@@ -144,11 +146,7 @@ function inicio(): void {
     h('section', { className: 'tarjeta' },
       h('h2', {}, 'Reta a tu gente'),
       h('p', {}, `Juegas tú primero, mandas el enlace y tienen ${HORAS_DE_RETO} horas para superarte.`),
-      ...MINIJUEGOS.map(j => h('div', { className: 'juego' },
-        h('div', {}, h('strong', {}, j.nombre), h('span', {}, `${j.categoria}. ${j.resumen}`)),
-        h('div', { className: 'fila' },
-          boton('Retar', 'amarillo', () => previa(j, { tipo: 'nuevo' })),
-          boton('Practicar', 'suave', () => previa(j, { tipo: 'practica' })))))),
+      h('div', { className: 'juegos' }, ...MINIJUEGOS.map(filaJuego))),
     h('section', { className: 'tarjeta' },
       h('h2', {}, 'Tus retos'),
       retos.length
@@ -165,6 +163,18 @@ function inicio(): void {
     h('section', { className: 'tarjeta' }, campoNombre()),
     h('footer', {}, `Versión de pruebas ${__VERSION__}`),
   );
+}
+
+/** Se abre al tocarla, y se cierra la que hubiera abierta. */
+function filaJuego(j: Minijuego): HTMLElement {
+  return h('details', { className: 'juego', name: 'juego' },
+    h('summary', {},
+      h('img', { src: MINIS[`./minijuegos/${j.id}/arte/mini.webp`]!, alt: '', width: 52, height: 52 }),
+      h('span', {}, h('strong', {}, j.nombre), h('span', {}, j.categoria))),
+    h('p', {}, j.resumen),
+    h('div', { className: 'fila' },
+      boton('Retar', 'amarillo', () => previa(j, { tipo: 'nuevo' })),
+      boton('Practicar', 'suave', () => previa(j, { tipo: 'practica' }))));
 }
 
 function filaReto(r: Reto): HTMLElement {

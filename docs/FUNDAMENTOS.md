@@ -34,7 +34,7 @@ El uno contra uno es un duelo de dos personas. No hay dos sistemas.
 | Regla | Decisión | Por qué |
 | --- | --- | --- |
 | Condiciones | Las mismas para todos (misma semilla) | Si no, gana la suerte |
-| Tiradas | En todos los minijuegos: una de prueba, que no cuenta, y tres de verdad. Vale la mejor. Se suman, en vez de quedarse con la mejor, en el tirachinas (cinco, como pidió el titular), el xilófono, Escanciar, La Romana y El Zahorí | Se aprende sin castigo y un mal tiro no te hunde |
+| Tiradas | En todos los minijuegos: una de prueba, que no cuenta, y tres de verdad. Vale la mejor. Se suman, en vez de quedarse con la mejor, en el tirachinas (cinco, como pidió el titular), el xilófono, Escanciar, La Romana, El Zahorí, Aizkolari, Meada en la Nieve, El Perfil, A Ojo de Buen Cubero y El Turno del Agua | Se aprende sin castigo y un mal tiro no te hunde |
 | Intentos | Uno por persona, con todas sus tiradas; aparte, modo práctica libre | Repetir hasta clavarlo mata la gracia |
 | Salirse a mitad | El intento cuenta con lo conseguido hasta ahí | Evita salir para repetir |
 | Marca a batir (el mejor resultado hasta ahora y de quién es) | Visible antes de jugar | Es lo que pica |
@@ -86,12 +86,12 @@ La portada se actualiza sola al publicar; en el resto de pantallas sale un botó
 | Categoría | Qué mide | Ejemplo |
 | --- | --- | --- |
 | Puntería | Puntos | Tiro a la diana en la barriga, petanca, tirachinas |
-| Velocidad | Tiempo y agua que llega | Llevar un orinal lleno por un sendero |
-| Pulso | Cantidad y sitio | Escanciar sidra |
-| Memoria | Aciertos seguidos | Repetir melodías cada vez más largas, al xilófono |
+| Velocidad | Tiempo y agua que llega | Llevar un orinal lleno por un sendero, partir un tronco a hachazos |
+| Pulso | Cantidad y sitio | Escanciar sidra, volar un globo que se desinfla, guiar un tronco por el río, dibujar en la nieve |
+| Memoria | Aciertos seguidos o parecido | Repetir melodías cada vez más largas, al xilófono; dibujar una sierra vista a trozos |
 | Oído | Puntos | Encontrar de memoria una nota que acaba de sonar |
-| Cálculo | Lo cerca que quedas, con algo por rapidez | Equilibrar una romana |
-| Lógica | Distancia al sitio y tiempo | Encontrar una olla enterrada cruzando medidas |
+| Cálculo | Lo cerca que quedas, con algo por rapidez | Equilibrar una romana, echar la misma agua en otro vidrio |
+| Lógica | Distancia al sitio y tiempo | Encontrar una olla enterrada cruzando medidas, repartir el riego |
 
 Para la primera prueba con amigos bastan **tres, muy distintos entre sí**: puntería, memoria y cálculo. Prueban el
 contrato con puntuación, racha y tiempo límite.
@@ -99,21 +99,11 @@ contrato con puntuación, racha y tiempo límite.
 ### Qué minijuegos añadir
 
 Investigado el 23 de diciembre de 2026 para completar Velocidad, Pulso, Cálculo y Lógica. De ahí salieron ¡Agua Va!, Escanciar, La
-Romana y El Zahorí.
+Romana y El Zahorí y, el mismo día, los siete que quedaban en reserva. Ya no queda ninguno pendiente.
 
 - **Qué se busca:** una sola idea que se entienda en la tirada de prueba, dos decisiones que tiren cada una por su lado, algo de España
   y la guasa en el objeto.
 - **Lo que cansa en otras apps:** la repetición, el azar y el mando que castiga. Ayuda que la marca sea corta y esté a la vista.
-
-| En reserva | Idea |
-| --- | --- |
-| Gancheros | Guiar un tronco por el Alto Tajo |
-| Aizkolari | Abrir la muesca de un tronco, en Irati |
-| El Turno del Agua | Repartir el riego con compuertas, en la huerta valenciana |
-| A Ojo de Buen Cubero | La misma cantidad en otro recipiente, junto al río Cuervo |
-| El Perfil | Dibujar de memoria una sierra, en Montserrat |
-| El Globo Pedorro | Dirigir un globo que se desinfla, en las Bardenas |
-| Meada en la nieve | Dibujar con el chorro, en Sierra Nevada. Puede dar problemas con Apple |
 
 **Descartados:** papel higiénico (hay muchos); rana, llave, bolos, canicas y chapas (otra vez apuntar y tirar); reacción pura (gana el
 azar); círculo perfecto y cortar por la mitad (muy vistos); color (daltonismo), y equilibrio con el sensor del móvil (injusto entre móviles).
@@ -308,7 +298,123 @@ Con dos varas quedan dos sitios posibles y la tercera decide, si no está en fil
 siempre a la vista, casi todos llegarían a 560. Al fallar sale una bota, una lata o un orinal, y la olla aparece en su sitio. Las varas
 que sobran no dan puntos: ahorran tiempo. Jugadores simulados: al azar 37, novato 284, bueno 429, experto 492, perfecto 560.
 
-Los puntos de estos cuatro salen de partidas simuladas, no de pruebas con gente.
+**Aizkolari (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Mandos | Se arrastra para elegir el sitio, se inclina hasta 60° a cada lado y se tira de la fuerza. Al soltar, hachazo; volver arriba lo cancela |
+| Hachazo | Hacha de 2,6 kilos y hasta 14 m/s. Lo que entra es la energía entre la resistencia de la madera y el ancho del corte |
+| Veta | Cortar la fibra de través cuesta cinco veces más que a favor. Se tuerce de 4 a 12° según el tronco |
+| Astilla | Un corte solo no saca nada. Salta si el filo llega a 3 cm o menos, por la veta, del hueco o de un corte contrario. La franja amarilla lo enseña |
+| Hacha clavada | Sacarla cuesta tiempo: el doble de honda, cuatro veces más. Entre hachazos, 0,6 segundos como mínimo |
+| Aliento | Un hachazo a tope gasta el 35 % y en 6 segundos se recobran dos tercios. Sin aliento se pega con el 40 % de la energía |
+| Nudos | 2,6 veces más duros, y la veta los rodea. Uno, uno y dos en los troncos que cuentan |
+| Tronco | De 10 cm el de prueba y de 11, 12 y 12,7 los demás. Con menos de 1 cm se parte solo. 40 segundos por tronco |
+| Puntos | Hasta 100 por tronco, según hachazos y tiempo: un hachazo cuesta como 2,5 segundos. A medias, 20 como mucho |
+
+Uno de prueba y tres que se suman; máximo, 300. Se ve aserrado a lo largo y la muesca es la que se calcula. Al acabar compara con un buen
+jugador: «Tú, 13 hachazos; yo, 11». Pegar de frente o siempre por el mismo lado no parte ninguno. Jugadores simulados: principiante 64,
+medio 99, bueno 152, experto 200, mano exacta 247.
+
+**El Globo Pedorro (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Mandos | Dos, uno por pulgar, en cualquier sitio de su mitad: el izquierdo gira la boquilla hasta 75° y vuelve solo al centro; el derecho la abre hasta 5 mm |
+| Globo | 2,9 g de látex y 11 litros de aire. La presión de la goma casi no cambia y sube justo antes de vaciarse |
+| Chorro | Empuja según la presión y la boca. La raya «flota» marca lo que lo aguanta; flotando, el aire dura 26 segundos |
+| Aire de fuera | Frena la bola según su tamaño, y viento de 0,1 a 0,35 m/s, menos cerca del suelo |
+| Peso | Al vaciarse pesa menos y responde más |
+| Aros | Cinco de 40 cm, en cualquier orden y sentido. Por el centro, 100; a 10 cm, 75; en el borde, nada |
+| Paca | Multiplica los aros: hasta la mitad más por caer en el centro y otra mitad por el aire que quede; con el 65 % ya es entera |
+
+Una prueba y tres vuelos; vale el mejor. Máximo, 1000. No choca con la soga: cuenta por dónde pasa su centro. Los pulgares se guardan
+60 veces por segundo y se recalcula igual en cualquier móvil. Despacio se centra mejor, pero se gasta aire en flotar; deprisa se ahorra
+y cuesta más aterrizar. Al acabar se ve el camino, lo que dio cada aro y el fallo que más ha costado. Jugadores simulados: novato 487,
+regular 660, bueno 860, experto 892.
+
+**Gancheros (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Ganchos | Un carril por pulgar: uno empuja de lado la cola y el otro la punta, hasta 380 N. Al mismo lado lo corren; uno contra otro lo giran |
+| Tronco | Pino de 3,6 metros y 330 kilos. De lado arrastra otro tanto de agua: tarda en arrancar y en parar |
+| Corriente | Más rápida por el centro y en lo estrecho. Rodea las piedras y deja remanso detrás. Cada trozo de tronco nota la suya, y por eso gira |
+| Pasos | Cuatro, con 2,6 metros de hueco: atravesado no cabe |
+| Niebla | Tapa los dos de en medio nada más soltar. Dentro no se ve el tronco; solo se oye si golpea |
+| Semilla | Sitio e inclinación de los pasos y tamaño de las piedras. No valen los ríos que el tronco baja bien solo |
+| Puntos | 50 por paso a la vista y 100 en la niebla, mitad por la punta y mitad por la cola. Pleno a 5 cm del centro y nada al rozar la piedra |
+
+Antes de soltar se ve el río entero, sin prisa; luego se lleva de memoria. Una bajada de prueba y tres que cuentan; vale la mejor.
+Máximo, 300. Al acabar se abre la niebla y se dibuja por dónde fue cada extremo: «En la niebla, la cola iba 1,1 m a la derecha». Con
+cuatro segundos atascado se acaba. Así bajaban la madera los gancheros hasta mediados del siglo XX. Jugadores simulados: novato 103,
+normal 170, bueno 203, experto 248, perfecto 286.
+
+**Meada en la Nieve (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Dirección | Gira 26° a cada lado. La gota tarda unos 0,4 segundos: hay que adelantarse |
+| Presión | De 1,9 a 4,1 m/s. Más llega más lejos y gasta más |
+| Vejiga | 300 ml. Por debajo de 45 el chorro se acorta solo |
+| Cortar | Se puede cortar y volver a abrir, con 6 segundos de aguante en total. El aro que enseña dónde caerá solo se ve entonces |
+| Viento | Flojo y a rachas, de lado |
+| Nieve | Cada mililitro funde 2,9 cm³ de nieve en polvo. El surco cuenta entero desde 3 mm de hondo |
+| Puntos | 100 × lo cubierto ÷ (el dibujo + lo de fuera) |
+
+Un dibujo de puntos, de un trazo, según la semilla. Uno de prueba y tres que se suman; máximo, 300. El mejor ritmo ronda los 15 cm por
+segundo. **Límite que no se toca:** ni cuerpos, ni siluetas, ni sombras; solo el chorro y la nieve. Aun así, puede dar problemas en la
+revisión de Apple. Jugadores simulados: torpe 48, novato 73, medio 116, bueno 175, experto 224, perfecto 263.
+
+**El Perfil (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Mandos | Un dedo dibuja. La línea sale 46 puntos por encima de la yema, unida por un hilo. Repasar un tramo lo sustituye; «Así era» acaba antes |
+| Sierra | Un kilómetro de ancho y hasta 600 metros de alto, con agujas redondeadas. Cada una, al menos 55 metros más alta o más baja que la de al lado |
+| Mirar | Un claro de 380 metros entre nubes la cruza en 6 segundos. Nunca se ve entera |
+| Dibujar | 18 segundos, en el mismo sitio y a la misma escala; la de prueba, sin prisa. Salir de la app no para el reloj |
+| Medida | Metros de media hasta la otra línea, en las dos direcciones; vale la peor. Un metro de lado cuenta como 2,5 de alto. Lo que falta se une en línea recta |
+| Puntos | Clavada, 100; lo mismo que la mejor raya recta, 0 |
+
+Una de prueba, con dos agujas, y cuatro sierras de 3, 4, 5 y 7 que se suman; máximo, 400. El garabato se vuelve montaña de verdad y la
+buena sube detrás, con una flecha en lo que más falla. No salen sierras que se resuelven con un cerro cualquiera. Trampa posible: una
+captura de pantalla de cada trozo. Jugadores simulados: principiante 63, normal 167, bueno 265, experto 330, calco 379.
+
+**A Ojo de Buen Cubero (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Mando | Un pulgar mete la teja en el caño: cuanto más adentro, más agua. Al soltar se aparta sola |
+| Vidrios | Ocho formas a la misma escala, con su volumen de verdad. El porrón también se llena por el pico |
+| Cantidad | De 450 a 1500 ml, y siempre cabe un 30 % más |
+| Engaño | Las dos alturas se diferencian al menos un 23 %. Unas veces el tuyo queda más alto y otras más bajo |
+| Caudal | Con la teja llena se tarda de 4,5 a 7,5 segundos. Al retirarla caen aún de 25 a 60 ml |
+| Puntos | 100 hasta el 1 % de error; con el 5 %, 75; con el 10 %, 52; con el 20 %, 25. Lo que rebosa cuenta como echado |
+| Tiempo | 15 segundos desde que la teja toca el agua |
+
+Una ronda de prueba y cinco que se suman; máximo, 500. No se puede quitar agua: conviene quedarse corto y rematar. Al acabar, el modelo se
+vacía en el tuyo. El chorro entra siempre: aquí no hay puntería, que es lo de Escanciar. El sonido sube de tono según el aire que queda en
+el vidrio. Jugadores simulados: novato de 80 a 105, normal de 148 a 168, bueno 270, experto 385, maestro 453. Igualar la altura da 14.
+
+**El Turno del Agua (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Partidor | Reparte a partes iguales entre sus salidas abiertas. Si no tiene ninguna, se desborda |
+| Unión | Donde se juntan dos acequias, los litros se suman |
+| Bancal | Pide litros exactos. Como mucho uno está en barbecho y pide cero |
+| Sueltas | Tres por huerta: acertar vale 200, 140 o 90 |
+| Rapidez | Hasta 100 más. No baja en los 6 primeros segundos y llega a cero al acabar el turno: 40, 50 y 60 segundos |
+| Sin acertar | Hasta 60, según los litros bien repartidos |
+| Tiempo agotado | El agua sale como estén las compuertas. Salir de la app no para el reloj |
+
+Una prueba y tres huertas que se suman, de 6 a 10 compuertas; máximo, 900. Cada una tiene una sola solución y se descarta la que sale en
+menos de tres toques corrigiendo lo que más falla. El ancho y la velocidad del agua van con su caudal, y llega en 2,5 segundos. Solo hay
+63 primeras huertas distintas: se acabarán repitiendo. Jugadores simulados: corregir sin cuentas 83, novato 267, normal 473, bueno 678,
+experto 783.
+
+Los puntos de los once últimos, desde ¡Agua Va!, salen de partidas simuladas, no de pruebas con gente.
 
 ### Sonido
 
@@ -325,9 +431,16 @@ Un sonido nuevo tiene que ser libre de derechos y apuntarse aquí.
 | Ben Burnes: Melon y Organic Wooshes | Palmada; brazo; fruta que cae en La Romana |
 | USC, para ¡Agua Va!: `GOLD_TAPE_53_54_Water`, `Red_Library_Water_2`, `Red_Library_Foley_Props_2` y `3`, `Red_Library_Footsteps_4`; y Kenney | Vaivén del agua, derrame, porcelana, pisadas y hierba |
 | USC, para Escanciar: `Red_Library_Foley_Props_5`, `Red_Library_Water_1` y `2`, `GOLD_TAPE_53_54_Water` | Gluglú, sidra en el vaso y contra el vidrio |
-| «100 CC0 SFX» de rubberduck, por [free-sfx-library](https://github.com/Robj1925/free-sfx-library) | Vaso de Escanciar |
+| «100 CC0 SFX» de rubberduck, por [free-sfx-library](https://github.com/Robj1925/free-sfx-library) | Vaso de Escanciar; vidrios de A Ojo de Buen Cubero |
 | USC, para La Romana: `Red_Library_Tools`, `SSE_Library_METAL`, `Red_Library_Metal`, `GOLD_TAPE_27_Creaks`, `Red_Library_Footsteps_4`; y Kenney | Muescas, tope, pasador, chirrido y fruta |
 | USC, para El Zahorí: `SSE_Library_CARTOON`, `Red_Library_Tools`, `Red_Library_Foley_Props_1`, `3` y `5`, `Red_Library_Metal`; y Kenney | Vara que vibra, azada, monedas, bota, lata y orinal |
+| USC, para Aizkolari: `Red_Library_Tools`, `Red_Library_Foley_Props_2` y `5`, `Red_Library_Creaks` | Hachazos, nudo, astillas, tronco que se parte y caída |
+| USC, para El Globo Pedorro: `Red_Library_Voices_Mixed` | El pedo y el petardeo del final |
+| USC, para Gancheros: `Red_Library_Water_2`, `SSE_Library_WOOD`, `Red_Library_Impacts`, `SSE_Library_ROCKS` | Río y tronco contra la piedra |
+| USC, para Meada en la Nieve: `GOLD_TAPE_53_54_Water`, `SSE_Library_WATER` | Chorro y siseo de la nieve |
+| USC, para El Perfil: `SSE_Library_WIND`, `Red_Library_Foley_Props_1`, `SSE_Library_ROCKS` | Viento, trazo y montaña que se planta |
+| USC, para A Ojo de Buen Cubero: `Red_Library_Water_2`, `SSE_Library_WATER` | Agua en el vidrio y manantial |
+| USC, para El Turno del Agua: `Red_Library_Water_2`, `Red_Library_Foley_Props_3`; y Kenney | Acequias y compuertas |
 
 - **Antes de ir a las tiendas hay que revisar las cintas de la USC:** archive.org las da como CC0, pero sin más prueba de los derechos.
 - La petanca suena con parecidos. Lo mejor sería grabar unas bolas de verdad.
@@ -355,6 +468,13 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
 | Escanciar | Pomarada asturiana en un prado sobre el Cantábrico |
 | La Romana | Vega de Granada, con Sierra Nevada al fondo |
 | El Zahorí | Los Monegros: tierra seca, sabinas y muelas al fondo |
+| Aizkolari | Hayedo de Irati en otoño |
+| El Globo Pedorro | Bardenas Reales, con Castildetierra al fondo |
+| Gancheros | El Alto Tajo desde arriba: agua turquesa entre hoces de caliza, con pinos |
+| Meada en la Nieve | Sierra Nevada al amanecer, con el Mulhacén y el Veleta |
+| El Perfil | Montserrat: agujas de roca entre un mar de nubes, encinas y pinos |
+| A Ojo de Buen Cubero | Nacimiento del río Cuervo: roca con musgo y agua en hilos |
+| El Turno del Agua | Huerta valenciana desde arriba: acequia madre, bancales y naranjos |
 
 - La pista, los postes y los aisladores están pintados donde los calcula el juego: si se repinta un paisaje, no pueden moverse.
 - Los paisajes están pintados con código (Python), imitando la ilustración original.
@@ -368,6 +488,8 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
   sombra ya pintada: nada de rectángulos lisos ni sombras de sistema. Un minijuego nuevo usa las clases `retal` y `etiqueta`.
 - **Las partidas comparten tablero** (`src/nucleo/escena.ts`): marcador, tiradas, barras, lecturas, globo y ayuda.
 - **En la portada, solo el paisaje y el título.** El barrigón sale en su juego y en el resultado de su partida.
+- **Los juegos salen en una lista plegable**, por categorías y con una miniatura (`arte/mini.webp`, 144 px) recortada de una partida. Se abre
+  uno cada vez. Todo minijuego nuevo la necesita.
 - Una sola letra, Playpen Sans (licencia libre, en `src/arte/letra/`), también dentro de los juegos.
 - Las preguntas y avisos son de la app, en papel o madera; nunca las ventanas del navegador.
 - El movimiento lo ponen el viento, la flecha y la cuerda; la cámara no corta y el tiempo solo se frena un
@@ -462,7 +584,7 @@ es una garantía total.
 4. **Reto del día:** ranking general y semanal.
 5. **iPhone:** app nativa con Capacitor, enlaces universales y avisos. Solo cuando el titular decida publicar.
 6. **Contenido:** los minijuegos con su diseño y su humor. Con reto diario, tres se repiten enseguida: para lanzar hacen
-   falta al menos siete. Ya hay nueve.
+   falta al menos siete. Ya hay dieciséis.
 7. **Lanzamiento:** acceso con Apple, borrado de cuenta, textos legales, ficha y revisión.
 
 La prueba que decide si seguir es el final de la fase 2: un grupo de amigos retándose una semana desde sus iPhone.

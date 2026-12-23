@@ -16,4 +16,12 @@ import { tonoJuego } from './tono/juego.ts';
 import { xilofonoJuego } from './xilofono/juego.ts';
 import { zahoriJuego } from './zahori/juego.ts';
 
-export const MINIJUEGOS: Minijuego[] = [barrigonJuego, petancaJuego, tirachinasJuego, aguavaJuego, sidraJuego, romanaJuego, zahoriJuego, xilofonoJuego, tonoJuego, aizkolariJuego, globoJuego, gancherosJuego, cuberoJuego, riegoJuego, perfilJuego, meadaJuego];
+/** Por categorías, como salen en la portada. */
+export const MINIJUEGOS: Minijuego[] = [
+  barrigonJuego, petancaJuego, tirachinasJuego,
+  sidraJuego, globoJuego, gancherosJuego, meadaJuego,
+  aguavaJuego, aizkolariJuego,
+  xilofonoJuego, perfilJuego, tonoJuego,
+  romanaJuego, cuberoJuego,
+  zahoriJuego, riegoJuego,
+];
