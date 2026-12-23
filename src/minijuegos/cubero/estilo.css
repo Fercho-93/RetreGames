@@ -1,0 +1,24 @@
+/* Lo común a todas las partidas está en nucleo/escena.css. */
+.cubero .punteria { visibility: hidden; }
+.cubero .reloj { min-width: 46px; font-variant-numeric: tabular-nums; }
+.cubero .reloj.apura { color: #a8412c; }
+
+/* La teja, un carril tumbado de 150 puntos, los del dedo; a su lado, el botón. */
+.cubero .mando.teja { top: auto; bottom: calc(env(safe-area-inset-bottom) + 10px); left: calc(50% - 158px); width: 178px; height: 78px; padding: 0; display: block; }
+.cubero .teja .rotulo { position: absolute; left: 14px; top: 0; margin: 0; padding: 4px 12px; font-size: 14px; }
+.cubero .teja .valor { position: absolute; right: 14px; top: 0; min-width: 76px; margin: 0; padding: 3px 4px; }
+.cubero .teja .carril { position: absolute; left: 14px; width: 150px; bottom: 16px; height: 14px; background: linear-gradient(#e3b57e, #b98350); border: 1.5px solid rgb(74 56 44 / .75); box-sizing: border-box; }
+.cubero .teja .relleno { inset: 2px auto 2px 0; background: linear-gradient(#7fd0cb, #2f97a0); }
+.cubero .teja .previo { display: none; }
+.cubero .teja .pomo { top: 50%; width: 40px; height: 40px; margin: -20px; }
+.cubero .teja .pomo::before { inset: 11px 10px 12px; transform: rotate(-90deg); }
+.cubero > .columna > .boton { position: absolute; left: calc(50% + 34px); bottom: calc(env(safe-area-inset-bottom) + 14px); width: 122px; min-height: 60px; touch-action: none; transition: opacity .2s; }
+.cubero > .columna > .boton.espera { opacity: .45; }
+
+.cubero .pista { top: calc(env(safe-area-inset-top) + 146px); bottom: auto; }
+.cubero .ensena .batir { visibility: hidden; }
+.cubero .ensena .dedo { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .cubero .ensena:not(.echando) .teja .pomo { animation: arrimar 1.5s ease-in-out infinite; }
+}
+@keyframes arrimar { 50% { translate: 26px 0; } }
