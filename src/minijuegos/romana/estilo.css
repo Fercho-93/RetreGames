@@ -1,0 +1,19 @@
+/* Lo común a todas las partidas está en nucleo/escena.css. */
+.romana canvas { cursor: ew-resize; }
+.romana .punteria { display: none; }
+.romana .columna > .boton { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); width: min(calc(100% - 24px), 300px); transform: translateX(-50%); }
+.romana .columna > .boton:active { transform: translate(-50%, 2px); }
+/* Son nueve: más estrechas, para que quepan en un móvil pequeño. */
+.romana .cuenta { gap: 3px; }
+.romana .casilla { width: 27px; font-size: 12px; }
+.romana .datos span:last-child { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.romana .datos .prisa { color: #a83224; }
+.romana .globo { max-width: none; white-space: nowrap; transform: translate(-50%, -100%) scale(0); transform-origin: 50% 100%; }
+.romana .globo.ver { transform: translate(-50%, -100%); }
+.romana .pista { bottom: calc(env(safe-area-inset-bottom) + 78px); }
+.romana .ensena .dedo { left: 42%; top: 58%; animation-name: correr; }
+.romana .ensena.apuntado .dedo { display: none; }
+@keyframes correr { 0% { opacity: 0; transform: none; } 15% { opacity: 1; transform: none; } 65% { opacity: 1; transform: translateX(120px); } 80%, 100% { opacity: 0; transform: translateX(120px) scale(1.5); } }
+@media (orientation: landscape) and (max-height: 480px) {
+  .romana::after { content: "Pon el móvil de pie para jugar"; position: absolute; inset: 0; display: grid; place-content: center; background: rgb(38 46 28 / .82); color: var(--crema); font-size: 22px; font-weight: 800; }
+}
