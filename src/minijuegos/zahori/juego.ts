@@ -17,7 +17,7 @@ export const zahoriJuego: Minijuego = {
   categoria: 'Lógica',
   resumen: 'Clava varas de avellano para saber a cuántos pasos está la olla de monedas, y cava una sola vez.',
   instrucciones: [
-    'Arrastra el dedo por donde quieras para mover la vara. Al clavarla dice a cuántos pasos está la olla.',
+    'Arrastra el dedo por donde quieras para mover la vara. Con «Medir» se clava y dice a cuántos pasos está la olla.',
     'Cruza de cabeza lo que dicen las varas. La cuerda del suelo mide diez pasos, con un nudo en cada uno.',
     'Lleva la vara a ese sitio y mantén pulsado «Cavar». Solo se cava una vez por olla: cuanto más cerca, más monedas.',
     'La olla vale 100 los primeros 15 segundos. Luego baja un punto por segundo, hasta 50.',

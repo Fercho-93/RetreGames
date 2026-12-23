@@ -34,7 +34,7 @@ El uno contra uno es un duelo de dos personas. No hay dos sistemas.
 | Regla | Decisión | Por qué |
 | --- | --- | --- |
 | Condiciones | Las mismas para todos (misma semilla) | Si no, gana la suerte |
-| Tiradas | En todos los minijuegos: una de prueba, que no cuenta, y tres de verdad. Vale la mejor. Excepción: en el tirachinas son cinco y se suman, como pidió el titular | Se aprende sin castigo y un mal tiro no te hunde |
+| Tiradas | En todos los minijuegos: una de prueba, que no cuenta, y tres de verdad. Vale la mejor. Se suman, en vez de quedarse con la mejor, en el tirachinas (cinco, como pidió el titular), el xilófono, Escanciar, La Romana y El Zahorí | Se aprende sin castigo y un mal tiro no te hunde |
 | Intentos | Uno por persona, con todas sus tiradas; aparte, modo práctica libre | Repetir hasta clavarlo mata la gracia |
 | Salirse a mitad | El intento cuenta con lo conseguido hasta ahí | Evita salir para repetir |
 | Marca a batir (el mejor resultado hasta ahora y de quién es) | Visible antes de jugar | Es lo que pica |
@@ -86,14 +86,37 @@ La portada se actualiza sola al publicar; en el resto de pantallas sale un botó
 | Categoría | Qué mide | Ejemplo |
 | --- | --- | --- |
 | Puntería | Puntos | Tiro a la diana en la barriga, petanca, tirachinas |
-| Velocidad | Tiempo | Desenrollar el papel sin romperlo |
+| Velocidad | Tiempo y agua que llega | Llevar un orinal lleno por un sendero |
+| Pulso | Cantidad y sitio | Escanciar sidra |
 | Memoria | Aciertos seguidos | Repetir melodías cada vez más largas, al xilófono |
 | Oído | Puntos | Encontrar de memoria una nota que acaba de sonar |
-| Cálculo | Aciertos en 60 segundos | Cuentas rápidas |
-| Lógica | Tiempo y fallos | Un puzle corto |
+| Cálculo | Lo cerca que quedas, con algo por rapidez | Equilibrar una romana |
+| Lógica | Distancia al sitio y tiempo | Encontrar una olla enterrada cruzando medidas |
 
 Para la primera prueba con amigos bastan **tres, muy distintos entre sí**: puntería, memoria y cálculo. Prueban el
 contrato con puntuación, racha y tiempo límite.
+
+### Qué minijuegos añadir
+
+Investigado el 23 de diciembre de 2026 para completar Velocidad, Pulso, Cálculo y Lógica. De ahí salieron ¡Agua Va!, Escanciar, La
+Romana y El Zahorí.
+
+- **Qué se busca:** una sola idea que se entienda en la tirada de prueba, dos decisiones que tiren cada una por su lado, algo de España
+  y la guasa en el objeto.
+- **Lo que cansa en otras apps:** la repetición, el azar y el mando que castiga. Ayuda que la marca sea corta y esté a la vista.
+
+| En reserva | Idea |
+| --- | --- |
+| Gancheros | Guiar un tronco por el Alto Tajo |
+| Aizkolari | Abrir la muesca de un tronco, en Irati |
+| El Turno del Agua | Repartir el riego con compuertas, en la huerta valenciana |
+| A Ojo de Buen Cubero | La misma cantidad en otro recipiente, junto al río Cuervo |
+| El Perfil | Dibujar de memoria una sierra, en Montserrat |
+| El Globo Pedorro | Dirigir un globo que se desinfla, en las Bardenas |
+| Meada en la nieve | Dibujar con el chorro, en Sierra Nevada. Puede dar problemas con Apple |
+
+**Descartados:** papel higiénico (hay muchos); rana, llave, bolos, canicas y chapas (otra vez apuntar y tirar); reacción pura (gana el
+azar); círculo perfecto y cortar por la mitad (muy vistos); color (daltonismo), y equilibrio con el sensor del móvil (injusto entre móviles).
 
 ### Física y dinámica
 
@@ -218,11 +241,80 @@ cables las dibujan: si no casan, el último se hincha y se para tantas veces por
 te has ido y hacia dónde, y se puede comparar otra vez. Es el único que no se puede jugar sin sonido: al empezar se pone, y suena
 aunque el iPhone esté en silencio.
 
+**¡Agua Va! (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Dedo | Se arrastra desde cualquier sitio. El orinal lo sigue como llevado por una mano, con sus 4,7 kilos; al soltar frena solo a 1,5 m/s² |
+| Ola | La de un cilindro de 10 cm de radio con 9 de agua: va y viene en 0,48 segundos |
+| Borde | El agua sube según lo que se acelera, y casi el doble si es de golpe. Al pasar el borde se sale y baja el nivel |
+| Bache | Ladea el orinal hacia su centro; se rodea por un lado |
+| Hierba | Frena hasta 0,12 m/s y empuja hacia el sendero |
+| Semilla | Trazado, margen hasta el borde (de 6 a 7,5 mm), dos estrechos y dos baches. Solo valen senderos que cuestan lo mismo |
+| Puntos | 300 × lo que sobra de 25 segundos × el agua que llega, al cuadrado. Si llega el 60 %, cero |
+
+A paso de caracol no se derrama, pero da la mitad; a tirones se llega antes y medio vacío. Una carrera de prueba y tres que cuentan;
+vale la mejor. La jugada es el recorrido del dedo, 60 veces por segundo, y se rehace a 240 pasos por segundo, igual en cualquier
+móvil. Al acabar se marca dónde se ha salido más y se dice qué corregir: «Frenaste en 0,3 s y pedía 0,7». «¡Agua va!» era el grito al
+vaciar el orinal por la ventana. Jugadores simulados: torpe 111, normal 167, fino 241, perfecto 274.
+
+**Escanciar (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Mandos | Un pulgar inclina la botella y el otro lleva el vaso |
+| Inclinación | Va en décimas de grado desde el punto de rebosar: a 3° salen unos 21 ml por segundo y a 4°, unos 36 |
+| Lo que queda | De 220 a 660 ml. Cambia el ángulo al que empieza a caer; durante el culín hay que inclinar unos 2,3° más |
+| Caudal | Con más, el chorro sale más rápido y cae más lejos. Desde medio cuello tapado hace gluglú |
+| Brisa | Hasta 0,9 m/s, más rachas. Se lleva el chorro, más cuanto más fino |
+| Lo que va por el aire | 0,53 segundos de chorro, de 11 a 21 ml: al soltar se corta, pero eso también cae |
+| Puntos | 60 por la cantidad (100 ml es el pleno, y se pierden 1,2 por cada ml de más o de menos) y 40 por lo que rompe en el borde: entero en los 5 primeros milímetros y nada a partir de 18 |
+| Tiempo | 7 segundos por culín |
+
+Botella a 1,4 metros del vaso. Un culín de prueba y seis que se suman; máximo, 600. Las porciones de chorro que se dibujan son las que
+se puntúan; en pantalla la altura va encogida. Los 100 ml, el margen de 50 a 150, el vaso ladeado y romper en el borde salen de las
+[bases del Mundial de 2023](https://www.gourmets.net/descargas/2023/salongourmets/bases/Bases-escanciado_sidra). Allí el vaso no se
+mueve; aquí sí, porque es el segundo mando. Con un solo dedo se puede jugar, con desventaja. Es un juego de destreza: nadie bebe.
+Jugadores simulados: principiante 211, medio 444, bueno 488, experto 522.
+
+**La Romana (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Pesos y palmos | Cada cosa tira kilos × palmos. El pilón equilibra donde se igualan las dos sumas, siempre en medio palmo exacto |
+| Pilón | De 2 a 6 kilos, distinto en cada pesada. Se arrastra desde cualquier sitio; despacio anda a un tercio, y cerca de una muesca cae en ella |
+| Freno | Mando aparte. Se suelta una vez por pesada; a los 18 segundos se suelta solo |
+| Caída | Péndulo amortiguado, con la inercia de brazo, cestas y pilón, y tope a 14° |
+| Puntos | 100 si se clava, 61 a medio palmo, 33 a uno, 5 a dos y 0 a tres. Hasta 25 más por rapidez, a menos de un cuarto de palmo |
+
+Una pesada de prueba y ocho que se suman, cada vez con más cestas y a los dos lados; máximo, 1000. No salen las que se resuelven mirando
+solo pesos o solo distancias. El ángulo final dice cuánto te has ido; si da fuerte en el tope, vuelcan las cestas. Al acabar se enseña
+la cuenta en una línea. Jugadores simulados: a ojo, de 216 a 458; con la cuenta, de 657 a 870. Dejar el pilón siempre en el 10 da 227.
+
+**El Zahorí (versión 1)**
+
+| Factor | Cómo actúa |
+| --- | --- |
+| Mandos | Tres: arrastrar por el campo lleva la vara, sin taparla con el dedo; «Medir» la clava, y «Cavar», mantenido medio segundo, cava. Soltar antes lo cancela |
+| Campo | 12 × 16 pasos, desde arriba y con la misma escala en todas direcciones. Una cuerda con nudos marca diez pasos |
+| Vara | Al clavarla dice a cuántos pasos está la olla más cercana, con un decimal. La primera viene puesta, igual para todos |
+| Ollas | Dos campos con una olla y tres varas, y dos con dos ollas y cinco varas. Nunca cerca del borde, ni a menos de 4,5 pasos entre sí |
+| Azada | Una por olla. Cada hoyo se mide con la más cercana de las que quedan |
+| Corros | Los sitios posibles de cada vara. Se ven en el campo de prueba; en los que cuentan, solo al destapar la olla |
+| Tiempo | 15 segundos de gracia por olla y luego un punto menos por segundo, hasta la mitad. Salir de la app no lo para |
+| Puntos | A 0,2 pasos o menos, 100; a medio paso, 85; a uno, 62; a dos, 28; a cuatro, nada. Seis ollas; máximo, 600 |
+
+Con dos varas quedan dos sitios posibles y la tercera decide, si no está en fila. Lo difícil es calcular los pasos a ojo: con los corros
+siempre a la vista, casi todos llegarían a 560. Al fallar sale una bota, una lata o un orinal, y la olla aparece en su sitio. Las varas
+que sobran no dan puntos: ahorran tiempo. Jugadores simulados: al azar 37, novato 284, bueno 429, experto 492, perfecto 560.
+
+Los puntos de estos cuatro salen de partidas simuladas, no de pruebas con gente.
+
 ### Sonido
 
-Todo son **grabaciones de verdad y de dominio público (CC0)**: se pueden usar sin permiso ni mención. Están en `src/sonidos/`. Los
-ruidos llevan varias tomas en un mismo archivo: suena una al azar, sin repetir la anterior, y cada vez con un tono y un volumen algo
-distintos. Mientras cargan suenan otros calculados. Solo se calcula siempre el tono de Afinar de Oído, que tiene que ser puro.
+Todo son **grabaciones de verdad y de dominio público (CC0)**: se pueden usar sin permiso ni mención. Los generales están
+en `src/sonidos/` y los propios, en la carpeta `sonidos/` de cada minijuego. Los ruidos llevan varias tomas en un mismo archivo: suena
+una al azar, sin repetir la anterior, y cada vez con un tono y un volumen algo distintos. Mientras cargan suenan otros calculados. Solo se calcula siempre el tono de Afinar de Oído, que tiene que ser puro.
 Un sonido nuevo tiene que ser libre de derechos y apuntarse aquí.
 
 | Fuente | Qué suena |
@@ -230,7 +322,12 @@ Un sonido nuevo tiene que ser libre de derechos y apuntarse aquí.
 | [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) | Xilófono; marimba del fallo |
 | Cintas de efectos de la USC, en archive.org: `Red_Library_Foley_Props_1` a `5`, `Red_Library_Footsteps_4`, `Red_Library_Water_1`, `Red_Library_Fights`, `Red_Library_Sports`, `GOLD_TAPE_57_Space_Flight_Chatter`, `SSE_Library_WEAPONS`, `SSE_Library_SPORTS`, `SSE_Library_CARTOON`, `SSE_Library_DIRT_SAND` | Arco, flechas, palmada, corcho, pasos y arena de la petanca, billar que hace de bolas de acero, gomas, globos, agua y lona |
 | [Kenney](https://kenney.nl): Impact Sounds y RPG Audio | Refuerzos de golpes, madera, cuero y tela |
-| Ben Burnes: Melon y Organic Wooshes | Palmada; brazo |
+| Ben Burnes: Melon y Organic Wooshes | Palmada; brazo; fruta que cae en La Romana |
+| USC, para ¡Agua Va!: `GOLD_TAPE_53_54_Water`, `Red_Library_Water_2`, `Red_Library_Foley_Props_2` y `3`, `Red_Library_Footsteps_4`; y Kenney | Vaivén del agua, derrame, porcelana, pisadas y hierba |
+| USC, para Escanciar: `Red_Library_Foley_Props_5`, `Red_Library_Water_1` y `2`, `GOLD_TAPE_53_54_Water` | Gluglú, sidra en el vaso y contra el vidrio |
+| «100 CC0 SFX» de rubberduck, por [free-sfx-library](https://github.com/Robj1925/free-sfx-library) | Vaso de Escanciar |
+| USC, para La Romana: `Red_Library_Tools`, `SSE_Library_METAL`, `Red_Library_Metal`, `GOLD_TAPE_27_Creaks`, `Red_Library_Footsteps_4`; y Kenney | Muescas, tope, pasador, chirrido y fruta |
+| USC, para El Zahorí: `SSE_Library_CARTOON`, `Red_Library_Tools`, `Red_Library_Foley_Props_1`, `3` y `5`, `Red_Library_Metal`; y Kenney | Vara que vibra, azada, monedas, bota, lata y orinal |
 
 - **Antes de ir a las tiendas hay que revisar las cintas de la USC:** archive.org las da como CC0, pero sin más prueba de los derechos.
 - La petanca suena con parecidos. Lo mejor sería grabar unas bolas de verdad.
@@ -254,6 +351,10 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
 | Tirachinas | Claro junto a un trigal de Castilla, con seis postes |
 | Xilófono | Lagos de Covadonga a mediodía |
 | Afinar de Oído | Amanecer en la meseta, con los cables sobre lavanda |
+| ¡Agua Va! | Dehesa extremeña desde arriba, con encinas en las esquinas; el sendero lo pinta el juego |
+| Escanciar | Pomarada asturiana en un prado sobre el Cantábrico |
+| La Romana | Vega de Granada, con Sierra Nevada al fondo |
+| El Zahorí | Los Monegros: tierra seca, sabinas y muelas al fondo |
 
 - La pista, los postes y los aisladores están pintados donde los calcula el juego: si se repinta un paisaje, no pueden moverse.
 - Los paisajes están pintados con código (Python), imitando la ilustración original.
@@ -361,7 +462,7 @@ es una garantía total.
 4. **Reto del día:** ranking general y semanal.
 5. **iPhone:** app nativa con Capacitor, enlaces universales y avisos. Solo cuando el titular decida publicar.
 6. **Contenido:** los minijuegos con su diseño y su humor. Con reto diario, tres se repiten enseguida: para lanzar hacen
-   falta al menos siete.
+   falta al menos siete. Ya hay nueve.
 7. **Lanzamiento:** acceso con Apple, borrado de cuenta, textos legales, ficha y revisión.
 
 La prueba que decide si seguir es el final de la fase 2: un grupo de amigos retándose una semana desde sus iPhone.
@@ -370,5 +471,5 @@ La prueba que decide si seguir es el final de la fase 2: un grupo de amigos ret�
 
 1. Dominio para los enlaces de invitación.
 
-Ya decidido: identificador `com.retregames.app`, ranking semanal que vuelve a cero los lunes y unos siete minijuegos para
+Ya decidido: identificador `com.retregames.app`, ranking semanal que vuelve a cero los lunes y al menos siete minijuegos para
 lanzar.

@@ -61,7 +61,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     crear('', b, 'span').textContent = rotulo;
     return { b, avance, dato: crear('', b, 'span') };
   }
-  const clavar = boton('', 'Clavar'), azada = boton('principal', 'Cavar');
+  const clavar = boton('', 'Medir'), azada = boton('principal', 'Cavar');
 
   // ---- Del campo a la pantalla ----
 
@@ -341,7 +341,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     });
     c.restore();
     c.font = `800 12px ${familia}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#6a3f2b'; c.lineWidth = 4; c.strokeStyle = 'rgb(232 190 148 / .9)'; c.lineJoin = 'round';
-    for (const escribe of ['strokeText', 'fillText'] as const) c[escribe]('10 pasos', X({ x: 3.5, y: 0 }), Y({ x: 0, y: ALTO + 0.3 }) + Math.max(12, 0.42 * paso));
+    for (const escribe of ['strokeText', 'fillText'] as const) c[escribe]('10 pasos', X({ x: ANCHO / 2, y: 0 }), Y({ x: 0, y: ALTO + 0.3 }) + Math.max(12, 0.42 * paso));
     for (const z of hoyos) pon('hoyo', X(z.p), Y(z.p), paso / 100);
     if (estado === 'cava' && golpes) pon('hoyo', X(mano), Y(mano), paso / 100 * (0.4 + golpes * 0.2));
     if (lista && !recien || estado === 'alza') pintarMira();
@@ -374,8 +374,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   /** Qué hacer ahora. En la prueba, paso a paso; luego, solo lo que cambia. */
   function guia(): string {
     if (!campo) {
-      if (varas.length === 1) return movida ? 'Clávala donde quieras' : `Esa vara dice que la olla\nestá a ${coma(varas[0]!.dice, 1)} pasos`;
-      return sobran() ? '¿En cuál de los dos cruces? Clava otra' : 'Ve al cruce y mantén pulsado «Cavar»';
+      if (varas.length === 1) return movida ? 'Pulsa «Medir» donde quieras' : `Esa vara dice que la olla\nestá a ${coma(varas[0]!.dice, 1)} pasos`;
+      return sobran() ? '¿En cuál de los dos cruces? Mide otra vez' : 'Ve al cruce y mantén pulsado «Cavar»';
     }
     if (lleva() > 5) return '';
     return hoyos.length ? 'Queda la otra olla' : quedan.length > 1 ? 'Dos ollas: cada vara\ndice la más cercana' : campo === 1 ? 'Ahora sin corros: a ojo de zahorí' : '';
