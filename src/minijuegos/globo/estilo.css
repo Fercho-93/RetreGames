@@ -1,0 +1,36 @@
+/* Lo común a todas las partidas está en nucleo/escena.css. */
+.globo-pedorro .punteria { visibility: hidden; }
+.globo-pedorro .aire { min-width: 72px; text-align: center; font-variant-numeric: tabular-nums; }
+.globo-pedorro .veleta { display: inline-block; margin: 0 1px; }
+.globo-pedorro .veleta.izda { transform: scaleX(-1); }
+
+/* Cada pulgar tiene su media pantalla; los carriles, abajo, en su esquina. */
+.globo-pedorro .mando { top: 38%; bottom: 0; height: auto; width: 50%; min-width: 0; padding: 0; }
+.globo-pedorro .mando .valor { display: none; }
+.globo-pedorro .girar { left: 0; }
+.globo-pedorro .abrir { right: 0; }
+.globo-pedorro .carril { position: absolute; flex: none; }
+.globo-pedorro .girar .carril { left: calc(env(safe-area-inset-left) + 30px); bottom: calc(env(safe-area-inset-bottom) + 52px); width: 124px; height: 14px; background: linear-gradient(#e3b57e, #b98350); border: 1.5px solid rgb(74 56 44 / .75); box-sizing: border-box; }
+.globo-pedorro .abrir .carril { right: calc(env(safe-area-inset-right) + 34px); bottom: calc(env(safe-area-inset-bottom) + 28px); width: 14px; height: 104px; }
+.globo-pedorro .mando > .rotulo { position: absolute; margin: 0; font-size: 14px; }
+.globo-pedorro .girar > .rotulo { left: calc(env(safe-area-inset-left) + 92px); bottom: calc(env(safe-area-inset-bottom) + 82px); transform: translateX(-50%); }
+.globo-pedorro .abrir > .rotulo { right: calc(env(safe-area-inset-right) + 72px); bottom: calc(env(safe-area-inset-bottom) + 14px); }
+.globo-pedorro .previo, .globo-pedorro .girar .relleno { display: none; }
+.globo-pedorro .abrir .relleno { inset: auto 2.5px 0; bottom: 0; }
+.globo-pedorro .girar .pomo { top: 50%; }
+.globo-pedorro .girar .pomo::before { inset: 9px 5px; clip-path: polygon(0 50%, 34% 0, 34% 100%, 66% 100%, 66% 0, 100% 50%, 66% 100%, 34% 100%); }
+.globo-pedorro .abrir .pomo::before { transform: rotate(180deg); }
+/* Donde el globo ni sube ni baja. */
+.globo-pedorro .raya { position: absolute; left: -9px; right: -9px; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--azul); }
+.globo-pedorro .raya span { position: absolute; right: 100%; top: 50%; margin-right: 12px; padding: 1px 8px 2px; font-size: 13px; font-weight: 800; color: var(--azul); transform: translateY(-50%); }
+
+.globo-pedorro .pista { position: static; display: none; }
+.globo-pedorro .ensena .pista { display: grid; }
+.globo-pedorro .ensena .batir { display: none; }
+.globo-pedorro .ensena .dedo { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .globo-pedorro .ensena:not(.vuela) .abrir .pomo { animation: sube-a-la-raya 1.6s ease-in-out infinite; }
+  .globo-pedorro .ensena.vuela .girar .pomo { animation: gira-un-poco 1.4s ease-in-out infinite; }
+}
+@keyframes sube-a-la-raya { 50% { translate: 0 -22px; } }
+@keyframes gira-un-poco { 30% { translate: -9px 0; } 70% { translate: 9px 0; } }
