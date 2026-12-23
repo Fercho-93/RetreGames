@@ -2,6 +2,7 @@ import type { Minijuego } from '../nucleo/contrato.ts';
 import { aguavaJuego } from './aguava/juego.ts';
 import { aizkolariJuego } from './aizkolari/juego.ts';
 import { barrigonJuego } from './barrigon/juego.ts';
+import { gancherosJuego } from './gancheros/juego.ts';
 import { globoJuego } from './globo/juego.ts';
 import { petancaJuego } from './petanca/juego.ts';
 import { romanaJuego } from './romana/juego.ts';
@@ -11,4 +12,4 @@ import { tonoJuego } from './tono/juego.ts';
 import { xilofonoJuego } from './xilofono/juego.ts';
 import { zahoriJuego } from './zahori/juego.ts';
 
-export const MINIJUEGOS: Minijuego[] = [barrigonJuego, petancaJuego, tirachinasJuego, aguavaJuego, sidraJuego, romanaJuego, zahoriJuego, xilofonoJuego, tonoJuego, aizkolariJuego, globoJuego];
+export const MINIJUEGOS: Minijuego[] = [barrigonJuego, petancaJuego, tirachinasJuego, aguavaJuego, sidraJuego, romanaJuego, zahoriJuego, xilofonoJuego, tonoJuego, aizkolariJuego, globoJuego, gancherosJuego];

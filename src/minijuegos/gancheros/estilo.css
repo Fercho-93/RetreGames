@@ -1,0 +1,23 @@
+/* Lo común a todas las partidas está en nucleo/escena.css. */
+.gancheros :is(.datos, .punteria, .ensena .dedo) { display: none; }
+
+/* Dos carriles tumbados, uno por pulgar: vale tocar en toda su mitad de abajo. */
+.gancheros .mando { top: auto; bottom: 0; width: 50%; height: calc(env(safe-area-inset-bottom) + 130px); padding: 0 16px calc(env(safe-area-inset-bottom) + 34px); justify-content: flex-end; }
+.gancheros .mando.cola { left: 0; --tono: #2d5fa6; }
+.gancheros .mando.punta { right: 0; --tono: #d9553c; }
+.gancheros .mando .rotulo { margin-bottom: 17px; padding: 2px 14px; font-size: 14px; font-weight: 800; }
+.gancheros .mando .rotulo::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; background: var(--tono); }
+/* El palo de los demás, tumbado. */
+.gancheros .mando .carril { flex: none; width: 100%; max-width: 152px; height: 14px; background: linear-gradient(#e3b57e, #b98350); border: 1.5px solid rgb(74 56 44 / .75); box-sizing: border-box; }
+.gancheros .mando :is(.relleno, .valor) { display: none; }
+/* El centro, a donde vuelve al soltar. */
+.gancheros .mando .previo { opacity: .7; left: 50%; right: auto; top: 50%; width: 3px; height: 24px; margin: -12px -1.5px; }
+.gancheros .mando .pomo { top: 50%; width: 44px; height: 44px; margin: -22px; }
+.gancheros .mando .pomo::before { inset: 11px; border: 2px solid var(--crema); border-radius: 50%; background: var(--tono); clip-path: none; }
+
+.gancheros .pista { bottom: calc(env(safe-area-inset-bottom) + 112px); }
+@media (prefers-reduced-motion: no-preference) {
+  .gancheros .espera .pomo { animation: mecer 1.8s ease-in-out infinite; }
+  .gancheros .espera .punta .pomo { animation-delay: -.9s; }
+}
+@keyframes mecer { 0%, 50%, 100% { translate: 0 0; } 25% { translate: -14px 0; } 75% { translate: 14px 0; } }
