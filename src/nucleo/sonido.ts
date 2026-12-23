@@ -103,7 +103,7 @@ function envolvente(c: AudioContext, t: number, dura: number, volumen: number, e
 }
 
 /** Una nota que resbala de una frecuencia a otra. Las ondas con filo pasan por un filtro que se lo lima. */
-function tono(tipo: OscillatorType, de: number, a: number, dura: number, volumen: number, retraso = 0): void {
+export function tono(tipo: OscillatorType, de: number, a: number, dura: number, volumen: number, retraso = 0): void {
   if (!activo || !ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime + retraso, o = ctx.createOscillator(), g = envolvente(ctx, t, dura, volumen, 0.004);
   o.type = tipo;
@@ -122,7 +122,7 @@ function tono(tipo: OscillatorType, de: number, a: number, dura: number, volumen
 }
 
 /** Aire, roces y golpes: ruido por un filtro que se mueve de una frecuencia a otra. */
-function ruido(filtro: BiquadFilterType, de: number, a: number, dura: number, volumen: number, retraso = 0, q = 1, entra = 0.001): void {
+export function ruido(filtro: BiquadFilterType, de: number, a: number, dura: number, volumen: number, retraso = 0, q = 1, entra = 0.001): void {
   if (!activo || !ctx || ctx.state !== 'running') return;
   if (!siseo) {
     siseo = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -161,8 +161,15 @@ const grabar = (url: string, volumen: number, nota = 1): Grabacion => ({ url, no
 const XILOFONO = [grabar(urlDo5, 1.4, 527), grabar(urlSol5, 1, 790.2), grabar(urlDo6, 1, 1055.8)];
 
 /** Varias tomas del mismo ruido, también de verdad y de dominio público: van seguidas en un archivo, una cada `cada` segundos. */
-interface Tomas { url: string; cada: number; datos?: AudioBuffer; desde: number[]; ultima: number }
-const tomar = (url: string, cuantas: number, cada: number): Tomas => ({ url, cada, desde: Array.from({ length: cuantas }, (_, i) => i * cada), ultima: -1 });
+export interface Tomas { url: string; cada: number; datos?: AudioBuffer; desde: number[]; ultima: number }
+const TODAS: Tomas[] = [];
+/** Un minijuego puede traer las suyas: las declara en su propio `sonidos.ts` y las toca con `toma`. */
+export function tomar(url: string, cuantas: number, cada: number): Tomas {
+  const g: Tomas = { url, cada, desde: Array.from({ length: cuantas }, (_, i) => i * cada), ultima: -1 };
+  TODAS.push(g);
+  if (ctx) traerTomas(ctx, g);
+  return g;
+}
 const TOMAS = {
   crujido: tomar(urlCrujido, 5, 0.2), disparo: tomar(urlDisparo, 3, 0.4), silbido: tomar(urlSilbido, 5, 0.5),
   palmada: tomar(urlPalmada, 2, 0.45), corcho: tomar(urlCorcho, 3, 0.2), seco: tomar(urlSeco, 2, 0.4),
@@ -174,16 +181,17 @@ const TOMAS = {
 };
 
 /** Trae las grabaciones. Mientras llegan, o si no llegan, suenan las calculadas. */
+function traer(c: AudioContext, url: string, lista: (datos: AudioBuffer, golpe: (desde: number) => number) => void): void {
+  fetch(url).then(r => r.arrayBuffer()).then(b => c.decodeAudioData(b)).then(datos => {
+    // Cada navegador deja un silencio distinto al abrir un mp3: se salta, para que el golpe suene con el dedo.
+    const s = datos.getChannelData(0), hz = datos.sampleRate;
+    lista(datos, desde => { let i = Math.round(desde * hz); while (i < s.length && Math.abs(s[i]!) <= 0.02) i++; return Math.max(0, i / hz - 0.002); });
+  }).catch(() => { /* se queda la calculada */ });
+}
+function traerTomas(c: AudioContext, g: Tomas): void { traer(c, g.url, (datos, golpe) => { g.desde = g.desde.map(golpe); g.datos = datos; }); }
 function preparar(c: AudioContext): void {
-  const traer = (url: string, lista: (datos: AudioBuffer, golpe: (desde: number) => number) => void) => {
-    fetch(url).then(r => r.arrayBuffer()).then(b => c.decodeAudioData(b)).then(datos => {
-      // Cada navegador deja un silencio distinto al abrir un mp3: se salta, para que el golpe suene con el dedo.
-      const s = datos.getChannelData(0), hz = datos.sampleRate;
-      lista(datos, desde => { let i = Math.round(desde * hz); while (i < s.length && Math.abs(s[i]!) <= 0.02) i++; return Math.max(0, i / hz - 0.002); });
-    }).catch(() => { /* se queda la calculada */ });
-  };
-  for (const g of XILOFONO) traer(g.url, (datos, golpe) => { g.desde = golpe(0); g.datos = datos; });
-  for (const g of Object.values(TOMAS)) traer(g.url, (datos, golpe) => { g.desde = g.desde.map(golpe); g.datos = datos; });
+  for (const g of XILOFONO) traer(c, g.url, (datos, golpe) => { g.desde = golpe(0); g.datos = datos; });
+  for (const g of TODAS) traerTomas(c, g);
 }
 
 /** Suena en el segundo `t` del reloj de sonido. `brillo`: hasta qué frecuencia pasa. Devuelve su volumen, para poder pararlo. */
@@ -201,8 +209,8 @@ function muestra(c: AudioContext, datos: AudioBuffer, volumen: number, t: number
 }
 
 /** Una toma al azar, nunca la de antes, y un poco distinta cada vez. Devuelve si suena: si aún no ha llegado, toca calcularla. */
-function toma(cual: keyof typeof TOMAS, volumen: number, ritmo = 1, brillo = 20000, retraso = 0): boolean {
-  const g: Tomas = TOMAS[cual];
+export function toma(cual: keyof typeof TOMAS | Tomas, volumen: number, ritmo = 1, brillo = 20000, retraso = 0): boolean {
+  const g = typeof cual === 'string' ? TOMAS[cual] : cual;
   if (!activo || !ctx || ctx.state !== 'running' || !g.datos) return false;
   const n = g.desde.length, i = g.ultima < 0 ? Math.floor(Math.random() * n) : (g.ultima + 1 + Math.floor(Math.random() * (n - 1))) % n;
   g.ultima = i;
@@ -313,6 +321,60 @@ export function crearCoro(): Coro {
     cerrar() { coro.callar(); coro.cortar(); },
   };
   return coro;
+}
+
+/** Un ruido que sigue mientras dure la acción: un chorro, un roce. Hasta que llega la grabación suena un siseo parecido. */
+export interface Bucle {
+  /** Se puede llamar en cada fotograma. A volumen cero calla sin pararse. `brillo`: hasta qué frecuencia pasa. */
+  poner(volumen: number, ritmo?: number, brillo?: number): void;
+  cerrar(): void;
+}
+/** `url`: una grabación pareja, que se pueda repetir sin que se note el empalme. Se cruza consigo misma en la junta. */
+export function crearBucle(url: string): Bucle {
+  let s: AudioBufferSourceNode | null = null, g: GainNode | null = null, f: BiquadFilterNode | null = null, grabado: AudioBuffer | null = null, pedido = false, cerrado = false, es: AudioBuffer | null = null;
+  const empezar = (c: AudioContext) => {
+    if (!g) {
+      g = c.createGain(); f = c.createBiquadFilter();
+      g.gain.value = 0; f.type = 'lowpass'; f.Q.value = 0;
+      f.connect(g).connect(salidas(c).sala);
+    }
+    s?.stop();
+    s = c.createBufferSource();
+    s.buffer = es = grabado ?? calcular(c, 'siseo', hz => { const azar = crearAzar(3); let b = 0; return Float32Array.from({ length: hz * 2 }, () => (b += (azar() * 2 - 1 - b) * 0.2) * 0.5); });
+    s.loop = true;
+    s.connect(f!);
+    s.start(c.currentTime, Math.random() * es.duration);
+  };
+  return {
+    poner(volumen, ritmo = 1, brillo = 20000) {
+      if (cerrado || !ctx) return;
+      const c = ctx;
+      if (!pedido) { pedido = true; traer(c, url, datos => { grabado = empalmar(c, datos); }); }
+      if (!s || (grabado && es !== grabado)) { if (c.state !== 'running' || (!s && !volumen)) return; empezar(c); }
+      g!.gain.setTargetAtTime(activo ? volumen : 0, c.currentTime, 0.02);
+      s!.playbackRate.setTargetAtTime(ritmo, c.currentTime, 0.03);
+      f!.frequency.setTargetAtTime(Math.min(brillo, c.sampleRate / 2), c.currentTime, 0.03);
+    },
+    cerrar() {
+      cerrado = true;
+      if (!s || !g || !ctx) return;
+      g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      s.stop(ctx.currentTime + 0.2);
+    },
+  };
+}
+/** Quita los silencios del mp3 y funde el final con el principio. */
+function empalmar(c: AudioContext, datos: AudioBuffer): AudioBuffer {
+  const x = datos.getChannelData(0), hz = datos.sampleRate;
+  let a = 0, b = x.length;
+  while (a < b && Math.abs(x[a]!) < 0.01) a++;
+  while (b > a && Math.abs(x[b - 1]!) < 0.01) b--;
+  const junta = Math.min(Math.round(hz * 0.08), (b - a) >> 2), n = Math.max(1, b - a - junta), sale = c.createBuffer(1, n, hz), y = sale.getChannelData(0);
+  for (let i = 0; i < n; i++) {
+    const k = i < junta ? i / junta : 1;
+    y[i] = x[a + i]! * Math.sqrt(k) + (k < 1 ? x[a + n + i]! * Math.sqrt(1 - k) : 0);
+  }
+  return sale;
 }
 
 /** Cada uno prueba con las grabaciones y, si aún no están, se calcula. Los golpes flojos, además de sonar menos, suenan más apagados. */
