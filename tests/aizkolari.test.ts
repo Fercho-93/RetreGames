@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { crearAzar } from '../src/nucleo/azar.ts';
+import { buscar } from '../src/minijuegos/aizkolari/diana.ts';
 import {
   ANCHO, COMPAS, DURA, FAVOR, INCLINADA, PARTE, PUNTOS_MAXIMOS, PUNTOS_TRONCO, RAJA, RECOBRA, TIEMPO, TRONCOS_QUE_CUENTAN,
   alientoEn, crearPrograma, empezar, empuje, energia, hachazo, hondo, nuevo, pegar, puntuar, repetir, resistencia, trazar, valorar,
@@ -134,5 +135,19 @@ test('una jugada trucada no cuela', () => {
   for (let s = 0; s < 15; s++) {
     const azar = crearAzar(s), l = Array.from({ length: 3 }, () => Array.from({ length: 30 }, (_, i) => azaroso(azar, i * 1300)).flat()), v = puntuar(s, l);
     assert.ok(Number.isInteger(v) && v >= 0 && v <= PUNTOS_MAXIMOS);
+  }
+});
+
+test('siguiendo la diana con calma se parten la prueba y el primer tronco en pocos golpes', () => {
+  for (let s = 0; s < 3; s++) for (const t of crearPrograma(s).slice(0, 2)) {
+    let f = empezar();
+    for (let i = 0; i < 8 && !f.partido; i++) {
+      const ms = i * 2500, b = buscar(t, f.corte, alientoEn(f, ms));
+      let q = b.next();
+      while (!q.done) q = b.next();
+      f = hachazo(t, f, [Math.round(q.value.entra[0] * 10), q.value.angulo, 100, ms]).faena;
+    }
+    assert.ok(f.partido, `semilla ${s}`);
+    assert.ok(valorar(t, f) > 40);
   }
 });

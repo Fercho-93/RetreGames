@@ -1,71 +1,68 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
 import { crearAzar } from '../../nucleo/azar.ts';
-import { TINTA, animar, arrastrar, calma, coma, crear, elegir, laminas, limitar, mezclar, montarEscena, montarTablero, papel, poner } from '../../nucleo/escena.ts';
+import { TINTA, animar, arrastrar, calma, laminas, limitar, mezclar, montarMarco, type Guia } from '../../nucleo/escena.ts';
 import { despertarSonido, sonidos } from '../../nucleo/sonido.ts';
 import urlHacha from './arte/hacha.webp';
 import urlPaisaje from './arte/paisaje.webp';
 import urlTajo from './arte/tajo.webp';
+import { buscar, type Diana } from './diana.ts';
 import './estilo.css';
 import {
-  ANCHO, INCLINADA, PARTE, RAJA, SACAR, TIEMPO, TRONCOS_QUE_CUENTAN, alientoEn, crearPrograma, empezar, hachazo, trazar, valorar,
+  ANCHO, INCLINADA, TIEMPO, TRONCOS_QUE_CUENTAN, alientoEn, crearPrograma, empezar, empuje, hachazo, pegar, trazar, valorar,
   type Corte, type Faena, type Golpe, type Hachazo, type Punto, type Trazado,
 } from './reglas.ts';
 import { suena } from './sonidos.ts';
 
 // El tronco se ve aserrado a lo largo y se dibuja en centímetros: la muesca pintada es la misma con la que se hace la cuenta.
-// Sitio, inclinación y fuerza van cada uno por su lado y se quedan puestos; soltar la fuerza es el hachazo.
+// Un trazo es un hachazo: donde se toca, el sitio; hacia donde se tira, la inclinación; lo que se arrastra, la hondura, y de ella sale la fuerza.
 
 const PINTURA = { ancho: 1080, alto: 1920 };
 /** Centímetros que se ven a lo ancho, los que sobresale la corteza por arriba y los que abulta por abajo. */
-const VISTA = 26, LOMO = 1.3, PANZA = 0.55;
+const VISTA = 25, LOMO = 1.3, PANZA = 0.55;
 /** Lo que levantan los dos tajos en que descansa, y dónde están. */
 const ALZADO = 2.7, APOYO = 10.6;
-/** Con el dedo despacio, el mando anda a un tercio. En puntos por segundo. */
-const FINO = 0.35, DESPACIO = 20, DEPRISA = 140;
+/** Lo que corre el dedo por cada punto que avanza el filo: así va por delante y no lo tapa. */
+const DEDO = 1.6;
+/** Puntos de pantalla: por debajo de esto no hay trazo, a esta altura se ha vuelto a la corteza, y lo que rueda el dedo al levantarse. */
+const CORTO = 20, VUELTA = 9, RUEDA = 8;
 /** Segundos que tarda el hacha en caer, en hundirse y en salir del todo. */
 const CAER = 0.13, HUNDIR = 0.04, SALIR = 0.14;
-/** Por debajo de esto se arrepiente uno. */
-const FUERZA_MINIMA = 0.08;
-/** Segundos: hasta que se cantan los puntos, y hasta que se pasa solo. */
-const VEREDICTO = 0.8, LEER = 6;
-const PRISA = 8, LEJOS = 60;
+/** Segundos: hasta que se cantan los puntos, y hasta que se pasa solo si ha caído y si no. */
+const VEREDICTO = 0.3, SIGUE = 1.4, SIGUE_MAL = 1.6;
+/** La prueba también se acaba. */
+const GOLPES_PRUEBA = 8;
+const LEJOS = 60, RAD = Math.PI / 180;
 /** La lámina del hacha: puntos por centímetro, dónde está el filo y desde dónde viene, repetida, la cuña sola. */
 const HACHA = { ppc: 40, x: 50, y: 635, cuna: 421 }, TOCON = { ppc: 40, x: 87, y: 5 };
+const AMARILLO = '#ffd23f', CREMA = '#fff6e0';
 
-const GANA = ['¡A mí no me gana nadie! Casi nadie.', '¡Aúpa, leñero!', 'Vale, tú pones la chimenea.'], PIERDE = ['Un castor va más deprisa.', 'Eso no es talar, es hacer serrín.', 'La haya aún se está riendo.'];
-
-interface Vuela { antes: Corte; golpe: Golpe; angulo: number; fuerza: number; cuando: number; dado: boolean }
+/** `previa`: el que sigue clavado cuando ya se ha dado el trazo siguiente. */
+interface Vuela { antes: Corte; golpe: Golpe; angulo: number; fuerza: number; cuando: number; libre: number; dado: boolean; previa: Vuela | null }
 interface Trozo { forma: Punto[]; cx: number; cy: number; x: number; y: number; vx: number; vy: number; a: number; va: number; suelo: number; quieto: boolean }
 interface Mota { x: number; y: number; vx: number; vy: number; a: number; va: number; l: number; t: number }
+/** El dedo: dónde empezó, en la madera y en la pantalla, y lo que lleva andado. */
+interface Dedo { x: number; y: number; px: number; py: number; dx: number; dy: number; huella: { t: number; dx: number; dy: number }[] }
+interface Apunte { hachazo: [number, number, number]; r: Trazado; golpe: Golpe; tope: boolean }
 
 let arte: Record<'hacha' | 'paisaje' | 'tajo', HTMLImageElement>;
 export async function montar(): Promise<void> {
-  await montarEscena();
   const [hacha, paisaje, tajo] = await laminas(urlHacha, urlPaisaje, urlTajo) as [HTMLImageElement, HTMLImageElement, HTMLImageElement];
   arte = { hacha, paisaje, tajo };
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const programa = crearPrograma(op.semilla), jugadas: number[][] = [];
-  const tablero = montarTablero(caja, 'aizkolari', urlPaisaje, op, TRONCOS_QUE_CUENTAN, ['', ''], true), { raiz, columna, datos, globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
+  const marco = montarMarco(caja, 'aizkolari', urlPaisaje, op, TRONCOS_QUE_CUENTAN, { suma: true }), { raiz, columna } = marco, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
-  const c = lienzo.getContext('2d', { alpha: false })!, familia = letra.slice(letra.indexOf('px') + 3);
-  const verGolpes = crear('', datos, 'span'), verTiempo = crear('', datos, 'span');
-  const incl = tablero.mando('inclina', 'Inclinación'), fuerza = tablero.mando('fuerza', 'Fuerza');
-  const otro = crear('boton otro', columna, 'button') as HTMLButtonElement, seguir = crear('boton principal', columna, 'button') as HTMLButtonElement;
-  otro.type = seguir.type = 'button';
-  otro.textContent = 'Otro lado';
-  const pecho = crear('aliento retal', columna);
-  crear('rotulo', pecho).textContent = 'Aliento';
-  const verAliento = crear('', crear('barra', pecho));
+  const c = lienzo.getContext('2d', { alpha: false })!;
 
   // ---- Medidas ----
 
   let w = 1, h = 1, ppp = 1, e = 1;
   /** `u`: puntos por centímetro. `base`: la panza del tronco. */
-  let u = 1, base = 0, bajo = 0;
+  let u = 1, base = 0;
   function medir(): void {
-    const mide = tablero.medir();
+    const mide = marco.medir();
     if (!mide) return;
     ({ w, h } = mide);
     ppp = Math.min(2.5, devicePixelRatio || 1);
@@ -73,60 +70,58 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     lienzo.height = Math.round(h * ppp);
     e = Math.max(w / PINTURA.ancho, h / PINTURA.alto);
     u = w / VISTA;
-    const cielo = datos.parentElement!.offsetTop + datos.offsetTop + datos.offsetHeight;
-    base = Math.min(cielo + 23.5 * u, h - 262);
-    bajo = base + (ALZADO + 0.9) * u;
-    fuerza.zona.style.top = `${bajo}px`;
-    fuerza.zona.style.height = `${h - bajo - 10}px`;
+    // La corteza queda hacia la mitad, donde llega el pulgar, y debajo hay sitio para tirar.
+    base = Math.min(h * 0.72, mide.pie - (ALZADO + 2) * u);
     pintarCara();
   }
   const X = (x: number) => w / 2 + x * u, Y = (y: number) => base - (tronco.grueso - y) * u;
 
   // ---- Estado de la partida ----
 
-  let estado: 'tala' | 'fin' = 'tala', t = 0, tiro = 0, puntos = 0, desde = 0, tronco = programa[0]!, faena: Faena = empezar(), lista: number[] = [];
-  /** Lo que marcan los mandos es lo que se dibuja y lo que pega. */
-  const quiere = { x: -4, angulo: 45, fuerza: 0 };
-  let tira = false, movido = false, girado = false, vuela: Vuela | null = null, visto = false, gana = 0, sacude = 0, sueltas = 0, blancos = 0, sacando = 0, dicho = 0;
-  let trozos: Trozo[] = [], motas: Mota[] = [], cara: HTMLCanvasElement | null = null, raja: Punto[] = [], sale = false;
+  let estado: 'tala' | 'fin' = 'tala', t = 0, tiro = 0, puntos = 0, desde = 0, tocado = false, tronco = programa[0]!, faena: Faena = empezar(), lista: number[] = [];
+  let vuela: Vuela | null = null, visto = false, saltan = false, gana = 0, sacude = 0, sale = false, saltado = false;
+  let trozos: Trozo[] = [], motas: Mota[] = [], cara: HTMLCanvasElement | null = null, raja: Punto[] = [];
+  let dedo: Dedo | null = null, diana: Diana | null = null, busca: ReturnType<typeof buscar> | null = null;
+  /** El aliento con que se midió la diana. */
+  let mirado = 0;
+  /** Dónde se tiene el hacha en alto. */
+  const alza = { x: -4, y: 0, a: 45, s: 1.2 };
 
-  const ms = () => performance.now() - desde;
+  /** El reloj de la prueba echa a andar al tocar. */
+  const ms = () => tiro || tocado ? performance.now() - desde : 0;
   /** La muesca que hay a la vista: la de antes hasta que el filo llega. */
   const aVista = (): Corte => vuela && !vuela.dado ? vuela.antes : faena.corte;
+  const aliento = () => alientoEn(faena, Math.max(ms(), faena.libre));
 
-  /** La línea de ahora, y dónde saltaría la astilla. Solo se rehace si algo cambia. */
-  let linea: { x: number; angulo: number; corte: Corte; r: Trazado; zona: [number, number][]; fin: number } | null = null;
-  function apuntada() {
-    const corte = faena.corte, { x, angulo } = quiere;
-    if (linea && linea.x === x && linea.angulo === angulo && linea.corte === corte) return linea;
-    const r = trazar(tronco, corte, x, angulo), fin = r.sale < Infinity ? r.sale : (r.julios.length - 1) * r.paso, zona: [number, number][] = [];
-    for (let s = 0.3; s <= fin; s += r.paso) {
-      if (r.hueco(s).d > RAJA) continue;
-      const z = zona.at(-1);
-      if (z && s - z[1] < r.paso * 1.5) z[1] = s; else zona.push([s, s]);
-    }
-    return linea = { x, angulo, corte, r, zona, fin };
+  let trazado: { x: number; angulo: number; corte: Corte; r: Trazado } | null = null, previsto: { r: Trazado; fuerza: number; al: number; golpe: Golpe } | null = null;
+  /** El hachazo que saldría si se soltara ahora, o nada si el dedo está en la corteza. */
+  function apunte(): Apunte | null {
+    if (!dedo || dedo.dy < VUELTA) return null;
+    const angulo = Math.round(limitar(Math.atan2(dedo.dx, dedo.dy) / RAD, -INCLINADA, INCLINADA)), tira = dedo.dx * Math.sin(angulo * RAD) + dedo.dy * Math.cos(angulo * RAD), corte = faena.corte, x = Math.round(dedo.x * 10);
+    if (tira < CORTO) return null;
+    if (trazado?.x !== x || trazado.angulo !== angulo || trazado.corte !== corte) trazado = { x, angulo, corte, r: trazar(tronco, corte, x / 10, angulo) };
+    const { r } = trazado, al = aliento(), s = tira / DEDO / u, n = r.julios.length - 1, i = Math.min(n, Math.floor(s / r.paso)), fin = s >= Math.min(r.sale, n * r.paso);
+    // Lo que haga falta para llegar ahí: ni un julio de más.
+    const julios = fin ? r.julios[n]! : mezclar(r.julios[i]!, r.julios[Math.min(n, i + 1)]!, s / r.paso - i), pide = Math.sqrt(julios / empuje(1, al)) * 100, fuerza = limitar(fin ? Math.ceil(pide) : Math.round(pide), 1, 100);
+    if (previsto?.r !== r || previsto.fuerza !== fuerza || Math.abs(previsto.al - al) > 0.004) previsto = { r, fuerza, al, golpe: pegar(tronco, r, empuje(fuerza / 100, al)) };
+    return { hachazo: [x, angulo, fuerza], r, golpe: previsto.golpe, tope: pide > 100 };
   }
-
-  function decir(texto: string): void { if (texto) { globo.textContent = texto; dicho = 0; } globo.classList.toggle('ver', !!texto); }
 
   function cargar(): void {
     tronco = programa[tiro]!;
     faena = empezar();
-    lista = [];
-    trozos = []; motas = []; raja = [];
-    vuela = null; linea = null;
+    lista = []; trozos = []; motas = []; raja = [];
+    vuela = null; dedo = null;
     estado = 'tala';
-    visto = sale = tira = false;
-    t = gana = sueltas = blancos = sacando = 0;
-    Object.assign(quiere, { x: -4, angulo: 45, fuerza: 0 });
-    columna.classList.remove('repite');
-    premio.classList.remove('ver');
-    decir(tiro === 1 ? '¡Ahora va en serio!' : tiro ? 'Más gordo y con nudos.' : '');
-    tablero.rotular(tiro, puntos);
+    visto = sale = tocado = saltan = false;
+    t = gana = 0;
+    mirar();
+    marco.premiar('');
+    marco.rotular(tiro, puntos);
     pintarCara();
     desde = performance.now();
   }
+  function mirar(): void { diana = null; busca = buscar(tronco, faena.corte, alientoEn(faena, faena.libre)); }
 
   function siguiente(): void {
     if (tiro === TRONCOS_QUE_CUENTAN) {
@@ -139,54 +134,43 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     cargar();
   }
 
-  function soltar(): void {
+  function soltar([x, angulo, fuerza]: [number, number, number]): void {
     const ahora = Math.max(0, Math.round(ms())), tope = TIEMPO * 1000;
-    if (tiro && (ahora > tope || faena.libre > tope)) return;
-    const z: Hachazo = [Math.round(quiere.x * 10), quiere.angulo, Math.round(quiere.fuerza * 100), ahora], antes = faena.corte, cuando = Math.max(ahora, faena.libre);
+    if (ahora > tope || faena.libre > tope) return;
+    const z: Hachazo = [x, angulo, fuerza, ahora], antes = faena.corte, cuando = Math.max(ahora, faena.libre);
     const { faena: nueva, golpe } = hachazo(tronco, faena, z);
     faena = nueva;
-    vuela = { antes, golpe, angulo: quiere.angulo, fuerza: quiere.fuerza, cuando, dado: false };
+    vuela = { antes, golpe, angulo, fuerza: fuerza / 100, cuando, libre: nueva.libre, dado: false, previa: vuela && { ...vuela, previa: null } };
+    mirar();
     if (tiro) {
       lista.push(...z);
       op.alAvanzar({ puntos: puntos + valorar(tronco, faena), jugadas: [...jugadas, [...lista]] });
     }
-    columna.classList.add('repite');
-    fuerza.previo.style.top = `${quiere.fuerza * 100}%`;
-    incl.previo.style.left = `${lugar(quiere.angulo)}%`;
   }
 
   /** El filo llega a la madera. */
   function dar(v: Vuela): void {
-    const g = v.golpe, sen = Math.sin(v.angulo * Math.PI / 180), cos = Math.cos(v.angulo * Math.PI / 180);
+    const g = v.golpe, sen = Math.sin(v.angulo * RAD), cos = Math.cos(v.angulo * RAD);
     v.dado = true;
     suena.hachazo(v.fuerza, g.nudo);
-    sacando += SACAR * g.clavada ** 2;
-    if (!calma) sacude = 1;
-    astillar(g.entra, -sen, -cos, 5 + Math.round(v.fuerza * 7));
+    if (!calma) sacude = 0.4 + v.fuerza;
+    astillar(g.entra, -sen, -cos, 7 + Math.round(v.fuerza * 12));
     if (g.astilla) {
-      sueltas++;
+      saltan = true;
       suena.astilla(limitar(area(g.astilla) / 16));
       soltarTrozo(g.astilla, -Math.sign(sen || 1));
-    } else if (!g.partido) blancos++;
-    if (g.partido) { acabar(); return; }
-    if (g.astilla && area(g.astilla) > 1.5) { decir(g.clavada > 2.5 ? `Clavada ${coma(g.clavada, 1)} cm: te sobró fuerza` : ''); return; }
-    // Lo que le faltó al filo para llegar a la franja, si la había.
-    const r = trazar(tronco, v.antes, Math.round(golpeX * 10) / 10, v.angulo), fin = r.sale < Infinity ? r.sale : (r.julios.length - 1) * r.paso;
-    let s = g.largo;
-    while (s <= fin && r.hueco(s).d > RAJA) s += r.paso;
-    decir(g.nudo ? '¡Nudo! Rodéalo' : s <= fin ? `Te faltaron ${coma(s - g.largo, 1)} cm de filo` : g.falta > RAJA && Number.isFinite(g.falta) ? `Lejos del otro corte: ${coma(g.falta - RAJA, 1)} cm` : v.antes.tajos.length ? 'Sin franja no hay astilla: mueve la línea' : '');
+    }
+    if (g.partido || !tiro && faena.golpes >= GOLPES_PRUEBA) acabar();
   }
-  let golpeX = 0;
 
   function area(p: Punto[]): number { let s = 0; p.forEach(([x, y], i) => { const [x1, y1] = p[(i + 1) % p.length]!; s += x * y1 - x1 * y; }); return Math.abs(s) / 2; }
 
   function acabar(): void {
     estado = 'fin';
     t = 0;
-    tira = false;
-    quiere.fuerza = 0;
-    decir('');
+    dedo = null;
     if (faena.partido) {
+      diana = null; busca = null;
       const hoyo = faena.corte.perfil.reduce((a, b) => b[1] > a[1] ? b : a), punta = vuela!.golpe.punta, p = punta[1] > hoyo[1] ? punta : hoyo, azar = Math.random;
       // Por donde se quiebra lo que queda.
       raja = [p, [p[0] + 0.5 - azar(), mezclar(p[1], tronco.grueso, 0.45)], [p[0] + 0.9 - 1.8 * azar(), tronco.grueso + PANZA]];
@@ -197,79 +181,60 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   }
 
   function cantar(): void {
-    const bien = faena.partido && faena.golpes <= tronco.bueno;
+    const bien = gana >= 75;
     visto = true;
-    frase = elegir(bien ? GANA : PIERDE);
-    tablero.apuntar(tiro, gana);
-    tablero.rotular(tiro, puntos);
-    premio.textContent = `+${gana}`;
-    premio.classList.toggle('oro', bien);
-    premio.classList.toggle('ver', gana > 0);
+    marco.apuntar(tiro, gana);
+    marco.rotular(tiro, puntos);
+    if (gana) marco.premiar(`+${gana}`, w / 2, Y(-5), bien);
     if (bien) sonidos.fanfarria(); else if (!faena.partido) sonidos.fallo();
   }
 
-  // ---- Dedos ----
+  // ---- Dedo ----
 
-  const escuchas = new AbortController(), { signal } = escuchas, lugar = (a: number) => (a + INCLINADA) / (2 * INCLINADA) * 100;
-  /** Lo que avanza el dedo, y a un tercio si va despacio. */
-  function fino() {
-    let previo = 0, cuando = 0, rapidez = 0;
-    return {
-      empezar: () => { previo = 0; cuando = performance.now(); rapidez = DEPRISA; despertarSonido(); },
-      llevar: (dx: number) => {
-        const ahora = performance.now(), pasan = Math.max(1, ahora - cuando), da = dx - previo;
-        rapidez = mezclar(rapidez, Math.abs(da) / pasan * 1000, 1 - Math.exp(-pasan / 60));
-        previo = dx; cuando = ahora;
-        return da * mezclar(FINO, 1, limitar((rapidez - DESPACIO) / (DEPRISA - DESPACIO)));
-      },
-    };
+  const escuchas = new AbortController(), { signal } = escuchas;
+  /** Lo más cerca de ahí que hay madera a la vista. */
+  function corteza(x: number, y: number): Punto {
+    let mejor: Punto = [x, 0], menor = Infinity;
+    const { perfil } = faena.corte;
+    for (let i = 1; i < perfil.length; i++) {
+      const [ax, ay] = perfil[i - 1]!, dx = perfil[i]![0] - ax, dy = perfil[i]![1] - ay, k = limitar(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)), d = Math.hypot(ax + dx * k - x, ay + dy * k - y);
+      if (d < menor) { menor = d; mejor = [ax + dx * k, ay + dy * k]; }
+    }
+    return [limitar(mejor[0], -ANCHO, ANCHO), mejor[1]];
   }
-  const tala = () => estado === 'tala', sitio = fino(), gira = fino();
-  let crudo = 0;
-  arrastrar(lienzo, signal, tala, {
-    empezar: () => { sitio.empezar(); crudo = quiere.x; },
-    llevar: dx => {
-      crudo = limitar(crudo + sitio.llevar(dx) / u, -ANCHO, ANCHO);
-      quiere.x = Math.round(crudo * 10) / 10;
-      if (Math.abs(dx) > 12) movido = true;
-    },
-  });
-  arrastrar(incl.zona, signal, tala, {
-    empezar: () => { gira.empezar(); crudo = quiere.angulo; },
-    llevar: dx => {
-      crudo = limitar(crudo + gira.llevar(dx) / incl.carril.clientWidth * 2 * INCLINADA, -INCLINADA, INCLINADA);
-      quiere.angulo = Math.round(crudo);
-      girado = true;
-    },
-  });
-  // Al tocar, no al soltar: con otro dedo puesto, el iPhone no manda el clic.
-  otro.addEventListener('pointerdown', () => { if (!tala()) return; quiere.angulo = -quiere.angulo || 45; crudo = quiere.angulo; girado = true; suena.vuelta(); }, { signal });
-
-  let recorrido = 1, huella: { t: number; n: number }[] = [];
-  arrastrar(fuerza.zona, signal, () => tala() && !(vuela && !vuela.dado), {
-    empezar: (_, y) => {
-      recorrido = limitar(raiz.getBoundingClientRect().bottom - 24 - y, 70, fuerza.carril.clientHeight);
-      quiere.fuerza = 0;
-      huella = [];
-      tira = true;
+  // Dónde se puso de verdad: si el hacha aún caía, el trazo empieza igual ahí.
+  let toca: [number, number] = [0, 0];
+  lienzo.addEventListener('pointerdown', ev => { if (dedo) return; const r = lienzo.getBoundingClientRect(); toca = [ev.clientX - r.left, ev.clientY - r.top]; }, { signal });
+  arrastrar(lienzo, signal, alTocar => {
+    if (alTocar) {
+      saltado = estado === 'fin' && t > 0.35;
+      // Ese toque solo pasa al siguiente tronco: no da además un hachazo.
+      if (saltado) siguiente();
+    }
+    return !signal.aborted && !saltado && estado === 'tala' && !(vuela && !vuela.dado);
+  }, {
+    empezar: () => {
+      const [px, py] = toca, [x, y] = corteza((px - w / 2) / u, tronco.grueso - (base - py) / u);
+      if (!tiro && !tocado) { tocado = true; desde = performance.now(); }
+      dedo = { x, y, px, py, dx: 0, dy: 0, huella: [] };
       despertarSonido();
     },
-    llevar: (_, dy) => {
-      const n = Math.round(limitar(dy / recorrido) * 100) / 100;
-      if (n !== quiere.fuerza) { huella.push({ t: performance.now(), n: quiere.fuerza }); quiere.fuerza = n; }
+    llevar: (_, __, x, y) => {
+      if (!dedo) return;
+      dedo.huella.push({ t: performance.now(), dx: dedo.dx, dy: dedo.dy });
+      if (dedo.huella.length > 40) dedo.huella.shift();
+      dedo.dx = x - dedo.px; dedo.dy = y - dedo.py;
     },
     acabar: suelta => {
-      if (!tira) return;
-      tira = false;
+      if (!dedo) return;
       // El dedo rueda un poco al levantarse: si apenas ha movido, vale lo de antes.
-      const antes = huella.find(o => o.t > performance.now() - 70);
-      if (antes && Math.abs(antes.n - quiere.fuerza) <= 0.03) quiere.fuerza = antes.n;
-      if (suelta && quiere.fuerza >= FUERZA_MINIMA) { golpeX = quiere.x; soltar(); }
-      quiere.fuerza = 0;
+      const antes = dedo.huella.find(q => q.t > performance.now() - 70);
+      if (antes && Math.hypot(antes.dx - dedo.dx, antes.dy - dedo.dy) < RUEDA) { dedo.dx = antes.dx; dedo.dy = antes.dy; }
+      const a = suelta && estado === 'tala' ? apunte() : null;
+      dedo = null;
+      if (a) soltar(a.hachazo);
     },
   });
-  seguir.onclick = () => { if (visto) siguiente(); };
-  lienzo.addEventListener('click', () => { if (visto && t > VEREDICTO + 0.5) siguiente(); }, { signal });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) despertarSonido(); }, { signal });
 
   // ---- Avance ----
@@ -277,7 +242,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   function astillar([x, y]: Punto, dx: number, dy: number, cuantas: number): void {
     for (let i = 0; i < (calma ? cuantas / 3 : cuantas); i++) {
       const v = 40 + Math.random() * 130;
-      motas.push({ x, y, vx: dx * v + (Math.random() - 0.5) * 110, vy: dy * v - Math.random() * 90, a: Math.random() * 7, va: (Math.random() - 0.5) * 30, l: 0.25 + Math.random() * 0.7, t: 0 });
+      motas.push({ x, y, vx: dx * v + (Math.random() - 0.5) * 110, vy: dy * v - Math.random() * 90, a: Math.random() * 7, va: (Math.random() - 0.5) * 30, l: 0.25 + Math.random() * 0.8, t: 0 });
     }
   }
   function soltarTrozo(forma: Punto[], hacia: number): void {
@@ -288,15 +253,16 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   function mover(dt: number): void {
     t += dt;
-    dicho += dt;
-    const ahora = ms();
+    const ahora = ms(), hasta = performance.now() + 4;
+    while (busca && performance.now() < hasta) { const q = busca.next(); if (q.done) { diana = q.value; busca = null; mirado = 0; } }
+    // La raya crece según se recobra el aliento: esperar alarga el tajo.
+    if (diana && Math.abs(aliento() - mirado) > 0.02) { mirado = aliento(); diana.largo = pegar(tronco, trazar(tronco, faena.corte, diana.entra[0], diana.angulo), empuje(1, mirado)).largo; }
     if (vuela && !vuela.dado) {
-      if (!sale && ahora > vuela.cuando) { sale = true; suena.aire(vuela.fuerza); }
+      if (!sale && ahora > vuela.cuando) { sale = true; sacar(vuela.previa); suena.aire(vuela.fuerza); }
       if (ahora > vuela.cuando + CAER * 1000) { sale = false; dar(vuela); }
-    } else if (vuela && ahora > faena.libre) { if (vuela.golpe.clavada > 2 && !faena.partido) suena.sacar(limitar(vuela.golpe.clavada / 8)); vuela = null; }
-    if (tala() && tiro && ahora > TIEMPO * 1000 && !(vuela && !vuela.dado)) acabar();
-    if (dicho > 3) decir('');
-    sacude *= Math.exp(-dt * 16);
+    } else if (vuela && ahora > faena.libre) { if (!faena.partido) sacar(vuela); vuela = null; }
+    if (estado === 'tala' && ahora > TIEMPO * 1000 && !(vuela && !vuela.dado)) acabar();
+    sacude *= Math.exp(-dt * 13);
     for (const q of trozos) {
       if (q.quieto) continue;
       q.vy += 620 * dt;
@@ -310,9 +276,10 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     motas = motas.filter(q => q.t < 1 && q.y < tronco.grueso + ALZADO + 2);
     if (estado === 'fin') {
       if (!visto && t > VEREDICTO) cantar();
-      if (tiro && t > LEER) siguiente();
+      if (t > (faena.partido ? SIGUE : SIGUE_MAL)) siguiente();
     }
   }
+  function sacar(v: Vuela | null): void { if (v && v.golpe.clavada > 2) suena.sacar(limitar(v.golpe.clavada / 8)); }
 
   // ---- Dibujo ----
 
@@ -436,64 +403,70 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.save(); lamina(HACHA.cuna, arte.hacha.width);
   }
 
-  function pintarLinea(): void {
-    const { r: { entra: [x, y], sen, cos, hueco }, zona, fin } = apuntada(), en = (s: number): [number, number] => [X(x + sen * s), Y(y + cos * s)];
-    const raya = (a: number, b: number, color: string, g: number, trazo: number[] = []) => { c.setLineDash(trazo); c.beginPath(); c.moveTo(...en(a)); c.lineTo(...en(b)); c.strokeStyle = color; c.lineWidth = g; c.stroke(); c.setLineDash([]); };
-    c.lineCap = 'round';
-    raya(0, fin, 'rgb(255 246 224 / .75)', 5);
-    raya(0, fin, TINTA, 1.8, [1, 5]);
-    for (const [a, b] of zona) {
-      raya(a, b, TINTA, 9); raya(a, b, '#ffd23f', 5.5);
-      // Por dónde se abriría la veta.
-      const s = (a + b) / 2, { d } = hueco(s), v = tronco.veta * Math.PI / 180, l = sen < 0 ? -1 : 1, [px, py] = en(s);
-      if (b - a > 0.6) { c.setLineDash([3, 4]); c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(v) * l * d * u, py + Math.sin(v) * l * d * u); c.strokeStyle = '#8f3524'; c.lineWidth = 1.8; c.stroke(); c.setLineDash([]); }
+  function raya([x0, y0]: [number, number], [x1, y1]: [number, number], color: string, ancho: number, trazo: number[] = []): void {
+    c.setLineDash(trazo); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.strokeStyle = color; c.lineWidth = ancho; c.stroke();
+    c.setLineDash([]); c.lineCap = 'butt';
+  }
+  const enPantalla = ([x, y]: Punto): [number, number] => [X(x), Y(y)];
+
+  /** Lo que conviene cortar ahora; más tenue si ya se está trazando. */
+  function pintarDiana(): void {
+    if (!diana) return;
+    const { entra: [x, y], angulo, largo } = diana, a = enPantalla([x, y]), b = enPantalla([x + Math.sin(angulo * RAD) * largo, y + Math.cos(angulo * RAD) * largo]);
+    c.globalAlpha = dedo ? 0.3 : calma ? 0.85 : 0.78 + 0.16 * Math.sin(t * 4);
+    raya(a, b, TINTA, 13); raya(a, b, AMARILLO, 9);
+    c.globalAlpha = 1;
+  }
+
+  /** Hasta dónde entrará el tajo; en amarillo, con su astilla, si la va a sacar. A puntos, lo que se pide y no da. */
+  function pintarTrazo({ golpe: g, tope }: Apunte): void {
+    const a = enPantalla(g.entra), b = enPantalla(g.punta), salta = !!g.astilla || g.partido;
+    if (g.astilla) { camino(g.astilla); c.fillStyle = 'rgb(255 210 63 / .42)'; c.fill(); }
+    if (tope && dedo) {
+      const d: [number, number] = [X(dedo.x) + dedo.dx, Y(dedo.y) + dedo.dy];
+      raya(b, d, TINTA, 5.5, [0.1, 10]); raya(b, d, CREMA, 3, [0.1, 10]);
     }
-    c.lineCap = 'butt';
-    const [ex, ey] = en(0);
-    c.beginPath(); c.arc(ex, ey, 4.5, 0, 7); c.fillStyle = '#d9674c'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = TINTA; c.stroke();
+    raya(a, b, TINTA, 9); raya(a, b, salta ? AMARILLO : CREMA, 5.5);
   }
 
-  function pintarFicha(): void {
-    const ancho = Math.min(w - 16, 350), alto = 104, n = faena.golpes, seg = faena.reloj / 1000;
-    c.save(); c.translate((w - ancho) / 2, seguir.offsetTop - alto - 14);
-    c.globalAlpha = limitar((t - VEREDICTO) * 6);
-    papel(c, ancho, alto);
-    c.fillStyle = TINTA; c.textAlign = 'center';
-    c.font = `800 17px ${familia}`;
-    c.fillText(faena.partido ? `Tú, ${n} hachazos; yo, ${tronco.bueno}.` : `Se acabó: te faltaban ${coma(tronco.grueso - PARTE - Math.max(...faena.corte.perfil.map(v => v[1])), 1)} cm.`, ancho / 2, 32, ancho - 28);
-    c.font = `700 14px ${familia}`; c.globalAlpha *= 0.85;
-    c.fillText(`${faena.partido ? `${coma(seg, 1)} s: ` : ''}${sueltas} astilla${sueltas === 1 ? '' : 's'}, ${blancos} en blanco, ${coma(sacando, 1)} s sacando el hacha.`, ancho / 2, 56, ancho - 28);
-    c.fillText(frase, ancho / 2, 80, ancho - 28);
-    c.restore();
+  function pintarClavada(v: Vuela, ahora: number): void {
+    const desde = (ahora - v.cuando) / 1000 - CAER, mete = limitar(desde / HUNDIR) * v.golpe.largo, saca = limitar(1 - (v.libre - ahora) / 1000 / SALIR);
+    pintarHacha(v.golpe.entra, v.angulo, mezclar(mete, -1.2, saca * saca), v.golpe.clavada > 2 && !calma ? 0.05 * Math.sin(desde * 30) * limitar(desde * 3) * (1 - saca) : 0);
   }
-  let frase = '';
 
-  function pintar(): void {
+  /** En alto: sobre lo que se traza o, si no, sobre la diana. Cuanto menos aliento, más tiembla y menos se levanta. */
+  function pintarAlzada(a: Apunte | null, dt: number): void {
+    const al = aliento(), k = calma ? 1 : 1 - Math.exp(-dt * 22), va = a ? { e: a.golpe.entra, a: a.hachazo[1], s: 1.2 + 3 * a.hachazo[2] / 100 * mezclar(0.4, 1, al) } : dedo ? { e: [dedo.x, dedo.y], a: alza.a, s: 1.2 } : diana ? { e: diana.entra, a: diana.angulo, s: 1.2 } : null;
+    if (va) { alza.x = mezclar(alza.x, va.e[0]!, k); alza.y = mezclar(alza.y, va.e[1]!, k); alza.a = mezclar(alza.a, va.a, k); alza.s = mezclar(alza.s, va.s, k); }
+    const flojo = (1 - al) ** 1.5;
+    pintarHacha([alza.x, alza.y], alza.a, -alza.s - (calma ? 0 : (0.12 + 0.5 * flojo) * Math.sin(t * (2.4 + 5 * flojo))), calma ? 0 : 0.09 * flojo * (Math.sin(t * 37) + 0.6 * Math.sin(t * 23)));
+  }
+
+  function pintar(dt: number): void {
     c.setTransform(ppp, 0, 0, ppp, 0, 0);
     c.drawImage(arte.paisaje, (w - PINTURA.ancho * e) / 2, (h - PINTURA.alto * e) * 0.4, PINTURA.ancho * e, PINTURA.alto * e);
     const suelo = base + ALZADO * u;
     c.fillStyle = 'rgb(70 34 16 / .32)'; c.beginPath(); c.ellipse(w / 2, suelo, w * 0.62, 0.95 * u, 0, 0, 7); c.fill();
     for (const l of [-1, 1]) { const k = u / TOCON.ppc; c.drawImage(arte.tajo, X(l * APOYO) - TOCON.x * k, base - TOCON.y * k, arte.tajo.width * k, arte.tajo.height * k); }
-    const ahora = ms(), v = vuela;
+    const ahora = ms(), v = vuela, tala = estado === 'tala', a = tala ? apunte() : null;
     c.save();
-    c.translate(0, sacude * 3 * Math.sin(t * 90));
+    c.translate(0, sacude * 4 * Math.sin(t * 90));
     pintarTronco();
-    // El hacha y la línea.
-    if (v && v.dado) {
-      const queda = (faena.libre - ahora) / 1000, desde = (ahora - v.cuando) / 1000 - CAER, mete = limitar(desde / HUNDIR) * v.golpe.largo, saca = limitar(1 - queda / SALIR);
-      if (tala()) pintarLinea();
-      if (tala() || t < 0.3) {
-        c.save();
-        c.globalAlpha = tala() ? 1 : 1 - t / 0.3;
-        pintarHacha(v.golpe.entra, v.angulo, mezclar(mete, -2, saca * saca), v.golpe.clavada > 2 && !calma ? 0.05 * Math.sin(desde * 30) * limitar(desde * 3) * (1 - saca) : 0);
-        c.restore();
-      }
-    } else if (v && ahora >= v.cuando) {
-      const k = limitar((ahora - v.cuando) / 1000 / CAER);
-      pintarHacha(v.golpe.entra, v.angulo, -(2 + 4 * v.fuerza) * (1 - k * k));
-    } else if (tala()) {
-      pintarLinea();
-      pintarHacha(apuntada().r.entra, quiere.angulo, -(v ? 2 + 4 * v.fuerza : 2 + 4 * quiere.fuerza + (calma ? 0 : 0.12 * Math.sin(t * 2.4))), tira && !calma ? 0.012 * quiere.fuerza * Math.sin(t * 40) : 0);
+    if (v && !v.dado) {
+      // Con la anterior aún clavada, el trazo ya dado espera a que salga.
+      pintarTrazo({ golpe: v.golpe } as Apunte);
+      if (ahora >= v.cuando) { const k = limitar((ahora - v.cuando) / 1000 / CAER); pintarHacha(v.golpe.entra, v.angulo, -(1.2 + 3 * v.fuerza) * (1 - k * k)); }
+      else if (v.previa) pintarClavada(v.previa, ahora);
+    } else {
+      // Si se queda sin cortar, se ve por dónde había que seguir.
+      pintarDiana();
+      if (a) pintarTrazo(a);
+      if (v && (tala || t < 0.3)) {
+        c.globalAlpha = tala ? a ? 0.45 : 1 : 1 - t / 0.3;
+        pintarClavada(v, ahora);
+        c.globalAlpha = 1;
+      } else if (tala) pintarAlzada(a, dt);
     }
     c.restore();
     for (const q of trozos) {
@@ -509,30 +482,14 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       c.beginPath(); c.moveTo(-q.l * u / 2, 0); c.lineTo(0, -0.12 * u); c.lineTo(q.l * u / 2, 0.02 * u); c.lineTo(0, 0.1 * u); c.closePath(); c.fill(); c.stroke();
       c.restore();
     }
-    if (visto) pintarFicha();
+    marco.barra(tala ? 1 - ahora / 1000 / TIEMPO : null);
+    marco.guiar(tala && diana && !v && !dedo ? guia(diana) : null, !tiro);
+  }
 
-    // Los mandos y los letreros.
-    const queda = TIEMPO - ahora / 1000, cortes = faena.golpes, { zona } = apuntada();
-    columna.classList.toggle('mandos', tala());
-    columna.classList.toggle('acaba', visto);
-    columna.classList.toggle('ensena', !tiro && tala() && !(vuela && !vuela.dado));
-    columna.classList.toggle('pide-fuerza', movido && !cortes);
-    columna.classList.toggle('pide-lado', cortes > 0 && !girado);
-    columna.classList.toggle('calla', globo.classList.contains('ver'));
-    otro.hidden = !tala(); seguir.hidden = !visto;
-    poner(seguir, tiro === TRONCOS_QUE_CUENTAN ? 'Resultado' : 'Siguiente');
-    poner(verGolpes, `${cortes} hachazo${cortes === 1 ? '' : 's'}`);
-    if (!faena.partido) poner(verTiempo, tiro ? `${Math.max(0, Math.ceil(queda))} s` : 'sin prisa');
-    verTiempo.classList.toggle('prisa', !!tiro && queda < PRISA);
-    poner(ayuda, !movido ? 'Arrastra: ahí pegará el hacha' : !cortes ? 'Tira de Fuerza y suelta' : !girado ? 'Y ahora cruza: Otro lado' : zona.length ? 'Llega a la franja y salta la astilla' : 'Mueve la línea hasta ver la franja');
-    fuerza.pomo.style.top = `${quiere.fuerza * 100}%`; fuerza.relleno.style.height = `${quiere.fuerza * 100}%`;
-    poner(fuerza.valor, `${Math.round(quiere.fuerza * 100)} %`);
-    incl.pomo.style.left = `${lugar(quiere.angulo)}%`;
-    poner(incl.valor, `${Math.abs(quiere.angulo)}°`);
-    const al = alientoEn(faena, Math.max(ahora, faena.reloj));
-    verAliento.style.width = `${al * 100}%`;
-    pecho.classList.toggle('poco', al < 0.45);
-    premio.style.left = `${w / 2}px`; premio.style.top = `${Y(tronco.grueso / 2)}px`;
+  /** La mano da el tajo de la diana: entra por la corteza y tira hacia dentro, primero por un lado y luego por el otro. */
+  function guia({ entra: [x, y], angulo, largo }: Diana): Guia {
+    const d = Math.min(largo * DEDO * u, (h - 30 - Y(y)) / Math.cos(angulo * RAD));
+    return { de: [X(x), Y(y)], a: [X(x) + Math.sin(angulo * RAD) * d, Y(y) + Math.cos(angulo * RAD) * d], frase: tiro || saltan ? undefined : faena.golpes ? 'Y ahora, cruza el corte' : 'Da un tajo hacia dentro' };
   }
 
   const mide = new ResizeObserver(medir);
@@ -542,12 +499,13 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     raiz.remove();
   }
 
+  marco.rotular(0, 0);
   cargar();
   medir();
   mide.observe(caja);
   animar(signal, dt => {
     mover(dt);
-    if (!signal.aborted) pintar();
+    if (!signal.aborted) pintar(dt);
   });
   return { cerrar };
 }

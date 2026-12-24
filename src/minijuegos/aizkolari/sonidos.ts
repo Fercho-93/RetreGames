@@ -24,5 +24,4 @@ export const suena = {
   cae: (fuerza: number) => { if (!toma(CAE, 0.05 + 0.13 * fuerza, 0.75 + 0.35 * Math.random())) ruido('bandpass', 1100, 700, 0.03, 0.15 * fuerza, 0, 2); },
   /** Se quiebra y dan en tierra las dos mitades. */
   partir: () => { if (!toma(PARTIR, 0.6)) ruido('lowpass', 1800, 300, 0.45, 0.6); },
-  vuelta: () => sonidos.toque(0.4),
 };
