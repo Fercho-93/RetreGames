@@ -1,18 +1,17 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
-import { TINTA, animar, arrastrar, calma, crear, elegir, limitar, laminas, mezclar, montarEscena, montarTablero, poner } from '../../nucleo/escena.ts';
+import { CORAL, TINTA, animar, calma, laminas, limitar, mezclar, montarMarco, type Guia } from '../../nucleo/escena.ts';
 import { sonidos } from '../../nucleo/sonido.ts';
 import urlCosas from './arte/cosas.webp';
 import urlPaisaje from './arte/paisaje.webp';
-import './estilo.css';
 import {
   HUERTAS_QUE_CUENTAN, SUELTAS,
-  crearHuertas, repartir, soltar, valorEn,
+  crearHuertas, repartir, soltar,
   type Jugada, type Reparto, type Suelta,
 } from './reglas.ts';
 import { crearCorriente, suena } from './sonidos.ts';
 
 // La huerta se ve desde arriba: la acequia madre cruza la pantalla, de ella baja la red y al pie están los bancales.
-// Tocar una compuerta la abre o la cierra; el botón levanta la compuerta madre. El agua que se ve es la que reparten las reglas.
+// Tocar una compuerta la abre o la cierra; tocar la rueda suelta el agua. El agua que se ve es la que reparten las reglas.
 
 type Estado = 'lista' | 'corre' | 'acierta' | 'ensena';
 interface Punto { x: number; y: number }
@@ -22,80 +21,64 @@ interface Agua extends Reparto { pasan: Golpe[][]; entran: Golpe[][]; viaje: num
 interface Cauce { puntos: Punto[]; hasta: number[]; largo: number; puerta: Punto }
 
 /** Lo que tarda el agua en llegar al último bancal y en llenarlo. */
-const LLEGA = 1.8, LLENA = 0.7, CORRE = LLEGA + LLENA;
+const LLEGA = 1.4, LLENA = 0.5, CORRE = LLEGA + LLENA;
 /** Lo que se queda a la vista una huerta bien regada, y cuándo se enseña cómo era y cuánto dura. */
-const VER = 2.4, ANTES = 1.7, ENSENA = 6.2;
+const VER = 1.3, ANTES = 1, ENSENA = 4;
+/** Lo ancho del cauce y del agua que lo llena, el cerco de una compuerta y la rueda. */
+const CAUCE = 19, GORDO = 15, CERCO = 25, RUEDA = 35;
+const CREMA = '#fff6e0', ARENA = '#ead3a2', LECHO = '#9d7552', AGUA = '#3f9fd0', ESPUMA = '#d3ecef', HUERTO = '#b87545', SURCO = '#935733', BARBECHO = '#d9bf8c', VERDE = '#6fa344', FALTA = '#c93f2b', SOBRA = '#1f6fae';
 const suma = (l: number[]) => l.reduce((a, b) => a + b, 0);
 
-/** Dónde está cada cosa en su lámina: x, y, ancho, alto y el punto por el que se coloca. */
-const COSAS = {
-  arbol1: [0, 204, 150, 150, 68, 66], arbol2: [158, 204, 150, 150, 68, 66], seco: [316, 204, 150, 150, 68, 66],
-  marco: [474, 204, 162, 150, 75, 88], tabla: [644, 204, 104, 104, 52, 8], cartel: [0, 358, 268, 176, 125, 76],
-  rastrojo: [756, 204, 60, 60, 30, 36], lirio: [276, 358, 84, 84, 40, 42], naranja: [368, 358, 36, 36, 17, 17], libre: [412, 358, 104, 104, 52, 8],
-} as const;
-let campo: HTMLImageElement, cosas: HTMLImageElement, TIERRA: CanvasPattern, LECHO: CanvasPattern, AGUA: CanvasPattern, SUELO: CanvasPattern;
-
+/** Los naranjos en su lámina, de 150 de lado, y el punto por el que se colocan. */
+const ARBOLES = { uno: 0, otro: 158, seco: 316 }, PIE = [68, 66] as const;
+let campo: HTMLImageElement, cosas: HTMLImageElement;
 export async function montar(): Promise<void> {
-  [[campo, cosas]] = await Promise.all([laminas(urlPaisaje, urlCosas) as Promise<[HTMLImageElement, HTMLImageElement]>, montarEscena()]);
-  // Las cuatro texturas van en fila arriba de la lámina, y casan por los bordes.
-  [TIERRA, LECHO, AGUA, SUELO] = [0, 1, 2, 3].map(i => {
-    const l = document.createElement('canvas'), p = l.getContext('2d')!;
-    l.width = l.height = 200;
-    p.drawImage(cosas, -208 * i, 0);
-    const trama = p.createPattern(l, 'repeat')!;
-    trama.setTransform(new DOMMatrix().scale(0.45));
-    return trama;
-  }) as [CanvasPattern, CanvasPattern, CanvasPattern, CanvasPattern];
+  [campo, cosas] = await laminas(urlPaisaje, urlCosas) as [HTMLImageElement, HTMLImageElement];
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const huertas = crearHuertas(op.semilla), jugadas: Jugada[] = [];
-  const tablero = montarTablero(caja, 'riego', '', op, HUERTAS_QUE_CUENTAN, ['', ''], true);
-  const { raiz, columna, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
+  const marco = montarMarco(caja, 'riego', urlPaisaje, op, HUERTAS_QUE_CUENTAN, { suma: true });
+  const { raiz, columna, letra } = marco, lienzo = document.createElement('canvas'), familia = letra.slice(letra.indexOf('px') + 3);
   columna.prepend(lienzo);
-  for (const n of [tablero.datos, tablero.punteria, tablero.globo]) n.remove();
-  const c = lienzo.getContext('2d', { alpha: false })!, familia = letra.slice(letra.indexOf('px') + 3);
-  const arriba = columna.querySelector<HTMLElement>('.arriba')!, pista = ayuda.parentElement!;
-  const madre = crear('boton principal madre', columna, 'button') as HTMLButtonElement;
-  madre.type = 'button';
-  const gasta = crear('gasta', madre), rotulo = crear('', madre, 'span'), dato = crear('', madre, 'span'), segundos = crear('segundos', madre, 'span');
+  const c = lienzo.getContext('2d', { alpha: false })!;
 
   // ---- Estado de la partida ----
 
   let estado: Estado = 'lista', t = 0, reloj = 0, n = 0, h = huertas[0]!, puntos = 0, mejor = 0;
-  let abiertas = 0, sueltas = 0, agua: Agua | null = null, llego: number[] | null = null, suelta: Suelta, frase = '';
-  /** Cómo está cada compuerta, de 0 cerrada a 1 levantada, camino de donde toque. */
-  let alza: number[] = [], madreAlza = 0;
-  /** Desde que se suelta el agua hasta que se toca algo, lo que se ve sigue siendo lo que pasó. */
-  let vista = false, tocada = false;
+  let abiertas = 0, sueltas = 0, agua: Agua | null = null, llego: number[] | null = null, suelta: Suelta;
+  /** Cómo está cada compuerta, de 0 cerrada a 1 abierta, camino de donde toque; y lo que ha girado la rueda. */
+  let alza: number[] = [], giro = 0;
+  /** `vista`: desde que se suelta el agua hasta que se toca algo, lo que se ve sigue siendo lo que pasó. `malas`: las que no eran así. */
+  let vista = false, malas = 0, tiemblan = 0;
+  /** El dedo que está en la rueda, y si sigue encima. */
+  let pulsa: number | null = null, encima = false;
   const corriente = crearCorriente();
   /** Es el reloj del móvil: salir de la app no lo para. */
   let cero = 0;
-  const lleva = () => Math.max(0, (Date.now() - cero) / 1000);
+  const lleva = () => Math.max(0, (Date.now() - cero) / 1000), puede = () => estado === 'lista' && !vista && abiertas > 0;
 
   // ---- La red en la pantalla ----
 
-  let w = 1, h0 = 1, ppp = 1, u = 1;
-  let nudos: Punto[] = [], cauces: Cauce[] = [], yMadre = 0, bancal = { w: 1, h: 1 };
+  let w = 1, h0 = 1, ppp = 1, u = 1, techo = 0, pie = 1;
+  let nudos: Punto[] = [], cauces: Cauce[] = [], yMadre = 0, rueda: Punto = { x: 0, y: 0 }, bancal = { w: 1, h: 1 };
   const base = document.createElement('canvas'), b = base.getContext('2d', { alpha: false })!;
   function medir(): void {
-    const mide = tablero.medir();
+    const mide = marco.medir();
     if (!mide) return;
-    ({ w, h: h0 } = mide);
+    ({ w, h: h0, techo, pie } = mide);
     ppp = Math.min(2.5, devicePixelRatio || 1);
     for (const l of [lienzo, base]) { l.width = Math.round(w * ppp); l.height = Math.round(h0 * ppp); }
     trazar();
   }
   function trazar(): void {
-    const capas = h.capas, saltos = capas.length - 1, techo = arriba.offsetTop + arriba.offsetHeight + 8, suelo = madre.offsetTop - 8, alto = suelo - techo;
-    // Todo mengua con la pantalla, pero no tanto como ella: las compuertas y los números tienen que verse.
+    const capas = h.capas, saltos = capas.length - 1, alto = pie - techo;
+    // Todo mengua con la pantalla, pero no tanto como ella: las compuertas y los números tienen que verse. La red se apoya abajo, donde llega el pulgar.
     u = limitar(Math.min(w / 390, alto / 560), 0.78, 1.25);
-    bancal = { w: Math.min(150 * u, (w - 12) / capas.at(-1)! - 6), h: limitar(alto * 0.26, 88, 200) };
-    const tramo = Math.min(215 * u, (alto - 88 * u - bancal.h) / saltos), sobra = alto - 88 * u - bancal.h - tramo * saltos;
-    yMadre = techo + 18 * u + sobra * 0.35;
-    // Los avisos flotan en la acequia madre, donde no tapan nada que haya que mirar.
-    pista.style.top = `${yMadre - pista.offsetHeight / 2}px`;
-    const y0 = yMadre + 66 * u;
+    bancal = { w: Math.min(150 * u, (w - 12) / capas.at(-1)! - 7), h: limitar(alto * 0.2, 88, 132) };
+    const suelo = pie - 16 - bancal.h, tramo = Math.min(170 * u, (suelo - techo - (26 + 100) * u) / saltos), y0 = suelo - tramo * saltos;
+    yMadre = y0 - 100 * u;
+    rueda = { x: w / 2, y: yMadre + 45 * u };
     nudos = capas.flatMap((k, i) => Array.from({ length: k }, (_, j) => ({ x: w * (j + 0.5) / k, y: y0 + tramo * i })));
     // Cada compuerta, lo más cerca que pueda de la línea recta entre sus dos nudos, sin pegarse a la de al lado.
     const sitio: number[] = h.tramos.map(z => mezclar(nudos[z.de]!.x, nudos[z.a]!.x, 0.45));
@@ -117,9 +100,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
           puntos.push({ x: A * p.x + B * q.x + C * r.x + D * s.x, y: A * p.y + B * q.y + C * r.y + D * s.y });
         }
       };
-      const alto = d.y - a.y;
-      curva(a, { x: mezclar(a.x, puerta.x, 0.7), y: a.y + alto * 0.06 }, { x: puerta.x, y: puerta.y - alto * 0.3 }, puerta);
-      curva(puerta, { x: puerta.x, y: puerta.y + alto * 0.32 }, { x: mezclar(d.x, puerta.x, 0.45), y: d.y - alto * 0.1 }, d);
+      const cae = d.y - a.y;
+      curva(a, { x: mezclar(a.x, puerta.x, 0.7), y: a.y + cae * 0.06 }, { x: puerta.x, y: puerta.y - cae * 0.3 }, puerta);
+      curva(puerta, { x: puerta.x, y: puerta.y + cae * 0.32 }, { x: mezclar(d.x, puerta.x, 0.45), y: d.y - cae * 0.1 }, d);
       for (let k = 1; k < puntos.length; k++) hasta.push(hasta[k - 1]! + Math.hypot(puntos[k]!.x - puntos[k - 1]!.x, puntos[k]!.y - puntos[k - 1]!.y));
       return { puntos, hasta, largo: hasta.at(-1)!, puerta };
     });
@@ -151,12 +134,12 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   function empezar(): void {
     h = huertas[n]!;
-    abiertas = sueltas = mejor = 0;
+    abiertas = sueltas = mejor = malas = 0;
     alza = Array<number>(h.puertas).fill(0);
     agua = llego = null;
-    vista = false; frase = '';
-    premio.classList.remove('ver');
-    tablero.rotular(n, puntos);
+    vista = false; pulsa = null;
+    marco.premiar('');
+    marco.rotular(n, puntos);
     cero = Date.now();
     pasar('lista');
     trazar();
@@ -171,9 +154,16 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     suelta = soltar(h, abiertas, jugada[2] / 1000, sueltas++);
     if (n) jugadas.push(jugada);
     agua = echar(abiertas);
-    llego = null; vista = true; frase = '';
+    llego = null; vista = true;
     suena.madre();
     pasar('corre');
+  }
+
+  /** Lo que cambia respecto a la buena, sin contar las compuertas a las que no llega el agua. */
+  function corregir(): void {
+    const { nudos: van } = repartir(h, h.solucion);
+    malas = h.tramos.reduce((m, z) => z.puerta >= 0 && van[z.de] ? m | (abiertas ^ h.solucion) & 1 << z.puerta : m, 0);
+    pasar('ensena');
   }
 
   /** Ya ha llegado todo: se cuenta, y se sigue, se celebra o se enseña cómo era. */
@@ -182,29 +172,33 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     llego = llega;
     mejor += gana;
     if (n) { puntos += gana; op.alAvanzar({ puntos, jugadas: [...jugadas] }); }
-    if (acaba) tablero.apuntar(n, mejor);
-    tablero.rotular(n, puntos);
-    const sobra = llega.some((q, i) => q > h.pide[i]!), falta = llega.some((q, i) => q < h.pide[i]!);
-    frase = exacta ? elegir(['¡Ni una gota de más!', '¡Clavado! Da gusto verlo.', '¡Riego de catedrático!'])
-      : suma(fuera) ? 'Has regado el camino' : sobra && falta ? elegir(['Uno se ahoga y otro se agrieta', 'Aquí piscina, allí secano']) : '';
-    if (gana) {
-      premio.textContent = `+${gana}`;
-      premio.classList.toggle('oro', exacta);
-      premio.classList.remove('ver'); void premio.offsetWidth; premio.classList.add('ver');
-      premio.style.left = '50%';
-      premio.style.top = `${nudos.at(-1)!.y - 34 * u}px`;
+    if (acaba) marco.apuntar(n, mejor);
+    marco.rotular(n, puntos);
+    if (gana) marco.premiar(`+${gana}`, w / 2, Math.max(techo + 34, yMadre - 62 * u), exacta);
+    if (exacta) sonidos.fanfarria(); else {
+      sonidos.fallo();
+      if (suma(fuera) || llega.some((q, i) => q > h.pide[i]!)) suena.ahoga();
+      if (llega.some((q, i) => q < h.pide[i]!)) suena.agrieta();
     }
-    if (exacta) sonidos.fanfarria(); else { sonidos.fallo(); if (sobra || suma(fuera)) suena.ahoga(); if (falta) suena.agrieta(); }
-    pasar(exacta ? 'acierta' : acaba ? 'ensena' : 'lista');
+    if (exacta) pasar('acierta'); else if (acaba) corregir(); else pasar('lista');
   }
 
   // ---- Dedos ----
 
   const escuchar = new AbortController(), { signal } = escuchar;
+  const enRueda = (x: number, y: number, r: number) => Math.hypot(rueda.x - x, rueda.y - y) < r * u;
+  const donde = (ev: PointerEvent): [number, number] => { const r = lienzo.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
   lienzo.addEventListener('pointerdown', ev => {
-    if (estado === 'acierta' && t > 0.8 || estado === 'ensena' && t > 0.8) { siguiente(); return; }
+    // Un toque tras el resultado pasa ya a la siguiente.
+    if (estado === 'acierta' || estado === 'ensena') { if (t > 0.35) siguiente(); return; }
     if (estado !== 'lista') return;
-    const r = lienzo.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    const [x, y] = donde(ev);
+    if (enRueda(x, y, RUEDA + 10)) {
+      if (!puede()) { tiemblan = 0.5; return; }
+      try { lienzo.setPointerCapture(ev.pointerId); } catch { return; /* ya se ha levantado */ }
+      pulsa = ev.pointerId; encima = true;
+      return;
+    }
     let cual = -1, cerca = 46 * Math.max(1, u);
     h.tramos.forEach((z, i) => {
       const d = z.puerta < 0 ? Infinity : Math.hypot(cauces[i]!.puerta.x - x, (cauces[i]!.puerta.y - y) * 0.8);
@@ -212,59 +206,71 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     });
     if (cual < 0) return;
     abiertas ^= 1 << cual;
-    vista = false; tocada = true; frase = '';
+    vista = false;
     suena.compuerta(!!(abiertas >> cual & 1));
   }, { signal });
-  // Soltar no tiene vuelta atrás: vale al levantar el dedo, y apartándolo se cancela.
-  let dentro = false;
-  arrastrar(madre, signal, alTocar => !alTocar || estado === 'lista' && !vista, {
-    empezar: () => { dentro = true; madre.classList.add('pulsado'); },
-    llevar: (dx, dy) => { dentro = Math.abs(dx) < 90 && Math.abs(dy) < 50; madre.classList.toggle('pulsado', dentro); },
-    acabar: suelta => { madre.classList.remove('pulsado'); if (suelta && dentro && estado === 'lista' && !vista) levantar(Math.min(lleva(), h.segundos)); },
-  });
+  // Soltar el agua no tiene vuelta atrás: vale al levantar el dedo, y apartándolo se cancela.
+  lienzo.addEventListener('pointermove', ev => { if (ev.pointerId === pulsa) encima = enRueda(...donde(ev), RUEDA + 30); }, { signal });
+  lienzo.addEventListener('pointerup', ev => {
+    if (ev.pointerId !== pulsa) return;
+    pulsa = null;
+    if (encima && puede()) levantar(Math.min(lleva(), h.segundos));
+  }, { signal });
+  const olvidar = () => { pulsa = null; };
+  lienzo.addEventListener('pointercancel', ev => { if (ev.pointerId === pulsa) olvidar(); }, { signal });
+  document.addEventListener('visibilitychange', olvidar, { signal });
+  window.addEventListener('blur', olvidar, { signal });
 
   // ---- Avance ----
 
   function mover(dt: number): void {
     t += dt; reloj += dt;
+    tiemblan = Math.max(0, tiemblan - dt);
     const paso = calma ? 1 : dt / 0.16;
     alza = alza.map((a, i) => a + limitar((abiertas >> i & 1) - a, -paso, paso));
-    madreAlza += limitar((agua && vista ? 1 : 0) - madreAlza, -paso, paso);
+    giro += limitar((agua && vista ? 1 : 0) - giro, calma ? -1 : -dt / 0.5, calma ? 1 : dt / 0.5);
     if (agua) {
-      agua.t += dt;
+      agua.t += dt * (estado === 'ensena' ? 1.25 : 1);
       if (!vista) { agua.alfa -= dt / 0.25; if (agua.alfa <= 0 || calma) agua = null; }
     }
     // Ruge mientras se reparte y luego se queda corriendo por lo bajo.
     corriente.poner(!agua || !vista ? 0 : agua.t < CORRE ? 0.34 * limitar(agua.t / 0.3) : mezclar(0.34, 0.1, limitar((agua.t - CORRE) / 0.6)), agua && agua.t < CORRE ? 1.05 : 0.95);
     if (estado === 'lista' && lleva() >= h.segundos) {
       // Se acabó el turno: el agua sale como estén las compuertas, salvo que ya se haya visto.
-      if (vista) { tablero.apuntar(n, mejor); pasar('ensena'); } else levantar(h.segundos);
+      if (vista) { marco.apuntar(n, mejor); corregir(); } else levantar(h.segundos);
     } else if (estado === 'corre' && t >= (calma ? 0.4 : CORRE)) asentar();
     else if (estado === 'acierta' && t >= VER) siguiente();
     else if (estado === 'ensena') {
-      if (t >= ANTES && abiertas !== h.solucion) { abiertas = h.solucion; agua = echar(abiertas); vista = true; llego = null; frase = 'Era así'; suena.madre(); }
+      if (t >= ANTES && abiertas !== h.solucion) { abiertas = h.solucion; agua = echar(abiertas); vista = true; llego = null; suena.madre(); }
+      if (abiertas === h.solucion && agua && agua.t >= CORRE) llego = h.pide;
       if (t >= ENSENA) siguiente();
     }
   }
 
   // ---- Dibujo ----
 
-  /** Lo ancho del cauce, y del agua que lo llena. Doble de agua no se ve doble de ancha: también va más honda y más deprisa. */
-  const CAUCE = 19, GORDO = 15;
-  const ancho = (q: number) => Math.max(3, GORDO * (q / h.caudal) ** 0.375) * u;
-  /** Siempre el mismo salto para la misma cosa: así el campo no cambia al repintar. */
-  const capricho = (i: number) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  /** Doble de agua no se ve doble de ancha: también va más honda y más deprisa. */
+  const ancho = (q: number) => Math.max(4, GORDO * (q / h.caudal) ** 0.375) * u;
   function linea(p: CanvasRenderingContext2D, puntos: Punto[]): void {
     p.beginPath();
     puntos.forEach((q, i) => i ? p.lineTo(q.x, q.y) : p.moveTo(q.x, q.y));
   }
-  function pon(p: CanvasRenderingContext2D, cual: keyof typeof COSAS, x: number, y: number, k: number, giro = 0, kx = k): void {
-    const [sx, sy, sw, sh, ax, ay] = COSAS[cual];
-    p.save(); p.translate(x, y); if (giro) p.rotate(giro); p.scale(kx, k);
-    p.drawImage(cosas, sx, sy, sw, sh, -ax, -ay, sw, sh); p.restore();
+  function arbol(p: CanvasRenderingContext2D, cual: keyof typeof ARBOLES, x: number, y: number, k: number): void {
+    p.drawImage(cosas, ARBOLES[cual], 0, 150, 150, x - PIE[0] * k, y - PIE[1] * k, 150 * k, 150 * k);
+  }
+  /** Todos los números del juego, iguales. */
+  function numero(texto: string, x: number, y: number, cuerpo: number, tinte = CREMA, filo = TINTA): void {
+    c.font = `800 ${Math.round(cuerpo)}px ${familia}`;
+    c.lineWidth = cuerpo * 0.24; c.strokeStyle = filo; c.strokeText(texto, x, y);
+    c.fillStyle = tinte; c.fillText(texto, x, y);
+  }
+  /** Las medidas de un bancal y por dónde bajan sus surcos. */
+  function parcela(i: number) {
+    const p = nudos[nudos.length - h.pide.length + i]!, { w: a, h: al } = bancal, x = p.x - a / 2, y = p.y - 5 * u, orilla = 15 * u, calles = Math.max(2, Math.round((a - 2 * orilla) / (26 * u)));
+    return { p, x, y, a, al, dentro: y + 13 * u, fondo: y + al - 13 * u, surcos: Array.from({ length: calles + 1 }, (_, j) => x + orilla + (a - 2 * orilla) / calles * j) };
   }
 
-  /** Lo que no cambia en toda la huerta: el campo, los naranjos de alrededor y los cauces y bancales en seco. */
+  /** Lo que no cambia en toda la huerta: el campo, y los cauces y bancales en seco. Todo en plano. */
   function pintarBase(): void {
     const e = Math.max(w / 1080, h0 / 1920), red = nudos.slice(0, -h.pide.length), entrada = [{ x: w / 2, y: yMadre }, nudos[0]!];
     b.setTransform(ppp, 0, 0, ppp, 0, 0);
@@ -272,75 +278,58 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     b.drawImage(campo, (w - 1080 * e) / 2, (h0 - 1920 * e) * 0.4, 1080 * e, 1920 * e);
     b.lineCap = b.lineJoin = 'round';
     /** Toda la red de una pasada, con `mas` de sobra a cada cauce. */
-    const cavar = (color: string | CanvasPattern, mas: number, dx = 0, dy = 0) => {
-      b.save(); b.translate(dx * u, dy * u);
+    const cavar = (color: string, mas: number, baja = 0) => {
+      b.save(); b.translate(0, baja * u);
       b.strokeStyle = b.fillStyle = color;
-      b.lineWidth = (CAUCE + mas + 8) * u; linea(b, [{ x: -20, y: yMadre }, { x: w + 20, y: yMadre }]); b.stroke();
+      b.lineWidth = (CAUCE + mas + 7) * u; linea(b, [{ x: -20, y: yMadre }, { x: w + 20, y: yMadre }]); b.stroke();
       b.lineWidth = (CAUCE + mas) * u; linea(b, entrada); b.stroke();
       for (const { puntos } of cauces) { linea(b, puntos); b.stroke(); }
       for (const p of red) { b.beginPath(); b.arc(p.x, p.y, (CAUCE * 0.7 + mas / 2) * u, 0, 7); b.fill(); }
+      h.tramos.forEach((z, i) => { if (z.puerta < 0 || mas < 5) return; const p = cauces[i]!.puerta; b.beginPath(); b.arc(p.x, p.y, (CERCO + mas / 2 - 5) * u, 0, 7); b.fill(); });
       b.restore();
     };
-    // Naranjos donde no estorban: por encima de la acequia madre y en los claros de la red.
-    const paso = 47 * u, lejos = (x: number, y: number) => Math.min(...cauces.flatMap(z => z.puntos.map(p => Math.hypot(p.x - x, p.y - y))));
-    for (let fila = 0, y = yMadre - 45 * u; y > -30; fila++, y -= paso * 0.86) for (let x = fila % 2 ? 0 : paso / 2, i = 0; x < w + paso; x += paso, i++) pon(b, capricho(fila * 31 + i) < 0.5 ? 'arbol1' : 'arbol2', x + capricho(i + fila * 9) * 7 - 3, y + capricho(i * 3 + fila) * 7 - 3, 0.4 * u);
-    for (let fila = 0, y = yMadre + 58 * u; y < nudos.at(-1)!.y - 34 * u; fila++, y += paso * 0.9) for (let x = fila % 2 ? 0 : paso / 2, i = 0; x < w + paso; x += paso, i++) {
-      if (lejos(x, y) > 41 * u && (x < w / 2 - 28 * u || x > w / 2 + 105 * u || y > yMadre + 85 * u)) pon(b, capricho(fila * 17 + i) < 0.5 ? 'arbol1' : 'arbol2', x, y, 0.4 * u);
-    }
-    for (let y = nudos.at(-1)!.y + bancal.h + 22 * u, i = 0; y < madre.offsetTop - 22 * u; y += paso * 0.86, i++) for (let x = i % 2 ? 0 : paso / 2; x < w + paso; x += paso) pon(b, capricho(x + i) < 0.5 ? 'arbol1' : 'arbol2', x, y, 0.4 * u);
-    cavar('rgb(74 96 44 / .32)', 13, 2, 4);
-    cavar(TINTA, 11.5); cavar(TIERRA, 8.5); cavar('#4b2e20', 1.5); cavar(LECHO, -2.5, 0.9, 1.3);
-    // Lirios al borde del agua.
-    red.forEach((p, i) => { if (i && capricho(i + h.caudal) < 0.6) pon(b, 'lirio', p.x + (p.x < w / 2 ? -19 : 19) * u, p.y + 8 * u, 0.28 * u); });
-    for (let i = 0; i < 5; i++) { const x = w * (0.06 + 0.22 * i + 0.06 * capricho(i)); if (Math.abs(x - w / 2) > 90 * u) pon(b, 'lirio', x, yMadre + (i % 2 ? 19 : -18) * u, 0.3 * u); }
+    for (const [x, y, cual] of [[0.05, 62, 'uno'], [0.17, 78, 'otro'], [0.94, 70, 'otro'], [0.83, 58, 'uno']] as const) if (yMadre - y * u > techo + 24 * u) arbol(b, cual, w * x, yMadre - y * u, 0.4 * u);
+    cavar('rgb(74 96 44 / .28)', 11, 4);
+    cavar(ARENA, 10); cavar(LECHO, -1);
     h.pide.forEach((pide, i) => {
-      const { x, y, a, al, dentro, surcos } = parcela(i);
-      b.fillStyle = 'rgb(74 96 44 / .32)'; b.beginPath(); b.roundRect(x - 1, y + 3, a + 6, al + 4, 12 * u); b.fill();
-      b.fillStyle = TIERRA; b.strokeStyle = TINTA; b.lineWidth = 1.7 * u; b.beginPath(); b.roundRect(x, y, a, al, 10 * u); b.fill(); b.stroke();
-      b.save(); b.beginPath(); b.roundRect(x + 5 * u, y + 5 * u, a - 10 * u, al - 10 * u, 6 * u); b.fillStyle = pide ? SUELO : TIERRA; b.fill(); b.lineWidth = 1.2 * u; b.strokeStyle = 'rgb(74 56 44 / .6)'; b.stroke(); b.clip();
-      if (pide) {
-        for (const [color, g, d] of [['#5d3826', 7.5, 0], [LECHO, 5, 0.8]] as const) {
-          b.strokeStyle = color; b.lineWidth = g * u;
-          linea(b, [{ x: surcos[0]! + d, y: dentro + d }, { x: surcos.at(-1)! + d, y: dentro + d }]); b.stroke();
-          for (const s of surcos) { linea(b, [{ x: s + d, y: dentro }, { x: s + d, y: y + al - 12 * u }]); b.stroke(); }
-        }
-      } else for (let j = 0; j < 14; j++) pon(b, 'rastrojo', x + a * (0.14 + 0.24 * (j % 4) + 0.1 * capricho(j + i)), y + al * (0.1 + 0.16 * Math.floor(j / 4) + 0.08 * capricho(j * 7 + i)), 0.3 * u, capricho(j) - 0.5);
-      b.restore();
+      const { x, y, a, al, dentro, fondo, surcos } = parcela(i);
+      b.fillStyle = 'rgb(74 96 44 / .28)'; b.beginPath(); b.roundRect(x, y + 4 * u, a, al, 14 * u); b.fill();
+      b.fillStyle = ARENA; b.beginPath(); b.roundRect(x, y, a, al, 14 * u); b.fill();
+      b.fillStyle = pide ? HUERTO : BARBECHO; b.beginPath(); b.roundRect(x + 5 * u, y + 5 * u, a - 10 * u, al - 10 * u, 10 * u); b.fill();
+      if (!pide) return;
+      b.strokeStyle = SURCO; b.lineWidth = 6 * u;
+      linea(b, [{ x: surcos[0]!, y: dentro }, { x: surcos.at(-1)!, y: dentro }]); b.stroke();
+      for (const s of surcos) { linea(b, [{ x: s, y: dentro }, { x: s, y: fondo }]); b.stroke(); }
     });
   }
 
-  /** Las medidas de un bancal: los surcos bajan de la regadera de arriba y entre ellos van los naranjos. */
-  function parcela(i: number) {
-    const p = nudos[nudos.length - h.pide.length + i]!, { w: a, h: al } = bancal, x = p.x - a / 2, y = p.y - 5 * u, calles = Math.max(2, Math.round(a / (32 * u))), orilla = 11 * u, cada = (a - 2 * orilla) / calles;
-    return { p, x, y, a, al, cada, calles, orilla, dentro: y + 11 * u, surcos: Array.from({ length: calles + 1 }, (_, j) => x + orilla + cada * j) };
-  }
-
-  function numero(q: number, x: number, y: number, cuerpo: number): void {
-    c.font = `800 ${Math.round(cuerpo)}px ${familia}`;
-    const texto = String(q), a = c.measureText(texto).width + cuerpo * 0.75, al = cuerpo * 1.3;
-    c.beginPath(); c.roundRect(x - a / 2, y - al / 2, a, al, al / 2); c.fillStyle = '#245f8f'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = TINTA; c.stroke();
-    c.fillStyle = '#fff6e0'; c.fillText(texto, x, y + 1);
+  /** Los cauces que ahora mismo tienen paso desde la rueda se ven mojados: por dónde iría el agua, sin decir cuánta. */
+  function pintarPaso(): void {
+    const llega = nudos.map((_, i) => !i);
+    c.strokeStyle = c.fillStyle = 'rgb(150 205 224 / .75)'; c.lineWidth = 7 * u;
+    h.tramos.forEach((z, i) => {
+      if (!llega[z.de] || z.puerta >= 0 && !(abiertas >> z.puerta & 1)) return;
+      llega[z.a] = true;
+      linea(c, cauces[i]!.puntos); c.stroke();
+    });
+    c.beginPath(); c.arc(nudos[0]!.x, nudos[0]!.y, 6 * u, 0, 7); c.fill();
   }
 
   function pintarAgua(a: Agua): void {
     c.globalAlpha = limitar(a.alfa);
-    c.lineDashOffset = 0;
-    const cabezas: [Punto, number][] = [];
     /** Primero la orilla clara y encima el agua. */
-    const chorro = (z: { puntos: Punto[]; hasta?: number[] }, largo: number, golpes: Golpe[], viaje: number, mas: number, color: string | CanvasPattern) => {
+    const chorro = (puntos: Punto[], largo: number, golpes: Golpe[], viaje: number, mas: number, color: string) => {
       let q = 0;
       c.strokeStyle = color;
       for (const g of golpes) {
         const va = limitar((a.t - g.t) / viaje);
         q += g.q;
         if (va <= 0) break;
-        c.setLineDash([largo * va, 1e4]); c.lineWidth = ancho(q) + mas * u; linea(c, z.puntos); c.stroke();
-        if (!mas && va < 1 && z.hasta) { const k = z.hasta.findIndex(l => l >= largo * va); cabezas.push([z.puntos[Math.max(0, k)]!, ancho(q)]); }
+        c.setLineDash([largo * va, 1e4]); c.lineWidth = ancho(q) + mas * u; linea(c, puntos); c.stroke();
       }
       c.setLineDash([]);
     };
-    c.lineCap = 'round';
-    for (const [mas, color] of [[2.6, '#d3ecef'], [0, AGUA]] as const) {
+    for (const [mas, color] of [[4, ESPUMA], [0, AGUA]] as const) {
       nudos.slice(0, -h.pide.length).forEach((p, i) => {
         const q = suma(a.entran[i]!.filter(g => g.t <= a.t).map(g => g.q));
         if (!q) return;
@@ -348,14 +337,11 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
         // Sin salida, se desborda ahí mismo.
         if (a.fuera[i]) { const k = Math.sqrt(lleno(a, i) / h.caudal), m = mas * u / 2; for (const [dx, dy, r] of [[0, 4, 1], [-0.6, 10, 0.6], [0.62, 13, 0.55]] as const) { c.beginPath(); c.ellipse(p.x + dx * 60 * k * u, p.y + dy * u * k, (16 + 44 * k) * r * u + m, (11 + 25 * k) * r * u + m, 0, 0, 7); c.fill(); } }
       });
-      chorro({ puntos: [{ x: w / 2, y: yMadre }, nudos[0]!] }, 66 * u, [{ t: -0.2, q: h.caudal }], 0.2, mas, color);
-      cauces.forEach((z, i) => chorro(z, z.largo, a.pasan[i]!, a.viaje[i]!, mas, color));
+      chorro([{ x: w / 2, y: yMadre }, nudos[0]!], 100 * u, [{ t: -0.2, q: h.caudal }], 0.2, mas, color);
+      cauces.forEach((z, i) => chorro(z.puntos, z.largo, a.pasan[i]!, a.viaje[i]!, mas, color));
     }
-    // La espuma de la punta.
-    c.fillStyle = '#f2fbf8';
-    for (const [p, g] of cabezas) for (let i = 0; i < 5; i++) { const v = i * 1.257 + reloj * 9; c.beginPath(); c.arc(p.x + Math.cos(v) * g * 0.34, p.y + Math.sin(v) * g * 0.34, g * (0.16 + 0.07 * (i % 3)), 0, 7); c.fill(); }
     // Que corre: rayas claras, más deprisa cuanta más agua lleva.
-    c.strokeStyle = 'rgb(240 250 250 / .8)'; c.lineWidth = 1.7 * u; c.setLineDash([8, 25]);
+    c.strokeStyle = 'rgb(240 250 250 / .75)'; c.lineWidth = 2 * u; c.setLineDash([8, 30]);
     cauces.forEach((z, i) => {
       if (!a.tramos[i] || a.t < a.pasan[i]![0]!.t + a.viaje[i]!) return;
       c.lineDashOffset = calma ? 0 : -reloj * 90 * (a.tramos[i]! / h.caudal) ** 0.25;
@@ -365,57 +351,65 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.globalAlpha = 1;
   }
 
-  /** `a`: de 0, tabla abajo, roja, y paso cortado, a 1, tabla arriba, clara, y paso libre. */
-  function pintarPuerta(p: Punto, a: number, k = 1): void {
-    const s = u * k;
-    if (a < 0.5) { c.fillStyle = 'rgb(40 22 14 / .35)'; c.fillRect(p.x - 13 * s, p.y + 8 * s, 26 * s, 5 * s); }
-    pon(c, 'marco', p.x, p.y, s / 3.2);
-    const y = p.y - (19.5 + 23 * a) * s;
-    pon(c, 'tabla', p.x, y, s / 3.2);
-    if (a > 0.3) { c.globalAlpha = limitar((a - 0.3) / 0.6); pon(c, 'libre', p.x, y, s / 3.2); c.globalAlpha = 1; }
+  /** Dos hojas entre dos postes. `a`: de 0, cruzadas en el cauce y rojas, a 1, apartadas a los lados y verdes. */
+  function pintarPuerta(p: Punto, a: number, mala: boolean): void {
+    const tiembla = tiemblan && !calma ? Math.sin(tiemblan * 45) * tiemblan * 6 * u : 0;
+    c.save(); c.translate(p.x + tiembla, p.y);
+    if (mala) { c.beginPath(); c.arc(0, 0, (CERCO + 2) * u, 0, 7); c.lineWidth = 5 * u; c.strokeStyle = CORAL; c.stroke(); }
+    for (const l of [-1, 1]) {
+      c.save(); c.translate(l * 15.5 * u, 0); c.rotate(l * a * Math.PI / 2);
+      c.beginPath(); c.roundRect(l < 0 ? 0 : -15.5 * u, -6.5 * u, 15.5 * u, 13 * u, 3 * u);
+      c.fillStyle = a < 0.5 ? CORAL : VERDE; c.fill(); c.lineWidth = 2.2 * u; c.strokeStyle = TINTA; c.stroke();
+      c.restore();
+      c.beginPath(); c.arc(l * 15.5 * u, 0, 6 * u, 0, 7); c.fillStyle = CREMA; c.fill(); c.lineWidth = 2.2 * u; c.strokeStyle = TINTA; c.stroke();
+    }
+    c.restore();
   }
 
-  function cartel(x: number, y: number, a: number, al: number): void { pon(c, 'cartel', x, y, al / 134, 0, a / 238); }
+  /** La compuerta madre: una rueda grande con lo que trae la acequia. Late cuando ya se puede soltar. */
+  function pintarRueda(): void {
+    const listo = puede(), late = listo && !calma && pulsa === null ? 0.045 * Math.sin(reloj * 4.5) : 0, k = u * (pulsa !== null && encima ? 0.92 : 1 + late), v = mezclar(0, 2.4, giro * giro * (3 - 2 * giro));
+    c.save(); c.translate(rueda.x, rueda.y); c.scale(k, k);
+    c.beginPath(); c.arc(0, 5, RUEDA + 2, 0, 7); c.fillStyle = 'rgb(74 56 44 / .3)'; c.fill();
+    if (listo) { c.beginPath(); c.arc(0, 0, RUEDA + 6, 0, 7); c.fillStyle = CREMA; c.fill(); }
+    c.save(); c.rotate(v);
+    c.strokeStyle = c.fillStyle = TINTA;
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.beginPath(); c.arc(Math.cos(a) * RUEDA, Math.sin(a) * RUEDA, 7, 0, 7); c.fill(); }
+    c.beginPath(); c.arc(0, 0, RUEDA, 0, 7); c.fill();
+    c.fillStyle = estado === 'lista' && !listo ? '#c98a72' : CORAL;
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.beginPath(); c.arc(Math.cos(a) * RUEDA, Math.sin(a) * RUEDA, 4.6, 0, 7); c.fill(); }
+    c.beginPath(); c.arc(0, 0, RUEDA - 2.5, 0, 7); c.fill();
+    c.fillStyle = 'rgb(74 56 44 / .28)';
+    for (let i = 0; i < 6; i++) { const a = (i + 0.5) * Math.PI / 3; c.beginPath(); c.arc(0, 0, RUEDA - 7, a - 0.36, a + 0.36); c.arc(0, 0, 17, a + 0.3, a - 0.3, true); c.closePath(); c.fill(); }
+    c.restore();
+    numero(String(h.caudal), 0, 1, 28);
+    c.restore();
+    // Las veces que queda por soltarla.
+    for (let i = 0; i < SUELTAS; i++) {
+      const x = rueda.x + (RUEDA + 24 + 23 * i) * u, y = rueda.y + 6 * u, r = 7.5 * u;
+      c.beginPath(); c.moveTo(x, y - 2.1 * r); c.bezierCurveTo(x + 0.5 * r, y - 1.1 * r, x + r, y - 0.6 * r, x + r, y); c.arc(x, y, r, 0, Math.PI); c.bezierCurveTo(x - r, y - 0.6 * r, x - 0.5 * r, y - 1.1 * r, x, y - 2.1 * r); c.closePath();
+      c.fillStyle = i < SUELTAS - sueltas ? AGUA : 'rgb(255 246 224 / .3)'; c.fill(); c.lineWidth = 2.4 * u; c.strokeStyle = i < SUELTAS - sueltas ? TINTA : 'rgb(74 56 44 / .45)'; c.stroke();
+    }
+  }
 
   function pintarBancal(i: number): void {
-    const { p, x, y, a, al, cada, calles, orilla, dentro, surcos } = parcela(i), pide = h.pide[i]!, q = agua ? lleno(agua, nudos.length - h.pide.length + i) * limitar(agua.alfa) : 0;
+    const { p, x, y, a, al, dentro, fondo, surcos } = parcela(i), pide = h.pide[i]!, q = agua ? lleno(agua, nudos.length - h.pide.length + i) * limitar(agua.alfa) : 0, d = llego ? llego[i]! - pide : 0;
     /** Hasta dónde baja el agua por los surcos, y cuánta va por encima. */
     const k = pide ? Math.min(1, q / pide) : 0, sobra = q > pide + 1e-6 ? limitar(0.45 + (q - pide) / Math.max(12, pide)) * limitar((q - pide) * 2) : 0;
-    const fondo = y + al - 12 * u, moja = dentro + (fondo - dentro) * k, seca = llego && llego[i]! < pide, bota = estado === 'acierta' && !calma ? Math.abs(Math.sin(t * 7)) * Math.max(0, 1 - t / 1.3) : 0;
-    c.save();
-    c.beginPath(); c.roundRect(x + 5 * u, y + 5 * u, a - 10 * u, al - 10 * u, 6 * u); c.clip();
-    if (seca) {
-      // Donde no ha llegado, la tierra se agrieta.
-      c.strokeStyle = 'rgb(62 34 22 / .8)'; c.lineWidth = 1.5 * u;
-      for (let j = 0; j < 26; j++) {
-        let gx = x + a * capricho(j + i * 5), gy = y + al * capricho(j * 3 + i), v = capricho(j * 11) * 6.3;
-        if (gy < moja + 5 * u) continue;
-        c.beginPath(); c.moveTo(gx, gy);
-        for (let s = 0; s < 4; s++) { v += capricho(j * 5 + s) * 2.2 - 1.1; gx += Math.cos(v) * 7 * u; gy = Math.max(moja + 4 * u, gy + Math.sin(v) * 7 * u); c.lineTo(gx, gy); }
-        c.stroke();
-      }
-    }
-    if (k) for (const [mas, color] of [[2.2, '#d3ecef'], [0, AGUA]] as const) {
+    if (sobra) for (const [mas, color] of [[3, ESPUMA], [0, AGUA]] as const) { const m = (mas + 7 * sobra) * u; c.beginPath(); c.roundRect(x - m, y - m * 0.3, a + 2 * m, al + 1.3 * m, 18 * u); c.fillStyle = color; c.fill(); }
+    else if (k) for (const [mas, color] of [[2.5, ESPUMA], [0, AGUA]] as const) {
       const lado = Math.min(1, k * 9) * (surcos.at(-1)! - surcos[0]!) / 2;
-      c.strokeStyle = color; c.lineWidth = (4.6 + mas) * u;
+      c.strokeStyle = color; c.lineWidth = (6 + mas) * u;
       linea(c, [{ x: p.x - lado, y: dentro }, { x: p.x + lado, y: dentro }]); c.stroke();
-      for (const s of surcos) if (Math.abs(s - p.x) <= lado + 0.5) { linea(c, [{ x: s, y: dentro }, { x: s, y: moja }]); c.stroke(); }
+      for (const s of surcos) if (Math.abs(s - p.x) <= lado + 0.5) { linea(c, [{ x: s, y: dentro }, { x: s, y: dentro + (fondo - dentro) * k }]); c.stroke(); }
     }
-    if (sobra) { c.globalAlpha = 0.35 + 0.6 * sobra; c.fillStyle = AGUA; c.fillRect(x, y, a, al); c.globalAlpha = 1; }
-    if (pide) for (let f = 0, d = Math.min(29 * u, cada * 1.02), ty = dentro + d * 0.72; ty < y + al - 30 * u; f++, ty += d * 0.98) for (let j = 0; j < calles; j++) {
-      const mece = sobra && !calma ? Math.sin(reloj * 2.6 + j * 2 + f) * 1.5 * u : 0;
-      if (sobra) { c.globalAlpha = 0.8; c.strokeStyle = '#d3ecef'; c.lineWidth = 1.6 * u; c.beginPath(); c.ellipse(x + orilla + cada * (j + 0.5), ty + 1, d * 0.5, d * 0.46, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
-      pon(c, seca && ty > moja ? 'seco' : (j + f) % 2 ? 'arbol1' : 'arbol2', x + orilla + cada * (j + 0.5) + mece, ty - bota * 5 * u, d / 122 * (sobra ? 0.9 : 1 + bota * 0.08), mece * 0.03);
-    }
-    // Con agua de más, las naranjas se van flotando.
-    if (sobra && pide) for (let j = 0; j < 5; j++) pon(c, 'naranja', x + a * (0.14 + 0.18 * j) + (calma ? 0 : Math.sin(reloj * 1.3 + j * 2) * 3 * u), y + al * (0.2 + 0.32 * capricho(j + i)) + (calma ? 0 : Math.sin(reloj * 2 + j) * 1.5 * u), 0.29 * u * sobra);
-    c.restore();
-    // El cartel: lo que pide y, después de soltar, lo que le ha llegado.
-    const cw = Math.min(a - 7, 88 * u), ch = 49 * u, cy = y + al - ch / 2 - 3 * u, d = llego ? llego[i]! - pide : 0, pie = Math.max(11, Math.round(12.5 * u));
-    cartel(p.x, cy, cw, ch);
-    c.fillStyle = TINTA; c.font = `800 ${Math.round(27 * u)}px ${familia}`; c.fillText(String(pide), p.x, cy - 7 * u);
-    c.font = `800 ${pie}px ${familia}`; c.fillStyle = !llego ? TINTA : d ? d > 0 ? '#1f5f94' : '#a8391f' : '#3f6b24';
-    c.fillText(!llego ? 'litros' : d ? d > 0 ? `sobran ${d}` : `faltan ${-d}` : 'justo', p.x, cy + 14 * u);
+    const bota = estado === 'acierta' && !calma ? Math.abs(Math.sin(t * 7)) * Math.max(0, 1 - t / 1.1) : 0, abajo = y + al * 0.73;
+    if (pide && !d) for (const l of a > 84 * u ? [-1, 1] : [0]) arbol(c, l < 0 ? 'otro' : 'uno', p.x + l * a * 0.23, abajo - bota * 6 * u, 0.33 * u * (1 + bota * 0.1));
+    else if (pide && a > 100 * u) arbol(c, d < 0 ? 'seco' : 'otro', p.x + a * 0.27, abajo, 0.3 * u);
+    numero(String(pide), p.x, y + al * 0.33, 36 * u);
+    // Lo que le ha faltado o le ha sobrado; y si está justo, bien.
+    if (d) numero(`${d < 0 ? '−' : '+'}${Math.abs(d)}`, a > 100 * u && pide ? p.x - a * 0.13 : p.x, abajo + 2, 29 * u, d < 0 ? FALTA : SOBRA, CREMA);
+    else if (llego) for (const [g, color] of [[11, CREMA], [6, '#3f8a2c']] as const) { c.lineWidth = g * u; c.strokeStyle = color; linea(c, [{ x: p.x - 13 * u, y: abajo }, { x: p.x - 4 * u, y: abajo + 9 * u }, { x: p.x + 14 * u, y: abajo - 11 * u }]); c.stroke(); }
   }
 
   function pintar(): void {
@@ -423,41 +417,31 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.drawImage(base, 0, 0);
     c.setTransform(ppp, 0, 0, ppp, 0, 0);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineCap = c.lineJoin = 'round';
-    for (const [g, color] of [[24.5, '#d3ecef'], [21.5, AGUA]] as const) { c.strokeStyle = color; c.lineWidth = g * u; linea(c, [{ x: -20, y: yMadre }, { x: w + 20, y: yMadre }]); c.stroke(); }
-    c.strokeStyle = 'rgb(240 250 250 / .75)'; c.lineWidth = 1.7 * u; c.setLineDash([12, 34]);
-    for (const [dy, v] of [[-5, 34], [4, 42]] as const) { c.lineDashOffset = calma ? dy : -reloj * v; linea(c, [{ x: -20, y: yMadre + dy * u }, { x: w + 20, y: yMadre + dy * u }]); c.stroke(); }
-    c.setLineDash([]); c.lineDashOffset = 0;
+    if (!agua || !vista) pintarPaso();
     if (agua) pintarAgua(agua);
+    const madre = [{ x: -20, y: yMadre }, { x: w + 20, y: yMadre }];
+    c.strokeStyle = AGUA; c.lineWidth = 21 * u; linea(c, madre); c.stroke();
+    c.strokeStyle = 'rgb(240 250 250 / .7)'; c.lineWidth = 2 * u; c.setLineDash([12, 46]); c.lineDashOffset = calma ? 0 : -reloj * 36; linea(c, madre); c.stroke();
+    c.setLineDash([]); c.lineDashOffset = 0;
     for (let i = 0; i < h.pide.length; i++) pintarBancal(i);
-    // Hasta el primer toque, las tablas tiemblan: ahí se toca.
-    const llama = !n && !tocada && !calma ? Math.max(0, Math.sin(reloj * 4)) * 0.22 : 0;
-    h.tramos.forEach((z, i) => { if (z.puerta >= 0) pintarPuerta(cauces[i]!.puerta, alza[z.puerta]! + llama); });
-    pintarPuerta({ x: w / 2, y: yMadre + 36 * u }, madreAlza, 1.15);
-    cartel(w / 2 + 57 * u, yMadre + 41 * u, 58 * u, 39 * u);
-    c.fillStyle = TINTA; c.font = `800 ${Math.round(23 * u)}px ${familia}`; c.fillText(String(h.caudal), w / 2 + 57 * u, yMadre + 36 * u);
-    c.font = `800 ${Math.round(11 * Math.max(1, u))}px ${familia}`; c.fillText('litros', w / 2 + 57 * u, yMadre + 51 * u);
-    // Los litros de cada acequia, cuando ya han pasado todos.
+    h.tramos.forEach((z, i) => { if (z.puerta >= 0) pintarPuerta(cauces[i]!.puerta, alza[z.puerta]!, estado === 'ensena' && (malas >> z.puerta & 1) === 1); });
+    pintarRueda();
+    // Cuánta ha ido por cada acequia, cuando ya ha pasado toda.
     if (agua && agua.alfa === 1) cauces.forEach((z, i) => {
       const { pasan, viaje, tramos } = agua!;
-      if (tramos[i] && agua!.t > pasan[i]!.at(-1)!.t + viaje[i]!) numero(tramos[i]!, z.puerta.x, z.puerta.y + 27 * u, 14 * Math.max(1, u));
+      if (tramos[i] && agua!.t > pasan[i]!.at(-1)!.t + viaje[i]!) numero(String(tramos[i]!), z.puerta.x, z.puerta.y + 24 * u, 17 * Math.max(1, u));
     });
-
-    const lista = estado === 'lista', queda = Math.max(0, h.segundos - lleva());
-    columna.classList.toggle('ensena', !n && lista && !tocada);
-    madre.disabled = !lista || vista;
-    poner(rotulo, 'Soltar el agua');
-    poner(dato, !lista ? '' : vista ? 'primero cambia algo' : !n ? 'de prueba, sin prisa' : `${SUELTAS - sueltas > 1 ? `quedan ${SUELTAS - sueltas}` : 'la última'} · vale ${valorEn(h, lleva(), sueltas)}`);
-    poner(segundos, n ? `${Math.ceil(queda)} s` : '');
-    madre.classList.toggle('apura', n > 0 && queda < 8);
-    gasta.style.transform = `scaleX(${n ? queda / h.segundos : 1})`;
-    poner(ayuda, frase || guia());
+    const juega = estado === 'lista' || estado === 'corre';
+    marco.barra(n && juega ? 1 - lleva() / h.segundos : null);
+    marco.guiar(!n && estado === 'lista' ? guia() : null, true);
   }
 
-  function guia(): string {
-    if (estado !== 'lista') return '';
-    if (!n) return vista ? '' : !tocada ? 'Toca una compuerta para abrirla' : sueltas ? 'Cambia lo que haga falta y suelta otra vez' : 'El agua se reparte a partes iguales';
-    if (lleva() > 5 || sueltas) return '';
-    return h.pide.includes(0) ? 'El del cero no quiere ni gota' : n === 1 ? 'A cada bancal, sus litros justos' : '';
+  /** En la prueba, la mano abre lo que hace falta y luego va a la rueda. */
+  function guia(): Guia {
+    const { nudos: van } = repartir(h, abiertas), falta = h.tramos.findIndex(z => (abiertas ^ h.solucion) >> z.puerta & 1);
+    if (falta < 0 || h.pide.every((q, i) => van[van.length - h.pide.length + i] === q)) return { de: [rueda.x, rueda.y], frase: 'Suelta el agua' };
+    const { x, y } = cauces[falta]!.puerta;
+    return { de: [x, y], frase: 'A cada bancal, su número' };
   }
 
   const mide = new ResizeObserver(medir);

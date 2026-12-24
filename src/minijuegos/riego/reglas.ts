@@ -145,7 +145,7 @@ export function crearHuertas(semilla: number): Huerta[] {
 
 export interface Suelta extends Reparto { exacta: boolean; puntos: number }
 /** Lo que vale acertar a los `tarda` segundos. `van`: cuántas sueltas se llevan en esta huerta, sin contar esta. */
-export const valorEn = (h: Huerta, tarda: number, van: number) => Math.round(VALOR[van]! + PRISA * (1 - Math.min(1, Math.max(0, tarda - GRACIA) / (h.segundos - GRACIA))));
+const valorEn = (h: Huerta, tarda: number, van: number) => Math.round(VALOR[van]! + PRISA * (1 - Math.min(1, Math.max(0, tarda - GRACIA) / (h.segundos - GRACIA))));
 
 export function soltar(h: Huerta, abiertas: number, tarda: number, van: number): Suelta {
   const reparto = repartir(h, abiertas), util = aprovecha(h, reparto.llega), exacta = util === 1;
