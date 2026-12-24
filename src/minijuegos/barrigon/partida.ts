@@ -1,8 +1,7 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
-import {
-  CORAL, TINTA, animar, arrastrar, calma, coma, crear, elegir, lado, laminas, largo, limitar, mezclar, montarEscena, montarTablero, papel, poner, redondo,
-} from '../../nucleo/escena.ts';
+import { TINTA, animar, calma, laminas, limitar, mezclar, montarMarco } from '../../nucleo/escena.ts';
 import { sonidos } from '../../nucleo/sonido.ts';
+import { montarTiro } from '../../nucleo/tiro.ts';
 import urlArco from './arte/arco.webp';
 import urlBarrigon from './arte/barrigon.webp';
 import urlCaras from './arte/caras.webp';
@@ -13,29 +12,16 @@ import urlVentosa from './arte/ventosa.webp';
 import urlViento from './arte/viento.webp';
 import { Barrigon, type Gesto } from './barrigon.ts';
 import { ATRAS, Pintor, encuadrar, type Vista, type Zoom } from './pintor.ts';
-import './estilo.css';
 import {
-  ALTURA_MAXIMA, ALTURA_MINIMA, ALZA_MAXIMA, ALZA_MINIMA, BARRIGA, CUERDA, GIRO_MAXIMO, ILUSTRACION, LARGO, PASO, RECORRIDO, SUELTA,
-  TENSION_MINIMA, TIRADAS, VELOCIDAD, anotar, crearCondiciones, desvio, direccion, pulso, simular, volar, type Donde, type Jugada, type Punto, type Vuelo,
+  ALZA_MAXIMA, ALZA_MINIMA, BARRIGA, CUERDA, GIRO_MAXIMO, ILUSTRACION, LARGO, PASO, SUELTA, TENSION_MINIMA, TIRADAS,
+  anotar, crearCondiciones, direccion, pulso, simular, volar, type Jugada, type Punto, type Vuelo,
 } from './reglas.ts';
 
-// Tres mandos sueltos: la escena apunta, la izquierda sube y baja el arco, y la barra de la derecha tensa y dispara.
-// Lo que se pone se queda puesto. La cámara no corta y el tiempo no se frena.
+// Arriba se apunta y de la ventosa se tira. Lo que se pone se queda puesto.
+// La cámara no corta y el tiempo no se frena.
 
-/** Grados que gira la puntería por punto de dedo, y lo que quedan los ojos por encima del arco. */
-const GRADOS = 0.05, OJOS = 0.29;
-/** Puntos de dedo, como poco, para tensar del todo: en pantallas bajas el carril mide la mitad y no dejaría afinar. */
-const TIRON = 190;
-
-const FRASES: Record<Donde | 'centro', string[]> = {
-  ombligo: ['¡Mi ombligo!', '¡Hasta el fondo!', '¡Eso no es un timbre!'],
-  centro: ['¡Uf, la cena!', '¡Casi me la desatascas!', '¡Qué puntería, bribón!'],
-  barriga: ['¡Ay, el michelín!', '¡Cosquillas!', '¡Que rebota!'],
-  cuerpo: ['¡Eso no cuenta!', '¡Fuera de la diana!'],
-  cara: ['¡En la cara no!', '¡Mi bigote!'],
-  suelo: ['¡Ja, ja, ja!', '¡Regando el césped!', 'Aquí te espero.'],
-};
-
+/** A qué altura se dispara, y lo que quedan los ojos por encima del arco. */
+const ALTURA = 1.6, OJOS = 0.29;
 type Estado = 'lista' | 'tensa' | 'suelta' | 'vuela' | 'golpe';
 interface Clavada { p: Punto; d: Punto; t: number; enCuerpo: boolean }
 
@@ -49,7 +35,6 @@ let arte: Record<'arco' | 'palo' | 'ventosa' | 'pluma' | 'barrigon', HTMLImageEl
 
 export async function montar(): Promise<void> {
   if (pintor) return;
-  await montarEscena();
   const [paisaje, aire, barrigon, caras, arco, palo, ventosa, pluma] = await laminas(
     urlPaisaje, urlViento, urlBarrigon, urlCaras, urlArco, urlPalo, urlVentosa, urlPluma,
   ) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
@@ -58,23 +43,22 @@ export async function montar(): Promise<void> {
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
-  const condiciones = crearCondiciones(op.semilla), { distancia: lejos } = condiciones, jugadas: Jugada[] = [], { marca } = op;
-  const tablero = montarTablero(caja, 'barrigon', urlPaisaje, op, TIRADAS, ['Inclinación', 'Giro']);
-  const { raiz, columna, datos, punteria, lecturas: [verAlza, verGiro], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
+  const condiciones = crearCondiciones(op.semilla), { distancia: lejos } = condiciones, jugadas: Jugada[] = [];
+  const marco = montarMarco(caja, 'barrigon', urlPaisaje, op, TIRADAS), { raiz, columna } = marco, lienzo = document.createElement('canvas');
   columna.prepend(cuadro, lienzo);
-  const c = lienzo.getContext('2d')!;
-  const metros = crear('', datos, 'span'), veleta = crear('veleta', datos, 'span'), aire = crear('', datos, 'span');
-  const mandoAltura = tablero.mando('altura izquierda', 'Altura'), mandoFuerza = tablero.mando('fuerza', 'Fuerza'), velocidad = crear('velocidad', mandoFuerza.zona);
+  const delante = lienzo.getContext('2d')!, velo = document.createElement('canvas').getContext('2d')!;
+  let c = delante;
 
-  let vista: Vista, ppp = 1;
+  let vista: Vista, ppp = 1, techo = 0;
 
   function medir(): void {
-    const talla = tablero.medir();
+    const talla = marco.medir();
     if (!talla) return;
     const { w, h } = talla;
+    techo = talla.techo;
     vista = encuadrar(w, h);
     ppp = Math.min(2.5, devicePixelRatio || 1);
-    for (const l of [cuadro, lienzo]) { l.width = Math.round(w * ppp); l.height = Math.round(h * ppp); }
+    for (const l of [cuadro, lienzo, velo.canvas]) { l.width = Math.round(w * ppp); l.height = Math.round(h * ppp); }
   }
 
   const P = (p: Punto): [number, number] => vista.P(p);
@@ -84,33 +68,25 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   let estado: Estado = 'lista', t = 0, reloj = 0, tiro = 0;
   /** La mejor tirada hasta ahora. */
   let puntos = 0;
-  /** Lo que marcan los mandos; `tension`, `giro`, `alza` y `altura` van detrás con suavidad. */
-  const quiere = { giro: 0, alza: 4, altura: 1.6, tension: 0 };
-  let tension = 0, { giro, alza, altura } = quiere, aguante = 0, crujido = 0, llega = 0;
-  let vuelo: Vuelo | null = null, cima = 0, ficha = 0, aviso = '', estela = 0, clavadas: Clavada[] = [];
+  /** Lo que marca el dedo; `giro` y `alza` van detrás con suavidad. */
+  const quiere = { giro: 0, alza: 4, fuerza: 0 };
+  let tension = 0, { giro, alza } = quiere, aguante = 0, crujido = 0, llega = 0;
+  let vuelo: Vuelo | null = null, estela = 0, sale = false, clavada: Clavada | null = null, anterior: Clavada | null = null;
   let zoom = 0, sacudida = 0, vibra = 9, fuerzaSuelta = 0;
-  let gesto: Gesto = 'normal', apuntado = false;
+  let gesto: Gesto = 'normal';
   let viento = 0, soplo = 0;
 
   function pasar(e: Estado): void { estado = e; t = 0; }
 
-  function rotular(): void {
-    const { viento: v } = condiciones;
-    tablero.rotular(tiro, puntos);
-    metros.textContent = `${coma(lejos)} m`;
-    aire.textContent = `${coma(Math.abs(v))} m/s`;
-    veleta.style.transform = v < 0 ? 'scaleX(-1)' : '';
-  }
-
   function cargar(): void {
-    tension = quiere.tension = 0;
+    tension = quiere.fuerza = 0;
     gesto = 'normal';
-    globo.classList.toggle('ver', tiro === 1);
-    if (tiro === 1) globo.textContent = '¡Ahora sí que cuenta!';
-    premio.classList.remove('ver');
+    if (clavada) anterior = clavada;
+    clavada = null;
+    marco.premiar('');
     llega = 0;
     pasar('lista');
-    rotular();
+    marco.rotular(tiro, puntos);
   }
 
   function siguiente(): void {
@@ -124,35 +100,19 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     cargar();
   }
 
-  /** Sin disparar: la cuerda vuelve a su sitio. */
-  function aflojar(): void {
-    quiere.tension = 0;
-    pasar('lista');
-  }
-
   function soltar(): void {
-    // Cuenta lo que marca el dedo, aunque el arco aún venga detrás: un tirón rápido vale lo mismo que uno lento.
-    if (quiere.tension < TENSION_MINIMA) { aflojar(); return; }
-    tension = quiere.tension;
-    // Se tira con la jugada ya redondeada: así el recálculo da exactamente lo mismo.
-    const jugada = anotar(quiere.giro, quiere.alza, tension, aguante, quiere.altura), p = pulso(jugada[3] / 1000, jugada[2] / 1000, jugada[4] / 100);
+    tension = quiere.fuerza;
+    // Se tira con la jugada ya redondeada: así el recálculo da exactamente lo mismo. Siempre a la misma altura.
+    const jugada = anotar(quiere.giro, quiere.alza, tension, aguante, ALTURA), p = pulso(jugada[3] / 1000, jugada[2] / 1000, ALTURA);
     giro = quiere.giro + p.giro;
     alza = quiere.alza + p.alza;
-    altura = quiere.altura;
     vuelo = simular(condiciones, jugada);
     if (tiro) {
       jugadas.push(jugada);
       op.alAvanzar({ puntos: Math.max(puntos, vuelo.puntos), jugadas: [...jugadas] });
     }
-    globo.classList.remove('ver');
     estela = 1;
     fuerzaSuelta = tension;
-    cima = Math.max(...vuelo.camino.map(e => e.p.y));
-    columna.classList.add('repite');
-    mandoFuerza.previo.style.top = `${tension * 100}%`;
-    mandoAltura.previo.style.top = arribaDe(quiere.altura);
-    verAlza.antes.textContent = `antes ${coma(quiere.alza, 1)}°`;
-    verGiro.antes.textContent = `antes ${coma(Math.abs(quiere.giro), 1)}°${lado(quiere.giro)}`;
     sonidos.disparo(tension);
     sonidos.silbido(vuelo.camino.length * PASO, tension);
     gesto = 'susto';
@@ -160,28 +120,14 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     pasar('suelta');
   }
 
-  /** Cuánto y hacia dónde ha fallado, para saber qué mando tocar. */
-  function explicar(): string {
-    // En el ombligo cada centímetro son siete puntos: también se dice hacia dónde queda el centro.
-    const { x, y, corta } = desvio(vuelo!, lejos), desde = vuelo!.donde === 'ombligo' ? 0.015 : 0.03;
-    if (corta) return `Se queda corta por ${largo(corta)}`;
-    const alta = Math.abs(y) >= desde ? `${largo(y)} ${y > 0 ? 'alta' : 'baja'}` : '', ladeada = Math.abs(x) >= desde ? `${largo(x)} a la ${x > 0 ? 'derecha' : 'izquierda'}` : '';
-    return [alta, ladeada].filter(Boolean).join(' · ') || '¡En todo el ombligo!';
-  }
-
   function impactar(): void {
     const { camino, donde, puntos: gana, dx, dy } = vuelo!, fin = camino.at(-1)!, enCuerpo = donde !== 'suelo';
-    clavadas.push({ p: enCuerpo ? { x: dx, y: dy + BARRIGA.y, z: 0 } : fin.p, d: fin.d, t: 0, enCuerpo });
+    clavada = { p: enCuerpo ? { x: dx, y: dy + BARRIGA.y, z: 0 } : fin.p, d: fin.d, t: 0, enCuerpo };
     if (tiro) puntos = Math.max(puntos, gana);
-    tablero.apuntar(tiro, gana);
-    rotular();
-    const centro = donde === 'barriga' && gana >= 60;
-    globo.textContent = elegir(FRASES[centro ? 'centro' : donde]);
-    globo.classList.add('ver');
+    marco.apuntar(tiro, gana);
+    marco.rotular(tiro, puntos);
     if (enCuerpo) {
-      premio.textContent = String(gana);
-      premio.classList.toggle('oro', donde === 'ombligo');
-      premio.classList.add('ver');
+      sale = gana > 0;
       gordo.golpear(dx, dy + BARRIGA.y, mezclar(0.6, 1.2, fuerzaSuelta));
       sonidos.carne(fuerzaSuelta);
       sonidos.ventosa();
@@ -193,50 +139,31 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       sonidos.fallo();
       gesto = 'risa';
     }
-    aviso = explicar();
     pasar('golpe');
   }
 
   // ---- Dedos ----
 
   const escuchar = new AbortController(), { signal } = escuchar;
-  const arribaDe = (y: number) => `${(ALTURA_MAXIMA - y) / (ALTURA_MAXIMA - ALTURA_MINIMA) * 100}%`;
   const seMueve = () => estado === 'lista' || estado === 'tensa';
-
-  /** Un toque tras el golpe pasa ya a la siguiente. */
-  const puede = (alTocar: boolean) => {
-    if (alTocar && estado === 'golpe' && t > 0.5 && tiro < TIRADAS) siguiente();
-    return seMueve();
-  };
-
-  let desde = { ...quiere }, recorrido = 1;
-  arrastrar(lienzo, signal, puede, {
-    empezar: () => { desde = { ...quiere }; },
-    llevar: (dx, dy) => {
-      quiere.giro = redondo(limitar(desde.giro + dx * GRADOS, -GIRO_MAXIMO, GIRO_MAXIMO), 10);
-      quiere.alza = redondo(limitar(desde.alza - dy * GRADOS, ALZA_MINIMA, ALZA_MAXIMA), 10);
-      if (Math.hypot(dx, dy) > 30) apuntado = true;
+  /** Dónde está la ventosa en la pantalla antes de tirar de ella, y el arco, de donde no pasa. */
+  let objeto: [number, number] = [0, 0], fondo = 0;
+  const tino = montarTiro(lienzo, signal, {
+    quiere,
+    giro: { min: -GIRO_MAXIMO, max: GIRO_MAXIMO, grados: 0.05, pasos: 10, tope: 0.15 },
+    alza: { min: ALZA_MINIMA, max: ALZA_MAXIMA, grados: 0.05, pasos: 10, tope: 0.15 },
+    fuerza: { minima: TENSION_MINIMA, pasos: 200, tope: 0.015 },
+    medidas: () => ({ h: vista.h, reposo: objeto[1], fondo }),
+    jugando: seMueve,
+    tocar() {
+      if (estado !== 'golpe' || t < 0.35) return false;
+      siguiente();
+      return true;
     },
+    tensar: () => { aguante = crujido = 0; pasar('tensa'); },
+    soltar,
+    aflojar: () => pasar('lista'),
   });
-  let suelo = 0;
-  arrastrar(mandoAltura.zona, signal, puede, {
-    empezar: () => { suelo = quiere.altura; },
-    llevar: (_, dy) => {
-      quiere.altura = redondo(limitar(suelo - dy / mandoAltura.carril.clientHeight * (ALTURA_MAXIMA - ALTURA_MINIMA), ALTURA_MINIMA, ALTURA_MAXIMA), 100);
-    },
-  });
-  arrastrar(mandoFuerza.zona, signal, puede, {
-    empezar: (_, y) => {
-      // Si empieza muy abajo queda poco sitio: el mismo tirón en menos recorrido.
-      recorrido = limitar(raiz.getBoundingClientRect().bottom - 24 - y, 70, Math.max(TIRON, mandoFuerza.carril.clientHeight));
-      quiere.tension = aguante = crujido = 0;
-      pasar('tensa');
-    },
-    llevar: (_, dy) => { if (estado === 'tensa') quiere.tension = redondo(limitar(dy / recorrido), 200); },
-    acabar: suelta => { if (estado === 'tensa') { if (suelta) soltar(); else aflojar(); } },
-  });
-  // Si la aplicación pasa a segundo plano a medio tirar, no se dispara al volver.
-  document.addEventListener('visibilitychange', () => { if (document.hidden && estado === 'tensa') aflojar(); }, { signal });
 
   // ---- Avance ----
 
@@ -252,35 +179,31 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       const k = 1 - Math.exp(-dt * 20);
       giro = mezclar(giro, quiere.giro, k);
       alza = mezclar(alza, quiere.alza, k);
-      altura = mezclar(altura, quiere.altura, k);
     }
     if (estado === 'tensa') {
-      tension = limitar(quiere.tension, tension - dt * 4, tension + dt * 3);
+      tension = quiere.fuerza;
       if (tension >= TENSION_MINIMA) aguante += dt;
       if (tension < crujido) crujido = tension;
       if (tension - crujido > 0.09) { crujido = tension; sonidos.crujido(tension); }
-    } else if (estado === 'lista') {
-      tension = Math.max(0, tension - dt * 5);
-      if (t > 2.4) globo.classList.remove('ver');
-    }
+    } else if (estado === 'lista') tension = Math.max(0, tension - dt * 5);
     else if (estado === 'suelta' && t >= SUELTA) {
       tension = 0;
       vibra = 0;
       pasar('vuela');
     } else if (estado === 'vuela' && t >= (vuelo!.camino.length - 1) * PASO) impactar();
-    else if (estado === 'golpe' && t > 1.7) siguiente();
+    else if (estado === 'golpe' && t > (vuelo!.puntos ? 1.2 : 1.6)) siguiente();
 
     // Un parón brevísimo al dar, para que se note el golpe.
     const quieto = estado === 'golpe' && t < 0.05;
     if (!quieto) {
       gordo.mover(dt, gesto);
-      for (const f of clavadas) f.t += dt;
+      if (clavada) clavada.t += dt;
+      if (anterior) anterior.t += dt;
     }
     if (estado === 'golpe' || estado === 'lista') estela = Math.max(0, estela - dt / 1.3);
-    ficha = estado === 'vuela' || estado === 'golpe' || (estado === 'lista' && t < 2) ? 1 : Math.max(0, ficha - dt * 4);
-    if (gesto === 'dolor' && estado === 'golpe' && t > 0.95) gesto = 'risa';
+    if (gesto === 'dolor' && estado === 'golpe' && t > 0.8) gesto = 'risa';
     sacudida = Math.max(0, sacudida - dt * 3.5);
-    const cerca = calma ? 0 : estado === 'vuela' || (estado === 'golpe' && t < 1.25) ? 1 : estado === 'tensa' ? 0.12 * tension : 0;
+    const cerca = calma ? 0 : estado === 'vuela' || (estado === 'golpe' && t < 0.85 && clavada!.enCuerpo) ? 1 : estado === 'tensa' ? 0.12 * tension : 0;
     zoom += (cerca - zoom) * (1 - Math.exp(-dt * (cerca === 1 ? 5.5 : 7)));
   }
 
@@ -351,7 +274,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     const zumba = Math.exp(-vibra * 7) * Math.sin(vibra * Math.PI * 2 * 24) * fuerzaSuelta;
     const tira = estado === 'suelta' ? tension * Math.cos(limitar(t / SUELTA) * Math.PI / 2) : tension;
     const empuje = Math.exp(-vibra * 9) * Math.sin(Math.min(vibra, 0.35) * 9) * 0.06 * fuerzaSuelta;
-    const centro = suma({ x: 0, y: altura, z: 0 }, d, empuje), [r] = ejes(d), dobla = 0.035 + 0.085 * tira - zumba * 0.018;
+    const centro = suma({ x: 0, y: ALTURA, z: 0 }, d, empuje), [r] = ejes(d), dobla = 0.035 + 0.085 * tira - zumba * 0.018;
     const punto = (m: number): Punto => { const s = Math.abs(m) / 0.16; return suma(suma(centro, r, m), d, -dobla * (s < 1 ? s * s : 1.6 * s - 0.6)); };
 
     // La lámina llega hasta 18 cm por lado; de ahí a la punta se repite la madera en espejo.
@@ -368,34 +291,74 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       c.restore();
     }
 
-    const nudo = suma(centro, d, -(CUERDA + RECORRIDO * tira) + zumba * 0.04), [nx, ny] = P(nudo), gordura = Math.max(1.8, vista.w * 0.0065);
+    const punta = suma(centro, d, LARGO - CUERDA), [mx] = P(punta), seSuelta = estado === 'suelta' ? Math.cos(limitar(t / SUELTA) * Math.PI / 2) : 1;
+    // La ventosa espera debajo de él, para no taparlo por alto que se apunte, y baja en la pantalla lo mismo que el dedo.
+    objeto = [mx, Math.max(P(punta)[1], vista.h * 0.61)];
+    fondo = P(centro)[1] - 8;
+    const sitio = CUERDA + atras(centro, d, objeto[1] + (estado === 'suelta' ? fuerzaSuelta : tension) * tino.recorrido()) * seSuelta - zumba * 0.04, nudo = suma(centro, d, -sitio), [nx, ny] = P(nudo), gordura = Math.max(1.8, vista.w * 0.0065);
     for (const [ancho, color] of [[gordura * 1.9, 'rgb(60 42 28 / .4)'], [gordura, '#efe2c4']] as const) {
       c.lineWidth = ancho; c.strokeStyle = color; c.lineCap = 'round';
       c.beginPath(); c.moveTo(...P(punto(-0.42))); c.lineTo(nx, ny); c.lineTo(...P(punto(0.42))); c.stroke();
     }
 
     if (estado === 'lista' || estado === 'tensa' || estado === 'suelta') {
-      const entra = 1 - (1 - llega) ** 3;
+      const entra = 1 - (1 - llega) ** 3, gorda = vista.escala(punta.z) * 0.05;
+      if (estado === 'tensa' && fuerzaSuelta) tino.marcar(c, objeto[0], objeto[1] + fuerzaSuelta * tino.recorrido(), gorda * (1 + fuerzaSuelta * 0.5));
+      c.save();
       c.globalAlpha = entra;
+      c.translate(tino.temblor(), 0);
       flecha(suma(nudo, d, LARGO - (1 - entra) * 0.25), d);
-      c.globalAlpha = 1;
+      c.restore();
     }
   }
 
-  const petalos = Array.from({ length: 11 }, (_, i) => ({ x: i / 11, y: (i * 0.618) % 1, f: i * 2.4, r: 2 + (i % 4) * 0.7 }));
+  /** Cuánto echar atrás la flecha para que la ventosa quede a esa altura de la pantalla. */
+  function atras(centro: Punto, d: Punto, meta: number): number {
+    let a = 0, b = LARGO + ATRAS - CUERDA - 0.2;
+    for (let i = 0; i < 16; i++) { const m = (a + b) / 2; if (P(suma(centro, d, LARGO - CUERDA - m))[1] < meta) a = m; else b = m; }
+    return a;
+  }
+
+  /** Pétalos y hojas que van con el viento, más deprisa cuanto más sopla. */
+  const petalos = Array.from({ length: 16 }, (_, i) => ({ x: i / 16, y: (i * 0.618) % 1, f: i * 2.4, r: 2.8 + (i % 4) * 0.8, color: ['#fff3dc', '#ef9f8f', '#7f9a4a'][i % 3]! }));
   function volarPetalos(dt: number): void {
     const { w, h } = vista;
     for (const p of petalos) {
-      p.x = (p.x + (viento * 0.045 + Math.sin(reloj * 0.7 + p.f) * 0.01) * dt * 1.6 + 1.1) % 1.1;
+      p.x = (p.x + (viento * 0.075 + Math.sin(reloj * 0.7 + p.f) * 0.01) * dt * (0.8 + p.r * 0.1) + 1.1) % 1.1;
       p.y = (p.y + (0.018 + Math.sin(reloj + p.f) * 0.012) * dt * 1.6 + 1) % 1;
       c.save();
-      c.translate((p.x - 0.05) * w, h * (0.14 + p.y * 0.6));
+      c.translate((p.x - 0.05) * w, h * (0.16 + p.y * 0.6));
       c.rotate(reloj * (0.6 + Math.abs(viento) * 0.4) + p.f);
       c.scale(1, 0.45 + 0.35 * Math.sin(reloj * 2.2 + p.f));
-      c.beginPath(); c.ellipse(0, 0, p.r * 1.35, p.r, 0, 0, 7);
-      c.fillStyle = p.f % 3 < 1.5 ? 'rgb(255 248 232 / .9)' : 'rgb(240 176 160 / .9)'; c.fill();
+      c.beginPath(); c.ellipse(0, 0, p.r * 1.45, p.r, 0, 0, 7);
+      c.fillStyle = p.color; c.fill();
+      c.lineWidth = 0.8; c.strokeStyle = 'rgb(74 56 44 / .35)'; c.stroke();
       c.restore();
     }
+  }
+
+  /** Clavado en la hierba, algo más atrás que él. Con poco viento cuelga; con mucho se estira. */
+  function banderin(): void {
+    const z = lejos + 0.4, k = vista.escala(z), [, pie] = P({ x: 0, y: 0, z }), x = vista.w * 0.15, alto = pie - 2.5 * k, sopla = Math.abs(viento), va = Math.sign(viento) || 1;
+    c.beginPath(); c.ellipse(x + k * 0.1, pie, k * 0.12, k * 0.03, 0, 0, 7); c.fillStyle = 'rgb(38 58 40 / .28)'; c.fill();
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (const [ancho, color] of [[Math.max(4, k * 0.045), TINTA], [Math.max(2, k * 0.022), '#d9b27c']] as const) {
+      c.beginPath(); c.moveTo(x, pie); c.lineTo(x, alto); c.lineWidth = ancho; c.strokeStyle = color; c.stroke();
+    }
+    const N = 10, largo = Math.min(0.62 * k, x - 6), borde: [number, number, number][] = [];
+    let px = x, py = alto + 0.15 * k;
+    for (let i = 0; i <= N; i++) {
+      const f = i / N, cae = 1.25 / (1 + (sopla / 1.5) ** 2) + (calma ? 0 : 0.32 * f * Math.sin(reloj * (3 + sopla * 2.2) - f * 5));
+      borde.push([px, py, 0.15 * k * (1 - f)]);
+      px += va * Math.cos(cae) * largo / N;
+      py += Math.sin(cae) * largo / N;
+    }
+    c.beginPath();
+    for (const [bx, by, g] of borde) c.lineTo(bx, by - g);
+    for (const [bx, by, g] of borde.reverse()) c.lineTo(bx, by + g);
+    c.closePath();
+    c.lineWidth = Math.max(3, k * 0.03); c.strokeStyle = TINTA; c.stroke();
+    c.fillStyle = '#d9674c'; c.fill();
   }
 
   function pintarEstela(hasta: number): void {
@@ -429,45 +392,13 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.drawImage(arte.barrigon, x + (168 - ILUSTRACION.x) * k, y - (ILUSTRACION.pies - 308) * k, 369 * k, 569 * k);
   }
 
-  /** El mismo vuelo visto de lado y a escala: aquí se aprecia toda la parábola. */
-  function perfil(hasta: number): void {
-    const ancho = 244, alto = 98, m = Math.min((ancho - 48) / (lejos + 1), (alto - 38) / Math.max(3.1, cima)), { camino } = vuelo!;
-    const X = (z: number) => 22 + z * m, Y = (y: number) => alto - 10 - y * m;
-    c.save();
-    c.setTransform(ppp, 0, 0, ppp, 0, 0);
-    c.translate((vista.w - ancho) / 2, punteria.offsetTop - alto - 8);
-    c.globalAlpha = ficha * 0.95;
-    papel(c, ancho, alto);
-    c.fillStyle = '#a9be6c'; c.fillRect(0, Y(0), ancho, alto);
-    silueta(X(lejos) + 0.45 * m, Y(0), m);
-    // Quien tira, con el arco a la altura elegida.
-    c.lineWidth = 2.4; c.strokeStyle = c.fillStyle = TINTA; c.lineCap = c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(X(0) - 9, Y(0)); c.lineTo(X(0) - 9, Y(altura - 0.1)); c.lineTo(X(0), Y(altura)); c.stroke();
-    c.beginPath(); c.arc(X(0) - 9, Y(altura + 0.2), 3.2, 0, 7); c.fill();
-    c.strokeStyle = '#8a5a34';
-    c.beginPath(); c.arc(X(0) - 6, Y(altura), 9, -1, 1); c.stroke();
-    c.strokeStyle = CORAL;
-    c.beginPath();
-    for (let i = 0; i <= hasta; i += 3) c.lineTo(X(camino[i]!.p.z), Y(camino[i]!.p.y));
-    c.stroke();
-    const { p } = camino[hasta]!;
-    c.fillStyle = TINTA;
-    c.beginPath(); c.arc(X(p.z), Y(p.y), 3.2, 0, 7); c.fill();
-    if (estado !== 'vuela') {
-      c.font = letra;
-      c.textAlign = 'center';
-      c.fillText(aviso, ancho / 2, 19, ancho - 20);
-    }
-    c.restore();
-  }
-
   function pintar(dt: number): void {
     const { w, h } = vista, temblor = sacudida ** 2 * 5;
-    vista.ojo = altura + OJOS;
+    vista.ojo = ALTURA + OJOS;
     // De lejos se acerca más, para ver igual de bien el golpe.
     const de = P({ x: 0, y: BARRIGA.y, z: lejos }), k = 1 + zoom * (0.42 + (lejos - 8) * 0.11);
     // El ombligo, algo por encima del centro, pero sin meter la cabeza debajo del marcador.
-    const alto = Math.max(h * 0.45, (marca ? 164 : 130) + 1.43 * vista.escala(lejos) * k);
+    const alto = Math.max(h * 0.45, techo + 30 + 1.43 * vista.escala(lejos) * k);
     const foco: Zoom = { de, a: [mezclar(de[0], w / 2, zoom) + Math.sin(reloj * 71) * temblor, mezclar(de[1], alto, zoom) + Math.cos(reloj * 83) * temblor], k };
     const enPantalla = ([x, y]: [number, number]): [number, number] => [foco.a[0] + (x - de[0]) * k, foco.a[1] + (y - de[1]) * k];
 
@@ -498,24 +429,44 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       flecha({ x: px, y: py, z: lejos - 0.03 }, d, { aplasta: 0.5 + Math.exp(-f.t * 9) * Math.cos(f.t * 30) });
     };
 
-    for (const f of clavadas) if (!f.enCuerpo && detras(f.p.z)) clavar(f);
+    // La de la vez anterior sigue clavada, tenue: en un lienzo aparte, para que se transparente entera y no a trozos.
+    const recuerdo = (atras: boolean) => {
+      if (!anterior || estado === 'golpe' || (!anterior.enCuerpo && detras(anterior.p.z)) !== atras) return;
+      const m = c.getTransform();
+      c = velo;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, lienzo.width, lienzo.height);
+      c.setTransform(m);
+      clavar(anterior);
+      c = delante;
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha = 0.45;
+      c.drawImage(velo.canvas, 0, 0);
+      c.restore();
+    };
+    const ahora = estado === 'golpe' ? clavada : null;
+
+    banderin();
+    recuerdo(true);
+    if (ahora && !ahora.enCuerpo && detras(ahora.p.z)) clavar(ahora);
     if (enVuelo && detras(enVuelo.p.z)) suelta();
     // Lo que cae detrás de él lo tapa su silueta.
     c.globalCompositeOperation = 'destination-out';
     silueta(...P({ x: 0, y: 0, z: lejos }), vista.escala(lejos));
     c.globalCompositeOperation = 'source-over';
-    for (const f of clavadas) if (f.enCuerpo || !detras(f.p.z)) clavar(f);
-    const ultima = clavadas.at(-1);
-    if (estado === 'golpe' && ultima?.enCuerpo) estallido(P({ ...ultima.p, z: lejos }), vista.escala(lejos), t);
+    recuerdo(false);
+    if (ahora && (ahora.enCuerpo || !detras(ahora.p.z))) clavar(ahora);
+    if (ahora?.enCuerpo) estallido(P({ ...ahora.p, z: lejos }), vista.escala(lejos), t);
     volarPetalos(dt);
     if (vuelo && estela > 0 && estado !== 'suelta') pintarEstela(i);
     if (enVuelo && !detras(enVuelo.p.z)) suelta();
 
     // El principio del vuelo en puntos: el resto y el viento los pone quien juega. Sin tensar, con la fuerza del tiro anterior.
     const tensa = estado === 'tensa' && tension >= TENSION_MINIMA;
-    const p = estado === 'tensa' ? pulso(aguante, tension, altura) : { giro: 0, alza: estado === 'lista' ? Math.sin(reloj * 1.3) * 0.08 : 0 }, d = direccion(giro + p.giro, alza + p.alza);
+    const p = estado === 'tensa' ? pulso(aguante, tension, ALTURA) : { giro: 0, alza: estado === 'lista' ? Math.sin(reloj * 1.3) * 0.08 : 0 }, d = direccion(giro + p.giro, alza + p.alza);
     if (seMueve()) {
-      const tope = lejos * 0.42, { camino } = volar(giro + p.giro, alza + p.alza, tensa ? tension : fuerzaSuelta || 1, altura, { distancia: lejos, viento: 0 });
+      const tope = lejos * 0.42, { camino } = volar(giro + p.giro, alza + p.alza, tensa ? tension : fuerzaSuelta || 1, ALTURA, { distancia: lejos, viento: 0 });
       let toca = 0.95;
       for (const { p: q } of camino) {
         if (q.z > tope) break;
@@ -527,30 +478,13 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       }
     }
     arco(d);
-
-    if (vuelo && ficha > 0 && estado !== 'suelta') perfil(i);
-
-    // Rótulos que siguen al dibujo.
-    columna.classList.toggle('mandos', seMueve());
-    columna.classList.toggle('ensena', tiro === 0 && estado === 'lista');
-    columna.classList.toggle('apuntado', apuntado);
-    mandoFuerza.relleno.style.height = mandoFuerza.pomo.style.top = `${tension * 100}%`;
-    mandoAltura.pomo.style.top = arribaDe(altura);
-    poner(mandoAltura.valor, `${coma(quiere.altura, 2)} m`);
-    poner(mandoFuerza.valor, `${coma(redondo(quiere.tension * 100, 2), 1)} %`);
-    poner(velocidad, `${coma(quiere.tension * VELOCIDAD, 1)} m/s`);
-    poner(verAlza.valor, `${coma(quiere.alza, 1)}°`);
-    poner(verGiro.valor, `${coma(Math.abs(quiere.giro), 1)}°${lado(quiere.giro)}`);
-    poner(ayuda, apuntado ? 'Tira de la barra y suelta' : 'Arrastra para apuntar');
-    const [gx, gy] = enPantalla(P({ x: 0.27, y: 2.72, z: lejos }));
-    globo.style.left = `${Math.min(gx, w - 142)}px`;
-    globo.style.top = `${Math.max(gy, marca ? 218 : 182)}px`;
-    if (ultima?.enCuerpo) {
-      const [x, y] = enPantalla(P({ x: ultima.p.x, y: ultima.p.y, z: lejos }));
-      premio.style.left = `${x}px`;
-      // Sin pisar la ficha del vuelo, que en pantallas bajas queda cerca.
-      premio.style.top = `${Math.min(y, punteria.offsetTop - 196)}px`;
+    if (sale) {
+      sale = false;
+      const [x, y] = enPantalla(P({ ...clavada!.p, z: lejos }));
+      marco.premiar(String(vuelo!.puntos), x + 92, y - 40, vuelo!.donde === 'ombligo');
     }
+    const [x, y] = objeto;
+    marco.guiar(tiro === 0 && estado === 'lista' ? tino.guia(w, x, y) : null, true);
   }
 
   const talla = new ResizeObserver(medir);

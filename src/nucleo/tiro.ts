@@ -35,8 +35,8 @@ interface Tino {
   alza: Eje;
   /** `minima`: por debajo no sale. */
   fuerza: { minima: number; pasos: number; tope: number };
-  /** El alto de la pantalla y a qué altura descansa el objeto. */
-  medidas(): { h: number; reposo: number };
+  /** El alto de la pantalla, a qué altura descansa el objeto y, si no es hasta abajo, hasta dónde puede bajar. */
+  medidas(): { h: number; reposo: number; fondo?: number };
   jugando(): boolean;
   /** Un toque cuando no toca jugar. Si sirve para algo, ese dedo ya no apunta ni tira. */
   tocar(): boolean;
@@ -51,7 +51,7 @@ export function montarTiro(lienzo: HTMLElement, signal: AbortSignal, { quiere, g
   let gastado = false, apuntado = false, modo: 'apunta' | 'tira' | '' = '', desde = { ...quiere }, sacudida = -Infinity;
   let sitio = 1, bruta = 0, ultimo = 0, cuando = 0, rapidez = 0, afina = false;
   /** Lo que baja el objeto con toda la fuerza. */
-  const recorrido = () => { const { h, reposo } = medidas(); return limitar(h - MARGEN - reposo, 70, LARGO); };
+  const recorrido = () => { const { h, reposo, fondo = h } = medidas(); return limitar(Math.min(fondo, h - MARGEN) - reposo, 70, LARGO); };
 
   arrastrar(lienzo, signal, alTocar => {
     if (alTocar) gastado = !jugando() && tocar();

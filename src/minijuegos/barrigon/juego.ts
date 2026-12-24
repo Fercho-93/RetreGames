@@ -19,7 +19,7 @@ export const barrigonJuego: Minijuego = {
   categoria: 'Puntería',
   frase: 'Dale en el ombligo.',
   instrucciones: [
-    'Tira de la flecha y suelta. Se apunta con el dedo.',
+    'Arrastra para apuntar. Tira de la ventosa y suelta.',
     'El viento la empuja: mira los pétalos.',
     'Una de prueba y tres buenas. Vale la mejor.',
   ],
