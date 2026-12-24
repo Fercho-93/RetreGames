@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AFINA, ALTURAS, BUSCA, CLAVADA, COSTE, PERDIDA, PUNTOS_MAXIMOS, crearPrograma, frecuencia, puntosDe, puntuar, valorar, type Nota } from '../src/minijuegos/tono/reglas.ts';
+import { ALTURAS, CLAVADA, COSTE, PERDIDA, PUNTOS_MAXIMOS, crearPrograma, frecuencia, ganancia, puntosDe, puntuar, valorar, type Nota } from '../src/minijuegos/tono/reglas.ts';
 
 test('las alturas están afinadas y donde un móvil las da bien', () => {
   assert.ok(Math.abs(frecuencia(500) - 440) < 1e-9);
@@ -57,7 +57,8 @@ test('sin escuchar no se gana: saber de dónde sale tu tono no dice dónde está
   assert.ok(media(n => n.salida + (n.salida > ALTURAS / 2 ? -350 : 350)) < 30);
 });
 
-test('media pantalla de dedo cruza las dos octavas, y en la rueda cada centésima pide dos puntos', () => {
-  assert.ok(ALTURAS / BUSCA <= 480);
-  assert.equal(1 / AFINA, 2);
+test('deprisa, media pantalla cruza las dos octavas; despacio, cada centésima pide dos puntos', () => {
+  assert.ok(ALTURAS / ganancia(800) <= 480);
+  assert.equal(1 / ganancia(40), 2);
+  for (let v = 1; v < 1000; v++) assert.ok(ganancia(v) >= ganancia(v - 1));
 });

@@ -95,6 +95,7 @@ export function compasDe(f: Frase, ratos: number[]): number {
   const figuras = f.figuras.slice(0, ratos.length), pesos = figuras.map(a => figuras.filter(b => b === a).length ** -0.5);
   return desvios(f, ratos).reduce((s, d, i) => s + pesos[i]! / (1 + (d / 3) ** 2), 0) / pesos.reduce((a, b) => a + b);
 }
+
 export interface Repaso {
   /** Notas seguidas bien tocadas, los ratos entre ellas, compás de 0 a 1 y puntos. */
   notas: number; ratos: number[]; compas: number; puntos: number;

@@ -13,8 +13,13 @@ export const REPETICIONES = 1, COSTE = 10;
 export const PUNTOS_MAXIMOS = 100;
 /** Hasta `CLAVADA`, casi nadie nota la diferencia. A partir de `PERDIDA`, una tercera mayor, nada. */
 export const CLAVADA = 5, PERDIDA = 400;
-/** Centésimas que mueve cada punto de pantalla: por la escena se busca y con la rueda se afina. Siempre las mismas, vaya como vaya el dedo. */
-export const BUSCA = 5, AFINA = 0.5;
+/** Centésimas que mueve cada punto de pantalla: despacio, dos puntos por centésima; deprisa, media pantalla son las dos octavas. */
+const FINA = 0.5, GRUESA = 5;
+/** Según lo rápido que vaya el dedo, en puntos por segundo. */
+export function ganancia(rapidez: number): number {
+  const k = Math.max(0, Math.min(1, (rapidez - 60) / 540));
+  return FINA + (GRUESA - FINA) * k * k * (3 - 2 * k);
+}
 
 export const frecuencia = (altura: number) => MAS_GRAVE * 2 ** (altura / 1200);
 
