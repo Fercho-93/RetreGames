@@ -18,7 +18,7 @@ export const sidraJuego: Minijuego = {
   categoria: 'Pulso',
   frase: 'Hasta la raya, ni gota más.',
   instrucciones: [
-    'Baja el dedo para echar y muévelo de lado para llevar el vaso.',
+    'Baja el dedo para echar; de lado, mueves el vaso.',
     'Suelta para cortar. Que rompa en el borde del vaso.',
     'Uno de prueba y seis que se suman.',
   ],
