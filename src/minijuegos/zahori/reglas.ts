@@ -20,12 +20,12 @@ export const HOYOS = OLLAS.slice(1).reduce((a, b) => a + b);
 /** Lo que vale una olla recién llegado, lo que le queda por mucho que se tarde y los segundos que se tarda sin que baje. Luego, uno por segundo. */
 export const VALOR = 100, RESTO = 50, GRACIA = 15;
 /** Hasta aquí, en pasos, se da de lleno en la olla; a más de `LEJOS`, ni una moneda. */
-export const DE_LLENO = 0.2, LEJOS = 4;
+export const DE_LLENO = 0.2, LEJOS = 2;
 export const PUNTOS_MAXIMOS = VALOR * HOYOS;
-/** Donde espera la vara al llegar: lejos de cualquier olla. */
+/** Abajo y en medio, donde descansa el pulgar: ahí nunca hay olla. */
 export const SALIDA: Punto = { x: ANCHO / 2, y: ALTO - 1 };
 /** Lo que se aparta una olla del borde, de la salida y de otra olla. */
-const BORDE = 1.2, SEPARA = 4.5;
+const BORDE = 1.2, APARTA = 4, SEPARA = 4.5;
 /** A cuánto cae la olla de la primera vara. */
 const CERCA = 3.5, FUERA = 8;
 
@@ -41,7 +41,7 @@ export function crearCampos(semilla: number): Campo[] {
   return OLLAS.map(cuantas => {
     for (;;) {
       const ollas = Array.from({ length: cuantas }, () => donde(BORDE)), vara = donde(1), dice = leer(ollas, vara);
-      if (dice >= CERCA && dice <= FUERA && ollas.every((o, i) => distancia(o, SALIDA) >= LEJOS && ollas.every((q, j) => j >= i || distancia(o, q) >= SEPARA)) && distancia(vara, SALIDA) > 2) return { ollas, vara };
+      if (dice >= CERCA && dice <= FUERA && ollas.every((o, i) => distancia(o, SALIDA) >= APARTA && ollas.every((q, j) => j >= i || distancia(o, q) >= SEPARA)) && distancia(vara, SALIDA) > 2) return { ollas, vara };
     }
   });
 }

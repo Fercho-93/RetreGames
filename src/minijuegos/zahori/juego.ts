@@ -12,7 +12,7 @@ async function cargar(): Promise<void> {
 
 export const zahoriJuego: Minijuego = {
   id: 'zahori',
-  version: 1,
+  version: 2,
   nombre: 'El Zahorí',
   corto: 'Zahorí',
   categoria: 'Lógica',

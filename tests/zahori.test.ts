@@ -57,8 +57,8 @@ test('el máximo se alcanza en cualquier semilla, dando de lleno en todas y sin 
 test('más cerca nunca da menos, no hay saltos y lejos no da nada', () => {
   assert.equal(parteDe(DE_LLENO), 1);
   assert.equal(parteDe(LEJOS), 0);
-  for (let d = 0; d < 6; d += 0.01) assert.ok(parteDe(d) >= parteDe(d + 0.01) && parteDe(d) - parteDe(d + 0.01) < 0.006);
-  assert.deepEqual([0.5, 1, 2, 3].map(d => Math.round(100 * parteDe(d))), [85, 62, 28, 7]);
+  for (let d = 0; d < 6; d += 0.01) assert.ok(parteDe(d) >= parteDe(d + 0.01) && parteDe(d) - parteDe(d + 0.01) < 0.012);
+  assert.deepEqual([0.5, 0.75, 1, 1.5].map(d => Math.round(100 * parteDe(d))), [69, 48, 31, 8]);
 });
 
 test('tardar cuesta poco a poco y nunca más de la mitad', () => {
@@ -88,7 +88,7 @@ test('sin pensar no se llega a nada', () => {
     suma += p; mayor = Math.max(mayor, p);
     assert.equal(puntuar(s, Array.from({ length: HOYOS }, () => anotar(SALIDA, 0))), 0);
   }
-  assert.ok(suma / 2000 < 60 && mayor < 330, `${suma / 2000} ${mayor}`);
+  assert.ok(suma / 2000 < 20 && mayor < 250, `${suma / 2000} ${mayor}`);
 });
 
 test('una jugada trucada no rompe la cuenta ni pasa del máximo', () => {
