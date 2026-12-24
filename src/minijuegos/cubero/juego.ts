@@ -12,7 +12,7 @@ async function cargar(): Promise<void> {
 
 export const cuberoJuego: Minijuego = {
   id: 'cubero',
-  version: 1,
+  version: 2,
   nombre: 'A Ojo de Buen Cubero',
   corto: 'Cubero',
   categoria: 'Cálculo',

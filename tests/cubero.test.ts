@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { APARTE, CORTINA, GRAVEDAD, HUECOS, LABIO, LISTO, PASO, PUNTOS_MAXIMOS, TIEMPO, TOPE, VIDRIOS, acabada, avanzar, corre, crearRondas, echar, empezar, nivel, puntuar, radio, repetir, resonancia, valorar, volumen, type Ronda } from '../src/minijuegos/cubero/reglas.ts';
+import { CORTINA, GRAVEDAD, HUECOS, LABIO, PASO, PUNTOS_MAXIMOS, QUIETO, TIEMPO, TOPE, VIDRIOS, acabada, avanzar, corre, crearRondas, echar, empezar, nivel, puntuar, radio, repetir, resonancia, valorar, volumen, type Ronda } from '../src/minijuegos/cubero/reglas.ts';
 
 const cerca = (a: number, b: number, parte: number, que = '') => assert.ok(Math.abs(a / b - 1) <= parte, `${que} ${a} ≈ ${b}`);
-/** Echa a tope hasta que lo que va a haber llega a `quiere`. */
+/** Mantiene el dedo hasta que lo que va a haber llega a `quiere`, y remata a toques. */
 function echa(ronda: Ronda, quiere = ronda.ml) {
   const l = echar(ronda);
-  while (!acabada(l.e)) { const va = l.e.tramos.reduce((a, b) => a + b, 0) + l.e.gotas.reduce((a, g) => a + g.ml, 0); l.andar(l.e.echado + va < quiere + 12 ? CORTINA : -APARTE, l.e.echado > 0 && va < 15); }
+  while (!acabada(l.e)) l.andar(l.e.tramos.reduce((a, b) => a + b, l.total()) < quiere + 1);
   return l;
 }
 
@@ -35,9 +35,9 @@ test('El cubero: el aire que queda suena como un tubo o como una botella, y sube
 test('El cubero: el agua ni se crea ni se pierde, y cae lo que manda la gravedad', () => {
   const ronda = crearRondas(3)[0]!, e = empezar();
   let entra = 0;
-  for (let i = 0; i < 500; i++) { avanzar(e, ronda, CORTINA / 2); entra += ronda.caudal / 2 * PASO; }
+  for (let i = 0; i < 500; i++) { avanzar(e, ronda, true); entra += ronda.caudal * Math.max(0, e.teja) / CORTINA * PASO; }
   cerca(e.echado + e.gotas.reduce((a, g) => a + g.ml, 0) + e.tramos.reduce((a, b) => a + b, 0), entra, 1e-9, 'masa');
-  cerca(e.caudal, ronda.caudal / 2, 1e-3, 'en régimen sale lo que entra');
+  cerca(e.caudal, ronda.caudal, 1e-3, 'en régimen sale lo que entra');
   const ultima = e.gotas[0]!, seco = (e.i - 1 - ultima.i + 1) * PASO;
   cerca(LABIO.alto - ultima.y, GRAVEDAD * seco * seco / 2, 1e-9, 'caída');
   // Manning en canal ancho: el doble de hondo lleva 2^(5/3) veces más.
@@ -50,10 +50,26 @@ test('El cubero: el chorro entra por todas las bocas, a cualquier caudal y solta
     for (let i = 0; i < 1200; i++) {
       for (const g of e.gotas) alto.set(g, g.y);
       const vivas = [...e.gotas];
-      avanzar(e, { modelo: 'copa', tuyo, ml: 900, caudal }, i % 300 < 60 ? CORTINA : i % 300 < 150 ? -APARTE : CORTINA * (i % 7) / 7);
+      avanzar(e, { modelo: 'copa', tuyo, ml: 900, caudal }, i % 300 < 150 || i % 300 > 200 && i % 24 < 10);
       for (const g of vivas) if (alto.get(g)! > boca && g.y <= boca) assert.ok(Math.abs(g.x) + Math.sqrt(4e-6 * g.ml / PASO / Math.PI / g.vy) / 2 < h.r.at(-1)!, `${tuyo} ${caudal}: ${g.x}`);
     }
   }
+});
+
+test('El cubero: manteniendo cae cada vez más, y la ronda se cierra sola al dejar de tocar', () => {
+  const ronda = crearRondas(3)[1]!, l = echar(ronda), anda = (s: number, toca: boolean) => { for (let i = 0; i < s / PASO; i++) l.andar(toca); return l.e.teja / CORTINA; };
+  anda(1, false);
+  assert.equal(l.e.i, 0, 'el tiempo no corre hasta el primer toque');
+  const poco = anda(0.1, true), medio = anda(0.4, true), todo = anda(0.7, true);
+  assert.ok(poco > 0.1 && poco < 0.3 && medio > 0.4 && medio < 0.7 && todo === 1, `${poco} ${medio} ${todo}`);
+  assert.ok(anda(0.2, false) < 0, 'soltar corta');
+  anda(QUIETO - 0.4, false);
+  assert.ok(!l.e.fin);
+  assert.ok(anda(0.2, true) < 0.5 && !l.e.fin, 'tocar otra vez lo cancela, y vuelve a empezar por poco');
+  anda(QUIETO + 0.1, false);
+  assert.ok(l.e.fin);
+  while (!acabada(l.e)) l.andar(true);
+  assert.ok(l.e.teja < 0 && repetir(ronda, l.jugada) === l.total(), 'acabada, ya no echa');
 });
 
 test('El cubero: rondas justas y siempre las mismas', () => {
@@ -80,7 +96,7 @@ test('El cubero: los puntos bajan sin saltos y se repiten desde lo apuntado', ()
 
 test('El cubero: sin hacer nada, cero; y las jugadas trucadas no rompen la cuenta', () => {
   assert.equal(puntuar(5, []), 0);
-  assert.equal(puntuar(5, Array(5).fill([0, 280])), 0, 'dejarla correr hasta el final');
-  const raras: unknown[] = [null, 'hola', [NaN, NaN], [Infinity, 1e99], [-5, -1e9, -5, LISTO], [0, 200, 0, -40, 0, 200], Array(20000).fill(0), [{}, []], [0, LISTO], [1e9, 200]];
+  assert.equal(puntuar(5, Array(5).fill([0])), 0, 'dejarla correr hasta el final');
+  const raras: unknown[] = [null, 'hola', [NaN, NaN], [Infinity, 1e99], [-5, -1e9, -5], [0, 200, 0, -40, 0, 200], Array(20000).fill(0), Array(20000).fill(1), [{}, []], [1e9, 200]];
   for (const rara of raras) { const p = puntuar(9, Array(9).fill(rara) as number[][]); assert.ok(Number.isInteger(p) && p >= 0 && p <= PUNTOS_MAXIMOS, `${String(rara).slice(0, 20)}: ${p}`); }
 });

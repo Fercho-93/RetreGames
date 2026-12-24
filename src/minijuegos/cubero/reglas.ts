@@ -4,11 +4,11 @@ import { crearAzar } from '../../nucleo/azar.ts';
 // En metros, segundos y mililitros. En el tuyo, `x` se cuenta desde el eje y crece hacia el caño, y las alturas, desde la roca.
 
 export const RONDAS = 5, PUNTOS_MAXIMOS = RONDAS * 100;
-/** El paso de la cuenta. La teja se apunta en el mismo paso, así que se puede repetir la ronda exacta. */
+/** El paso de la cuenta. El dedo se apunta en el mismo paso, así que se puede repetir la ronda exacta. */
 export const PASO = 1 / 120;
 export const GRAVEDAD = 9.81;
-/** Segundos desde que la teja toca el agua hasta que se retira sola. */
-export const TIEMPO = 15;
+/** Segundos desde el primer toque hasta que se corta el agua, y los que hay que pasar sin tocar para dar la ronda por buena. */
+export const TIEMPO = 15, QUIETO = 2.5;
 
 // ---- Los vidrios ----
 
@@ -93,7 +93,10 @@ export function resonancia(h: Hueco, z: number): number {
 // ---- El agua ----
 
 /** La cortina del caño, de lado, y lo que se aparta la teja de ella al soltarla. */
-export const CORTINA = 0.02, APARTE = 0.004;
+export const CORTINA = 0.02;
+const APARTE = 0.004;
+/** Al poner el dedo, la teja llega enseguida al chorrito; manteniéndolo, tarda un segundo en meterse del todo, y al soltar se aparta. En metros por segundo. */
+const CHORRITO = CORTINA * 0.15, LLEGA = 0.12, METE = CORTINA - CHORRITO, APARTA = 0.6;
 /** La teja: lo que corre el agua por ella, su ancho, la cuesta y lo áspera que está del musgo (el coeficiente de Manning). */
 export const TEJA = { largo: 0.1, ancho: 0.04, cuesta: 0.06, musgo: 0.03 };
 /** El labio de la teja retirada: su altura sobre la roca y lo que se pasa del eje del recipiente. */
@@ -137,16 +140,20 @@ export interface Echada {
   tramos: number[]; gotas: Gota[];
   /** Mililitros por segundo que salen del labio, los que han salido y los que ya han caído, cuenten o rebosen. */
   caudal: number; sale: number; echado: number;
+  /** Pasos que lleva el dedo levantado. */
+  suelto: number;
   /** Si ya no se echa más. */
   fin: boolean;
 }
-export const empezar = (): Echada => ({ i: 0, teja: -APARTE, tramos: Array<number>(TRAMOS).fill(0), gotas: [], caudal: 0, sale: 0, echado: 0, fin: false });
+export const empezar = (): Echada => ({ i: 0, teja: -APARTE, tramos: Array<number>(TRAMOS).fill(0), gotas: [], caudal: 0, sale: 0, echado: 0, suelto: 0, fin: false });
 /** Por dónde va el labio: con la teja a dentro, se acerca al caño. */
 export const labioEn = (teja: number) => LABIO.x + teja;
 
-/** Un paso, con la teja metida `teja` metros. */
-export function avanzar(e: Echada, ronda: Ronda, teja: number): void {
-  e.teja = e.fin ? -APARTE : entre(teja, -APARTE, CORTINA);
+/** Un paso, con el dedo puesto o sin él. */
+export function avanzar(e: Echada, ronda: Ronda, toca: boolean): void {
+  const echa = toca && !e.fin;
+  e.teja = entre(e.teja + (echa ? e.teja < CHORRITO ? LLEGA : METE : -APARTA) * PASO, -APARTE, CORTINA);
+  e.suelto = echa ? 0 : e.suelto + 1;
   // El agua que coge la teja y la que corre por ella, de tramo en tramo: lo que entra menos lo que sale.
   let entra = ronda.caudal * Math.max(0, e.teja) / CORTINA, rapidez = 0;
   e.tramos = e.tramos.map(ml => {
@@ -166,7 +173,7 @@ export function avanzar(e: Echada, ronda: Ronda, teja: number): void {
     e.echado += g.ml;
     return false;
   });
-  if (++e.i * PASO >= TIEMPO) e.fin = true;
+  if (++e.i * PASO >= TIEMPO || e.suelto * PASO >= QUIETO) e.fin = true;
 }
 /** Por debajo de esto ya no corre: es lo que se queda mojando el musgo. */
 const GOTEO = 4;
@@ -178,37 +185,33 @@ export function valorar(echado: number, { ml }: Ronda): { error: number; puntos:
   return { error, puntos: Math.round(100 * Math.min(1, Math.exp((0.01 - Math.abs(error)) / 0.139))) };
 }
 
-/** Una ronda apuntada: de dos en dos, cuántos pasos después cambia la teja y a dónde va, en décimas de milímetro, o `LISTO`. */
+/** Una ronda apuntada: a cuántos pasos del anterior cae cada cambio del dedo. Empieza levantado, así que el primero siempre es un cero: el toque que la abre. */
 export type Jugada = number[];
-export const LISTO = 9999;
 /** Ninguna ronda dura tantos pasos: por si la jugada viene trucada. */
 const LARGA = 3000;
-const DIEZ = 1e4, APARTADA = -APARTE * DIEZ, METIDA = CORTINA * DIEZ;
 const entero = (n: unknown, a: number, b: number) => entre(Math.round(Number(n)) || 0, a, b);
-const andar = (e: Echada, ronda: Ronda, pide: number) => { if (pide === LISTO) e.fin = true; avanzar(e, ronda, pide / DIEZ); };
 /** Lo que aún va por el aire al acabarse cae igual. */
 const total = (e: Echada) => e.echado + e.gotas.reduce((s, g) => s + g.ml, 0);
 export function repetir(ronda: Ronda, jugada: Jugada): number {
   const e = empezar(), l = Array.isArray(jugada) ? jugada : [];
-  let pide = APARTADA, n = 0, toca = 0;
+  let toca = false, n = 0, cambio = 0;
   while (!acabada(e) && e.i < LARGA) {
-    for (; n + 1 < l.length && toca + entero(l[n], 0, LARGA) <= e.i; n += 2) { toca += entero(l[n], 0, LARGA); pide = l[n + 1] === LISTO ? LISTO : entero(l[n + 1], APARTADA, METIDA); }
-    andar(e, ronda, pide);
+    for (; n < l.length && cambio + entero(l[n], 0, LARGA) <= e.i; n++) { cambio += entero(l[n], 0, LARGA); toca = !toca; }
+    avanzar(e, ronda, toca);
   }
   return total(e);
 }
-/** Echa en vivo y lo va apuntando ya redondeado: al repetirlo sale exactamente lo mismo. */
+/** Echa en vivo y lo va apuntando: al repetirlo sale exactamente lo mismo. */
 export function echar(ronda: Ronda) {
   const e = empezar(), jugada: Jugada = [];
-  let ultimo = 0;
+  let ultimo = 0, antes = false;
   return {
     e, jugada, total: () => total(e),
-    andar(teja: number, listo = false): void {
-      const pide = listo || e.fin ? LISTO : entero(teja * DIEZ, APARTADA, METIDA);
-      // Hasta que no se mete la teja no hay nada que apuntar.
-      if (!jugada.length && pide <= 0) { e.teja = pide / DIEZ; return; }
-      if (jugada.at(-1) !== pide) { jugada.push(e.i - ultimo, pide); ultimo = e.i; }
-      andar(e, ronda, pide);
+    andar(toca: boolean): void {
+      // Hasta el primer toque, y ya acabada, no hay nada que apuntar.
+      if (acabada(e) || !jugada.length && !toca) return;
+      if (toca !== antes) { jugada.push(e.i - ultimo); ultimo = e.i; antes = toca; }
+      avanzar(e, ronda, toca);
     },
   };
 }

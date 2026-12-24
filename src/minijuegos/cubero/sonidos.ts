@@ -11,7 +11,6 @@ const CANTA = 620;
 export const sonar = {
   /** Unos vidrios que se van y otros que llegan. */
   vidrio: () => { if (!toma(VIDRIO, 0.2, 1, 20000, 0.28)) tono('triangle', 1900, 1850, 0.25, 0.08, 0.28); },
-  listo: () => { if (!toma('corcho', 0.2, 1.1)) tono('sine', 420, 900, 0.05, 0.2); },
   resultado: (gana: number) => { if (gana >= 85) sonidos.fanfarria(); else if (gana < 25) sonidos.fallo(); else toma(VIDRIO, 0.22, 1.3); },
 };
 

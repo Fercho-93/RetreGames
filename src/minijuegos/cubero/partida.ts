@@ -1,30 +1,31 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
-import { CORAL, TINTA, animar, arrastrar, calma, coma, crear, laminas, limitar, mezclar, montarEscena, montarTablero, papel, poner } from '../../nucleo/escena.ts';
+import { CORAL, TINTA, animar, arrastrar, calma, laminas, limitar, mezclar, montarMarco, type Guia } from '../../nucleo/escena.ts';
 import urlPaisaje from './arte/paisaje.webp';
 import urlRoca from './arte/roca.webp';
 import urlCaño from './arte/cano.webp';
 import urlTeja from './arte/teja.webp';
 import './estilo.css';
 import {
-  APARTE, CORTINA, HUECOS, LABIO, PASO, PERFILES, RONDAS, TEJA, TIEMPO, TOPE, VIDRIOS,
+  CORTINA, HUECOS, LABIO, PASO, PERFILES, QUIETO, RONDAS, TEJA, TIEMPO, TOPE, VIDRIOS,
   acabada, avanzar, crearRondas, echar, labioEn, nivel, radio, resonancia, valorar,
   type Jugada, type Vidrio,
 } from './reglas.ts';
 import { crearAgua, sonar } from './sonidos.ts';
 
 // El modelo a la izquierda y el tuyo bajo la teja, a la misma escala y sobre la misma roca. El agua que se ve es la que se cuenta.
+// Con el dedo puesto en cualquier sitio cae agua, cada vez más; al dejar de tocar, un aro se cierra alrededor del tuyo y la ronda se da por buena.
 
-/** Dedo para meter la teja del todo, y lo que se gasta en arrimarla. En puntos, los mismos en todos los móviles. */
-const DEDO = 150, ARRIMA = 10;
+/** Con menos que esta parte del modelo ha sido un toque escapado: la ronda vuelve a empezar. */
+const ESCAPE = 0.04;
+/** Los últimos segundos de la ronda son los únicos que se ven. */
+const APURA = 4;
 /** Dónde va cada cosa, en metros desde la izquierda, y lo que ocupa todo: de ancho y del suelo a lo alto del caño. */
 const MODELO = 0.108, TUYO = 0.322, CUADRO = { ancho: 0.5, alto: 0.45 }, CHORRO = TUYO + LABIO.x + TEJA.largo;
 /** Lo que se ven desde arriba las bocas y el agua, y lo que tarda el modelo en vaciarse en el tuyo. */
-const VISTA = 0.13, VUELCO = 0.9;
+const VISTA = 0.13, VUELCO = 0.7;
 /** Puntos por metro en las láminas. Los vidrios van centrados y apoyados a `BAJO` del borde; las demás cosas, por su punto. */
 const LAMINA = 2400, BAJO = 40, EN_ROCA = { x: 300, y: 130 }, EN_CAÑO = { x: 340, y: 1200 }, EN_TEJA = { x: 60, y: 110 };
 const CLARA = '#a5e0d6', HONDA = '#1f7f8c';
-/** Para que se entienda cuánta agua es. */
-const MEDIDAS: [number, string][] = [[12, 'un dedal'], [28, 'una cucharada'], [60, 'un chupito'], [140, 'medio vaso'], [270, 'un vaso'], [420, 'una lata'], [800, 'media botella'], [1e9, 'un cubo']];
 
 type Estado = 'lista' | 'echa' | 'golpe' | 'cambia';
 interface Mota { x: number; y: number; vx: number; vy: number; t: number; dura: number; r: number }
@@ -32,45 +33,40 @@ interface Mota { x: number; y: number; vx: number; vy: number; t: number; dura: 
 let arte: Record<'campo' | 'roca' | 'caño' | 'teja', HTMLImageElement> & { vidrios: Record<Vidrio, HTMLImageElement> };
 export async function montar(): Promise<void> {
   const urls = import.meta.glob<string>('./arte/vidrio-*.webp', { eager: true, import: 'default', query: '?url' });
-  await montarEscena();
   const [campo, roca, caño, teja, ...vidrios] = await laminas(urlPaisaje, urlRoca, urlCaño, urlTeja, ...VIDRIOS.map(n => urls[`./arte/vidrio-${n.normalize('NFD').replace(/[^a-z]/g, '')}.webp`]!)) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, ...HTMLImageElement[]];
   arte = { campo, roca, caño, teja, vidrios: Object.fromEntries(VIDRIOS.map((n, i) => [n, vidrios[i]!])) as Record<Vidrio, HTMLImageElement> };
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const rondas = crearRondas(op.semilla), jugadas: Jugada[] = [], agua = crearAgua();
-  const tablero = montarTablero(caja, 'cubero', urlPaisaje, op, RONDAS, ['', ''], true);
-  const { raiz, columna, datos, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
+  const marco = montarMarco(caja, 'cubero', urlPaisaje, op, RONDAS, { suma: true });
+  const { raiz, columna } = marco, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
   const c = lienzo.getContext('2d', { alpha: false })!;
-  crear('', datos, 'span').textContent = 'Tiempo';
-  const reloj = crear('reloj', datos, 'span'), mando = tablero.mando('teja', 'Teja'), boton = crear('boton principal', columna, 'button') as HTMLButtonElement;
 
   // ---- Medidas ----
 
-  let w = 1, h = 1, ppp = 1, S = 1, ox = 0, suelo = 0;
+  let w = 1, h = 1, ppp = 1, S = 1, ox = 0, suelo = 0, pie = 0;
   function medir(): void {
-    const mide = tablero.medir();
+    const mide = marco.medir();
     if (!mide) return;
-    ({ w, h } = mide);
+    ({ w, h, pie } = mide);
     ppp = Math.min(3, devicePixelRatio || 1);
     lienzo.width = Math.round(w * ppp);
     lienzo.height = Math.round(h * ppp);
-    const abajo = mando.zona.offsetTop - 34;
-    S = Math.min(w / CUADRO.ancho, (abajo - 128) / CUADRO.alto);
+    S = Math.min(w / CUADRO.ancho, (pie - 70 - mide.techo) / CUADRO.alto);
     ox = (w - CUADRO.ancho * S) / 2;
-    suelo = Math.min(abajo, h * 0.7 + 30);
+    // Más bien abajo, pero con sitio para el pulgar.
+    suelo = mide.techo + CUADRO.alto * S + (pie - 70 - mide.techo - CUADRO.alto * S) * 0.6;
   }
   const X = (m: number) => ox + m * S, Y = (m: number) => suelo - m * S;
 
   // ---- Estado de la partida ----
 
   let estado: Estado = 'lista', t = 0, tiro = 0, puntos = 0, resto = 0, corrido = 0;
-  let mano = echar(rondas[0]!);
-  /** Lo que pide el dedo, en metros. Sin dedo, la teja se aparta sola. */
-  let pide = -APARTE, dedo = 0, listo = false, echado = 0;
+  let mano = echar(rondas[0]!), toca = false, contada = false;
   /** De adorno: lo que se balancea el agua, lo que hierve donde cae y lo que rebosa. */
-  let vaiven = 0, empuje = 0, hierve = 0, rebosa = 0, ficha = 0, avisos: string[] = [], motas: Mota[] = [], cuenta = 0, antesEchado = 0;
+  let vaiven = 0, empuje = 0, hierve = 0, rebosa = 0, motas: Mota[] = [], cuenta = 0, antesEchado = 0;
 
   const ronda = () => rondas[tiro]!, hueco = () => HUECOS[ronda().tuyo];
   const dentro = () => Math.min(mano.e.echado, TOPE[ronda().tuyo]);
@@ -78,14 +74,15 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   function cargar(): void {
     mano = echar(ronda());
-    pide = -APARTE;
-    listo = false;
-    echado = antesEchado = vaiven = empuje = hierve = rebosa = 0;
-    premio.classList.remove('ver');
-    tablero.rotular(tiro, puntos);
+    contada = false;
+    antesEchado = vaiven = empuje = hierve = rebosa = 0;
+    marco.premiar('');
+    marco.rotular(tiro, puntos);
   }
 
   function siguiente(): void {
+    if (!contada) contar();
+    marco.premiar('');
     if (tiro === RONDAS) {
       cerrar();
       op.alTerminar({ puntos, jugadas });
@@ -95,70 +92,38 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     sonar.vidrio();
   }
 
-  /** Cuánto y hacia dónde, en algo que se conozca, y a qué altura iba en tu vidrio. */
-  function explicar(): string[] {
-    const { modelo, tuyo, ml } = ronda(), { error } = valorar(echado, ronda()), falla = Math.round(echado - ml), sobra = falla > 0, por = Math.round(100 * Math.abs(error));
-    const cifras = `Había ${ml} ml y echaste ${Math.round(echado)}`;
-    if (Math.abs(error) <= 0.015) return ['Clavado: ojo de cubero', cifras, 'Ni una gota que discutir'];
-    const baja = nivel(hueco(), Math.min(echado, TOPE[tuyo])) - nivel(hueco(), ml), estrecho = nivel(HUECOS[tuyo], ml) > nivel(HUECOS[modelo], ml);
-    const pica = sobra === estrecho ? '' : estrecho ? ': lo estrecho sube más' : ': lo ancho sube menos';
-    return [
-      `Te ${sobra ? 'sobra' : 'falta'} ${MEDIDAS.find(([hasta]) => Math.abs(falla) < hasta)![1]}`,
-      `${cifras}: un ${por} % de ${sobra ? 'más' : 'menos'}`,
-      echado > TOPE[tuyo] ? 'Has hecho una fuente' : `Eran ${coma(Math.abs(baja) * 100, 1)} cm ${sobra ? 'menos' : 'más'}${pica}`,
-    ];
-  }
-
   function parar(): void {
-    echado = mano.total();
+    const { puntos: gana } = valorar(mano.total(), ronda());
     // Lo que moja la teja se queda en ella, y lo que va por el aire termina de caer.
     mano.e.tramos.fill(0);
-    const { puntos: gana } = valorar(echado, ronda());
     if (tiro) {
       puntos += gana;
       jugadas.push(mano.jugada);
       op.alAvanzar({ puntos, jugadas: [...jugadas] });
     }
-    avisos = explicar();
-    premio.textContent = `+${gana}`;
-    premio.classList.toggle('oro', gana >= 90);
+    // Con el dedo aún puesto no se empieza la siguiente: hay que volver a tocar.
+    toca = false;
     cuenta = gana;
     pasar('golpe');
   }
   /** Los puntos salen cuando el modelo ya se ha vaciado en el tuyo. */
   function contar(): void {
-    tablero.apuntar(tiro, cuenta);
-    tablero.rotular(tiro, puntos);
-    if (cuenta) premio.classList.add('ver');
+    contada = true;
+    marco.apuntar(tiro, cuenta);
+    marco.rotular(tiro, puntos);
+    if (cuenta) marco.premiar(`+${cuenta}`, X(MODELO), Y(0.17), cuenta >= 85);
     sonar.resultado(cuenta);
   }
 
-  // ---- Dedos ----
+  // ---- Dedo ----
 
   const escuchar = new AbortController(), { signal } = escuchar;
-  const seEcha = () => (estado === 'lista' || estado === 'echa') && !listo;
-  /** Un toque tras ver el resultado pasa ya a la siguiente. */
-  const puede = (alTocar: boolean) => {
-    if (alTocar && estado === 'golpe' && t > VUELCO + 0.4) siguiente();
-    return !alTocar || !cogida;
-  };
-  /** Un segundo dedo, caiga donde caiga, no le quita la teja al primero. */
-  let cogida = false;
-  raiz.addEventListener('pointerdown', ev => { if (ev.isPrimary) cogida = false; }, { signal, capture: true });
-  // Vale arrastrar en cualquier parte: el dedo se pone donde no tape.
-  for (const zona of [lienzo, mando.zona]) {
-    arrastrar(zona, signal, puede, {
-      empezar: () => { dedo = 0; cogida = true; },
-      llevar: dx => {
-        dedo = seEcha() ? limitar(dx, 0, DEDO) : 0;
-        pide = dedo < ARRIMA ? mezclar(-APARTE, 0, dedo / ARRIMA) : CORTINA * (dedo - ARRIMA) / (DEDO - ARRIMA);
-      },
-      acabar: () => { dedo = 0; cogida = false; pide = -APARTE; },
-    });
-  }
-  boton.addEventListener('pointerdown', () => { if (estado === 'echa' && !listo) { listo = true; sonar.listo(); } else puede(true); }, { signal });
-  // Con teclado o lector de pantalla no hay `pointerdown`.
-  boton.addEventListener('click', ev => { if (!ev.detail && estado === 'echa') listo = true; }, { signal });
+  arrastrar(lienzo, signal, alTocar => {
+    if (estado !== 'golpe') return !signal.aborted;
+    // El toque que pasa a la siguiente no echa.
+    if (alTocar && t > 0.35) siguiente();
+    return false;
+  }, { deNuevas: true, empezar: () => { toca = true; }, llevar: () => {}, acabar: () => { toca = false; } });
 
   // ---- Avance ----
 
@@ -170,9 +135,10 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   }
 
   function andar(): void {
-    mano.andar(pide, listo);
+    mano.andar(toca);
     if (estado === 'lista' && mano.jugada.length) pasar('echa');
-    if (estado === 'echa' && acabada(mano.e)) parar();
+    if (estado !== 'echa' || !acabada(mano.e)) return;
+    if (mano.total() < ronda().ml * ESCAPE) { cargar(); pasar('lista'); } else parar();
   }
 
   function mover(dt: number): void {
@@ -182,10 +148,10 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     while (resto >= PASO) {
       resto -= PASO;
       if (estado === 'lista' || estado === 'echa') andar();
-      else if (mano.e.gotas.length) avanzar(mano.e, ronda(), -APARTE);
+      else if (mano.e.gotas.length) avanzar(mano.e, ronda(), false);
     }
-    if (estado === 'golpe' && t > VUELCO && t - dt <= VUELCO) contar();
-    if (estado === 'golpe' && t > VUELCO + 2.9) siguiente();
+    if (estado === 'golpe' && t > VUELCO && !contada) contar();
+    if (estado === 'golpe' && t > VUELCO + (cuenta ? 1.2 : 1.6)) siguiente();
     if (signal.aborted) return;
     if (estado === 'cambia') {
       if (t > 0.3 && mano.e.echado) { tiro++; cargar(); }
@@ -203,7 +169,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     if (rebosa > 0.3 && Math.random() < dt * 20) salpicar(X(TUYO + (Math.random() - 0.5) * 0.12), suelo, 1, 45);
     for (const m of motas) { m.t += dt; m.vy += 520 * dt; m.x += m.vx * dt; m.y += m.vy * dt; }
     motas = motas.filter(m => m.t < m.dura);
-    ficha = estado === 'golpe' && t > VUELCO ? Math.min(1, ficha + dt * 5) : Math.max(0, ficha - dt * 6);
     // Al vaciarse el modelo en el tuyo se oye lo que tendría que haber sonado.
     const v = estado === 'golpe' ? limitar(t / VUELCO) : 0, { ml } = ronda();
     agua.poner(v ? 6 * v * (1 - v) * ml / VUELCO : hierve * 200, resonancia(hueco(), nivel(hueco(), v ? ml * v * v * (3 - 2 * v) : dentro())), rebosa);
@@ -273,11 +238,10 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   function pintarRaya(ml: number, n: Vidrio): void {
     const z = nivel(HUECOS[n], ml), r = radio(HUECOS[n], z) * S + 7, y = -z * S;
-    for (const [color, ancho] of [['#fffaf0', 4.6], [CORAL, 2.4]] as const) {
-      c.strokeStyle = color; c.lineWidth = ancho; c.setLineDash([7, 4]);
+    for (const [color, ancho] of [['#fffaf0', 7], [CORAL, 3.6]] as const) {
+      c.strokeStyle = color; c.lineWidth = ancho; c.lineCap = 'round';
       c.beginPath(); c.moveTo(-r, y); c.lineTo(r, y); c.stroke();
     }
-    c.setLineDash([]);
   }
 
   /** De la boca para abajo, lo que rebosa por fuera; el porrón, por el pico. */
@@ -338,7 +302,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       c.strokeStyle = color;
       for (let i = 0; i < gotas.length; i++) {
         const g = gotas[i]!, b = gotas[i + 1], sigue = b && b.i - g.i === 1, ancho = Math.min(hondo, Math.sqrt(4e-6 * g.ml / PASO / Math.PI / Math.max(0.4, g.vy)) * S) * (1 + 0.1 * Math.sin(g.i * 0.9));
-        if (mas < 0 && ancho < 3.4) continue;
+        // Con tan poca agua el hilo se rompe en gotas: se ve que ya no cae chorro.
+        if (mas < 0 && ancho < 3.4 || g.ml < 16 * PASO && g.i % 14 > 2) continue;
         c.lineWidth = mas < 0 ? ancho * 0.26 : Math.max(1.6, ancho) + mas;
         const x = X(TUYO + g.x) + corre * ancho, y = Y(g.y);
         c.beginPath(); c.moveTo(x, y); c.lineTo(sigue ? X(TUYO + b.x) + corre * ancho : x + 0.01, sigue ? Y(b.y) : y); c.stroke();
@@ -346,20 +311,15 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     }
   }
 
-  function pintarFicha(): void {
-    const ancho = Math.min(306, w - 14), alto = 82;
-    c.save();
-    c.translate((w - ancho) / 2, Math.min(Y(0.29) - alto, Math.max(130, Y(0.4))) + (1 - ficha) * 14);
-    c.globalAlpha = ficha * 0.97;
-    papel(c, ancho, alto);
-    c.textBaseline = 'middle'; c.textAlign = 'center';
-    avisos.forEach((frase, i) => { c.font = i ? letra : letra.replace('13px', '18px'); c.fillStyle = i === 2 ? '#a8412c' : TINTA; c.fillText(frase, ancho / 2, 21 + i * 21, ancho - 22); });
-    c.restore();
-  }
-
-  function rotulo(texto: string, x: number): void {
-    c.font = letra; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    c.lineWidth = 4; c.strokeStyle = TINTA; c.strokeText(texto, x, suelo + 23); c.fillStyle = '#fff6e0'; c.fillText(texto, x, suelo + 23);
+  /** El aro que se cierra alrededor del tuyo mientras no se toca. */
+  function pintarAro(): void {
+    const { alto, r, pie: alza } = HUECOS[ronda().tuyo], va = (mano.e.suelto * PASO - 0.25) / (QUIETO - 0.25);
+    if (va <= 0) return;
+    c.lineCap = 'round';
+    for (const [color, ancho] of [[TINTA, 9], ['#fff6e0', 5.5]] as const) {
+      c.strokeStyle = color; c.lineWidth = ancho;
+      c.beginPath(); c.ellipse(X(TUYO), Y(alza + alto / 2), (Math.max(...r) + 0.022) * S, (alto / 2 + 0.03) * S, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * limitar(va)); c.stroke();
+    }
   }
 
   function pintar(): void {
@@ -388,10 +348,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       const a = nivel(HUECOS[tuyo], ml * pasa), b = nivel(HUECOS[tuyo], dentro());
       if (pasa === 1) {
         c.save(); c.beginPath(); perfil(tuyo, HUECOS[tuyo].alto, 1); c.clip();
-        c.fillStyle = b > a ? 'rgb(217 103 76 / .62)' : 'rgb(255 246 224 / .55)'; c.fillRect(-0.12 * S, -Math.max(a, b) * S, 0.24 * S, Math.abs(a - b) * S);
+        c.fillStyle = b > a ? 'rgb(217 103 76 / .62)' : 'rgb(255 246 224 / .72)'; c.fillRect(-0.12 * S, -Math.max(a, b) * S, 0.24 * S, Math.abs(a - b) * S);
         c.restore();
       }
-      c.restore(); c.save(); c.translate(X(TUYO), oyB);
     }
     c.restore();
     pintarChorro();
@@ -404,23 +363,14 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     pintarTeja();
     for (const m of motas) { c.globalAlpha = Math.min(1, (1 - m.t / m.dura) * 2); c.beginPath(); c.arc(m.x, m.y, m.r, 0, 7); c.fillStyle = '#d9fbf3'; c.fill(); }
     c.globalAlpha = 1;
-    rotulo('Modelo', X(MODELO)); rotulo('El tuyo', X(TUYO));
-    if (ficha > 0) pintarFicha();
-
-    // Rótulos que siguen al dibujo.
-    const quedan = Math.max(0, TIEMPO - mano.e.i * PASO), { e: echada } = mano;
-    columna.classList.toggle('mandos', estado !== 'golpe');
-    columna.classList.toggle('ensena', !tiro && seEcha());
-    columna.classList.toggle('echando', dedo > ARRIMA || estado !== 'lista');
-    poner(boton, estado === 'golpe' ? 'Siguiente' : '¡Listo!');
-    boton.classList.toggle('espera', estado === 'golpe' ? ficha < 1 : estado !== 'echa' || listo);
-    poner(reloj, `${coma(quedan, 1)} s`);
-    reloj.classList.toggle('apura', quedan < 4 && estado === 'echa');
-    mando.pomo.style.left = mando.relleno.style.width = `${dedo / DEDO * 100}%`;
-    poner(mando.valor, `${Math.round(Math.max(0, echada.teja) / CORTINA * ronda().caudal)} ml/s`);
-    poner(ayuda, estado === 'lista' ? dedo ? 'Un poco más, hasta el agua' : 'Echa tanta agua como en el modelo' : dedo ? 'Suelta antes: lo de la teja aún cae' : '¿Hay la misma? Pulsa ¡Listo!');
-    if (estado === 'golpe') { premio.style.left = `${X(MODELO)}px`; premio.style.top = `${Y(0.17)}px`; }
+    if (estado === 'echa' && !mano.e.fin) pintarAro();
+    const quedan = TIEMPO - mano.e.i * PASO;
+    marco.barra(estado === 'echa' && !mano.e.fin && quedan < APURA ? quedan / APURA : null);
+    marco.guiar(estado === 'lista' ? guia() : null, !tiro);
   }
+
+  /** La mano, bajo la roca: donde llega el pulgar y no tapa los vidrios. */
+  function guia(): Guia { return { de: [X(TUYO), mezclar(suelo, pie, 0.42)], manten: true, frase: 'Echa la misma agua' }; }
 
   const mide = new ResizeObserver(medir);
   function cerrar(): void {
