@@ -91,7 +91,7 @@
 .marco .puntitos { display: flex; align-items: center; gap: 7px; height: 14px; }
 .marco .puntitos i { width: 11px; height: 11px; border: 2px solid var(--tinta); border-radius: 50%; background: rgb(255 246 224 / .45); font: 800 10px/1 var(--letra); color: var(--tinta); transition: background .2s, transform .2s; }
 .marco .puntitos i:not(:empty) { width: auto; height: 16px; padding: 1px 5px; border-radius: 9px; }
-.marco .puntitos i:first-child { margin-right: 8px; border-style: dotted; }
+.marco .puntitos i:first-child { width: 8px; height: 8px; margin-right: 6px; }
 .marco .puntitos .ahora { background: var(--crema); transform: scale(1.35); }
 .marco .puntitos .dio { background: var(--crema); }
 .marco .puntitos .nada { background: var(--tinta); color: var(--crema); }

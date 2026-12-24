@@ -49,7 +49,8 @@ export const BACHE = 0.065;
 const CUESTA = 0.1;
 /** La losa de llegada, lo quieto que hay que estar y lo que se tarda en posarlo. */
 export const LOSA = 0.13, QUIETO = 0.08;
-const POSAR = 0.25, REPOSO = 1.2;
+const POSAR = 0.25;
+export const REPOSO = 1.2;
 /** Lo que se sube el borde con una aceleración sostenida. */
 export const subida = (a: number) => RADIO * a / GRAVEDAD;
 

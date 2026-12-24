@@ -1,6 +1,6 @@
 import { crearAzar } from '../../nucleo/azar.ts';
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
-import { CORAL, TINTA, animar, arrastrar, calma, coma, crear, elegir, laminas, limitar, mezclar, montarEscena, montarTablero, papel, poner } from '../../nucleo/escena.ts';
+import { CORAL, animar, arrastrar, calma, laminas, limitar, mezclar, montarMarco, type Guia } from '../../nucleo/escena.ts';
 import { sonidos } from '../../nucleo/sonido.ts';
 import urlPaisaje from './arte/paisaje.webp';
 import urlCosas from './arte/cosas.webp';
@@ -8,8 +8,8 @@ import urlOrinal from './arte/orinal.webp';
 import urlTierra from './arte/tierra.webp';
 import './estilo.css';
 import {
-  BACHE, LIMITE, LOSA, MILI, MUNDO, PASO, PERIODO, POR_MUESTRA, RADIO, SIN_DEDO, TIRADAS,
-  crearCondiciones, debido, libreDe, puntosDe, salir, seguir, type Carrera, type Derrame, type Punto,
+  BACHE, LIMITE, LOSA, MILI, MUNDO, PASO, POR_MUESTRA, RADIO, REPOSO, SIN_DEDO, TIRADAS,
+  crearCondiciones, libreDe, puntosDe, salir, seguir, type Carrera, type Punto,
 } from './reglas.ts';
 import { crearOleaje, suena } from './sonidos.ts';
 
@@ -21,42 +21,42 @@ const MUESTRA = PASO * POR_MUESTRA * 1000, ESPERA = 6;
 /** Lo que mide el orinal en su lámina, en puntos por metro. */
 const LAMINA = 1100;
 const AVISA = 0.0025;
-const GRITOS = ['¡Agua va!', '¡Agua va, vecina!', '¡Que salpica!', '¡Apártense!'];
+/** Con el dedo levantado y el orinal parado, los segundos que se espera antes de darlo por acabado. */
+const ABANDONO = 3;
 
 type Estado = 'lista' | 'corre' | 'golpe';
 interface Toque { t: number; x: number; y: number; suelta?: boolean }
+interface Charco extends Punto { r: number }
 interface Gota { x: number; y: number; vx: number; vy: number; t: number; r: number }
 
 let arte: Record<'campo' | 'cosas' | 'orinal' | 'tierra', HTMLImageElement>;
 export async function montar(): Promise<void> {
-  await montarEscena();
   const [campo, cosas, orinal, tierra] = await laminas(urlPaisaje, urlCosas, urlOrinal, urlTierra) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
   arte = { campo, cosas, orinal, tierra };
 }
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
-  const condiciones = crearCondiciones(op.semilla), { eje, baches, libre, ideal } = condiciones, meta = eje.at(-1)!, jugadas: number[][] = [];
-  const tablero = montarTablero(caja, 'aguava', urlPaisaje, op, TIRADAS, ['Queda', 'Tiempo']);
-  const { raiz, columna, datos, punteria, lecturas: [verAgua, verTiempo], globo, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas'), suelo = document.createElement('canvas');
+  const condiciones = crearCondiciones(op.semilla), { eje, baches, libre } = condiciones, meta = eje.at(-1)!, jugadas: number[][] = [];
+  const marco = montarMarco(caja, 'aguava', urlPaisaje, op, TIRADAS);
+  const { raiz, columna } = marco, lienzo = document.createElement('canvas'), suelo = document.createElement('canvas');
   columna.prepend(lienzo);
-  const c = lienzo.getContext('2d', { alpha: false })!, familia = letra.slice(letra.indexOf('px') + 3);
-  crear('', datos, 'span').textContent = `Al borde ${coma(libre * 1000, 1)} mm`;
-  crear('', datos, 'span').textContent = `La ola tarda ${coma(PERIODO, 1)} s`;
+  const c = lienzo.getContext('2d', { alpha: false })!;
 
   // ---- Cámara: justo desde arriba, así que todo mide lo mismo hacia todos lados ----
 
   let w = 1, h = 1, ppp = 1, m = 1, y0 = 0;
   const X = (x: number) => w / 2 + x * m, Y = (y: number) => y0 - y * m;
   function medir(): void {
-    const mide = tablero.medir();
+    const mide = marco.medir();
     if (!mide) return;
     ({ w, h } = mide);
     ppp = Math.min(3, devicePixelRatio || 1);
     lienzo.width = suelo.width = Math.round(w * ppp);
     lienzo.height = suelo.height = Math.round(h * ppp);
-    const arriba = datos.offsetTop + datos.offsetHeight + (op.marca ? 50 : 14), abajo = h - punteria.offsetTop - 2, alto = h - arriba - abajo;
+    // Más abajo del centro, donde llega el pulgar.
+    const alto = mide.pie - 8 - mide.techo;
     m = Math.min(w / MUNDO.ancho, alto / MUNDO.alto);
-    y0 = arriba + MUNDO.alto * m + (alto - MUNDO.alto * m) * 0.35;
+    y0 = mide.techo + MUNDO.alto * m + (alto - MUNDO.alto * m) * 0.7;
     pintarSuelo();
   }
 
@@ -68,17 +68,17 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   /** La hora de la última muestra, y los toques que faltan por mirar. */
   let hora = 0, toques: Toque[] = [], lote: PointerEvent[] = [];
   let base: Punto | null = null;
-  let manchas: (Punto & { r: number })[] = [], gotas: Gota[] = [], pendiente = 0, ficha = 0, aviso: string[] = [], curva: number[] = [], grito = 0, oidos = 0, enBache = false, enHierba = false, zancada = 0;
+  /** Lo derramado esta vez y la anterior, y dónde se fue más, que se queda marcado. */
+  let manchas: Charco[] = [], viejas: Charco[] = [], peores: Charco[] = [], gotas: Gota[] = [], pendiente = 0, marcas = 0, quieto = 0, oidos = 0, enBache = false, enHierba = false, zancada = 0;
   const oleaje = crearOleaje();
 
   function cargar(): void {
     g = salir(condiciones);
     antes = { x: g.x, y: g.y, ola: g.ola };
-    parte = 1; jugada = []; toques = []; manchas = []; gotas = []; curva = []; pendiente = oidos = grito = 0; base = null;
-    premio.classList.remove('ver');
-    globo.classList.remove('ver');
+    parte = 1; jugada = []; toques = []; viejas = manchas; manchas = []; gotas = []; pendiente = oidos = quieto = 0; base = null;
+    marco.premiar('');
     estado = 'lista'; t = 0;
-    tablero.rotular(tiro, puntos);
+    marco.rotular(tiro, puntos);
   }
 
   function siguiente(): void {
@@ -99,32 +99,13 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       puntos = Math.max(puntos, gana);
       op.alAvanzar({ puntos, jugadas: [...jugadas] });
     }
-    tablero.apuntar(tiro, gana);
-    tablero.rotular(tiro, puntos);
-    verAgua.antes.textContent = `antes ${coma(g.agua * 100, 0)} %`;
-    verTiempo.antes.textContent = g.llega ? `antes ${coma(g.llega, 1)} s` : 'no llegó';
-    if (gana) {
-      premio.textContent = `+${gana}`;
-      premio.classList.toggle('oro', gana >= 200);
-      premio.classList.add('ver');
-      if (gana >= 200) sonidos.fanfarria();
-    } else sonidos.fallo();
-    aviso = explicar();
+    marco.apuntar(tiro, gana);
+    marco.rotular(tiro, puntos);
+    peores = g.derrames.filter(d => d.parte > 0.01).sort((a, b) => b.parte - a.parte).slice(0, 3).map(d => ({ x: d.x, y: d.y, r: mezclar(0.045, 0.1, limitar(d.parte / 0.25)) }));
+    if (gana) marco.premiar(`+${gana}`, X(g.x), Y(g.y) - RADIO * 2 * m, gana >= 200);
+    if (gana >= 200) sonidos.fanfarria();
+    else if (!gana) sonidos.fallo();
     estado = 'golpe'; t = 0;
-  }
-
-  const peor = () => g.derrames.reduce<Derrame | null>((a, d) => !a || d.parte > a.parte ? d : a, null);
-
-  /** Cómo ha ido y qué cambiar: el derrame más gordo, con lo que duró y lo que tarda la ola. */
-  function explicar(): string[] {
-    const d = peor(), llega = g.llega ? `Llega el ${coma(g.agua * 100, 0)} % en ${coma(g.llega, 1)} s` : `${LIMITE} s y no ha llegado`;
-    if (!g.llega && Math.hypot(g.x - meta.x, g.y - meta.y) < LOSA * 2) return [llega, 'Párate del todo encima de la losa'];
-    if (!d || d.parte < 0.005) return [llega, g.llega > ideal * 1.25 ? 'Ni gota: ahora, más ligero' : 'Ni gota. ¡Qué pulso!'];
-    const pierde = `: −${coma(d.parte * 100, 0)} %`, dura = Math.max(0.1, d.tiron.hasta - d.tiron.desde), pide = debido(condiciones, d.tiron), que = d.causa === 'frenazo' ? 'Frenaste' : 'Arrancaste';
-    if (d.tirones > 2 && pide < 0.6) return [llega, `A tirones crece la ola, llévalo seguido${pierde}`];
-    if (d.causa === 'frenazo' || d.causa === 'arranque') return [llega, pide > dura + 0.1 ? `${que} en ${coma(dura, 1)} s y pedía ${coma(pide, 1)}${pierde}` : `Ya venía con ola: dale ${coma(PERIODO, 1)} s de calma${pierde}`];
-    if (d.causa === 'curva') return [llega, `Curva a ${coma(d.v * 100, 0)} cm/s; a ${coma(d.tope * 100, 0)} no se cae${pierde}`];
-    return [llega, d.causa === 'bache' ? `Pisaste el bache: pasa por el lado${pierde}` : `Te metiste en la hierba${pierde}`];
   }
 
   // ---- Dedo ----
@@ -135,8 +116,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   lienzo.addEventListener('pointermove', ev => { const l = ev.getCoalescedEvents?.() ?? []; lote = l.length ? l : [ev]; }, { signal });
   arrastrar(lienzo, signal, alTocar => {
     // Un toque tras el resultado pasa ya a la siguiente.
-    if (alTocar && estado === 'golpe' && t > 0.5 && tiro < TIRADAS) siguiente();
-    return vivo();
+    if (alTocar && estado === 'golpe' && t > 0.35) siguiente();
+    return !signal.aborted && vivo();
   }, {
     empezar: () => {
       base = { x: g.x, y: g.y };
@@ -178,12 +159,14 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       antes = { x: g.x, y: g.y, ola: { ...g.ola } };
       if (!llega) jugada.push(x, y);
       seguir(condiciones, g, x, y);
-      curva.push(Math.hypot(g.ola.x, g.ola.y) / libreDe(condiciones, g));
       zancada += Math.hypot(g.x - antes.x, g.y - antes.y);
       if (g.llega && !llega) suena.posar();
       rebosar(agua - g.agua);
     }
     parte = limitar((ahora - hora) / MUESTRA);
+    // Quien lo deja a medias no espera al reloj: el resto va solo, como en las reglas.
+    if (base || g.llega || Math.hypot(g.vx, g.vy) > 0.01) quieto = t;
+    else if (t - quieto > ABANDONO) while (!g.fin) { jugada.push(SIN_DEDO, SIN_DEDO); seguir(condiciones, g, SIN_DEDO, SIN_DEDO); }
     const pisa = baches.some(b => Math.hypot(b.x - g.x, b.y - g.y) < BACHE * 0.8);
     if (pisa && !enBache) suena.bache(Math.hypot(g.vx, g.vy));
     if (zancada > 0.2 || (g.fuera && !enHierba)) { zancada = 0; suena.paso(Math.hypot(g.vx, g.vy), g.fuera); }
@@ -201,27 +184,19 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       const b = a + (Math.random() - 0.5) * 1.3, v = 0.15 + Math.random() * 0.35;
       gotas.push({ x: g.x + Math.cos(b) * RADIO * 1.12, y: g.y + Math.sin(b) * RADIO * 1.12, vx: g.vx * 0.7 + Math.cos(b) * v, vy: g.vy * 0.7 + Math.sin(b) * v, t: 0.1 + Math.random() * 0.12, r: 0.004 + 0.012 * Math.random() ** 2 });
     }
-    if (!grito && 1 - g.agua > 0.025) {
-      grito = g.t;
-      globo.textContent = elegir(GRITOS);
-      globo.style.left = `${limitar(X(g.x) + m * 0.1, 8, w - 142)}px`;
-      globo.style.top = `${Y(g.y) - m * 0.13}px`;
-      globo.classList.add('ver');
-    }
   }
 
   function mover(dt: number): void {
     t += dt;
     if (estado === 'corre') andar();
-    else if (estado === 'golpe' && t > 4) siguiente();
+    else if (estado === 'golpe' && t > (g.llega ? 1.2 : 1.6)) siguiente();
     if (signal.aborted) return;
-    if (grito && g.t > grito + 1.3 || estado === 'golpe') globo.classList.remove('ver');
     for (const q of gotas) {
       q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt;
       if (q.t <= 0) for (let i = 0; i < 3; i++) manchas.push({ x: q.x + (Math.random() - 0.5) * 0.018 * i, y: q.y + (Math.random() - 0.5) * 0.018 * i, r: q.r * (1.25 - i * 0.35) });
     }
     gotas = gotas.filter(q => q.t > 0);
-    ficha = estado === 'golpe' ? Math.min(1, ficha + dt * 4) : Math.max(0, ficha - dt * 6);
+    marcas += ((estado === 'golpe' ? 1 : 0.55) - marcas) * Math.min(1, dt * 6);
     oleaje.poner(estado === 'corre' ? Math.hypot(g.sube.x, g.sube.y) : 0);
   }
 
@@ -267,10 +242,23 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   }
 
   function pintarManchas(): void {
-    c.fillStyle = 'rgb(116 70 18 / .48)';
-    c.beginPath();
-    for (const q of manchas) { c.moveTo(X(q.x) + q.r * m, Y(q.y)); c.arc(X(q.x), Y(q.y), q.r * m, 0, 7); }
-    c.fill();
+    for (const [cuales, tinte] of [[viejas, 'rgb(116 70 18 / .16)'], [manchas, 'rgb(116 70 18 / .48)']] as const) {
+      c.fillStyle = tinte;
+      c.beginPath();
+      for (const q of cuales) { c.moveTo(X(q.x) + q.r * m, Y(q.y)); c.arc(X(q.x), Y(q.y), q.r * m, 0, 7); }
+      c.fill();
+    }
+  }
+
+  /** Un aro donde se fue más, que sigue ahí en la carrera siguiente; y el de la losa, que se cierra mientras se posa. */
+  function pintarAros(): void {
+    c.lineCap = 'round';
+    c.globalAlpha = marcas; c.lineWidth = 3.5; c.strokeStyle = CORAL;
+    for (const q of peores) { c.beginPath(); c.arc(X(q.x), Y(q.y), q.r * m, 0, 7); c.stroke(); }
+    c.globalAlpha = 1;
+    if (!g.llega) return;
+    c.lineWidth = 6; c.strokeStyle = '#fff6e0';
+    c.beginPath(); c.arc(X(meta.x), Y(meta.y), LOSA * 1.12 * m, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * limitar((g.t - g.llega) / REPOSO)); c.stroke();
   }
 
   /** Las gotas, con su cola: primero el filo de todas y encima el color, para que las que se tocan hagan un solo chorro. */
@@ -317,39 +305,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     c.restore();
   }
 
-  /** Dónde se ha ido más, y la altura de la ola a lo largo de la carrera, con el borde en medio. */
-  function pintarFicha(): void {
-    const peores = [...g.derrames].filter(d => d.parte > 0.005).sort((a, b) => b.parte - a.parte).slice(0, 3);
-    // Si debajo del sendero no cabe la gráfica, va solo la frase: el sendero y sus marcas no se tapan.
-    const ancho = Math.min(330, w - 20), cabe = h - y0 > 118, alto = cabe ? 118 : 52, techo = h - alto - Math.max(12, h - punteria.offsetTop - punteria.offsetHeight);
-    c.globalAlpha = ficha;
-    c.textAlign = 'center'; c.lineJoin = 'round';
-    peores.forEach((d, i) => {
-      const x = limitar(X(d.x), 24, w - 24), y = Y(d.y);
-      c.beginPath(); c.arc(x, y, i ? 9 : 14, 0, 7); c.lineWidth = i ? 2 : 3; c.strokeStyle = CORAL; c.stroke();
-      c.font = `800 ${i ? 12 : 15}px ${familia}`; c.lineWidth = 4; c.strokeStyle = '#fffaf0'; c.fillStyle = '#a8412c';
-      const texto = `−${coma(d.parte * 100, 0)} %`, bajo = i ? 24 : 31, ty = y + (y + bajo < techo - 4 ? bajo : 11 - bajo);
-      c.strokeText(texto, x, ty); c.fillText(texto, x, ty);
-    });
-    c.save();
-    c.translate((w - ancho) / 2, techo);
-    papel(c, ancho, alto);
-    c.font = letra;
-    aviso.forEach((frase, i) => { c.fillStyle = i ? '#a8412c' : TINTA; c.fillText(frase, ancho / 2, 21 + i * 17, ancho - 20); });
-    if (cabe) pintarCurva(ancho, alto);
-    c.restore();
-    c.globalAlpha = 1;
-  }
-
-  function pintarCurva(ancho: number, alto: number): void {
-    const x0 = 16, x1 = ancho - 16, borde = 68, pie = alto - 16, k = (x1 - x0) / Math.max(1, curva.length - 1), tapa = (n: number) => pie - Math.min(1.75, n) * (pie - borde);
-    const trazo = () => { c.beginPath(); c.moveTo(x0, pie); curva.forEach((n, i) => c.lineTo(x0 + i * k, tapa(n))); c.lineTo(x1, pie); c.closePath(); };
-    trazo(); c.fillStyle = '#e6b247'; c.fill();
-    c.save(); c.beginPath(); c.rect(x0, 40, x1 - x0, borde - 40); c.clip(); trazo(); c.fillStyle = CORAL; c.fill(); c.restore();
-    c.lineWidth = 1.5; c.strokeStyle = TINTA; c.beginPath(); c.moveTo(x0, borde); c.lineTo(x1, borde); c.stroke();
-    c.font = `600 10px ${familia}`; c.textAlign = 'right'; c.fillStyle = TINTA; c.fillText('borde', x1, borde - 4);
-  }
-
   function pintar(): void {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(suelo, 0, 0);
@@ -357,14 +312,15 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     pintarManchas();
     pintarGotas();
     pintarOrinal();
-    if (ficha > 0 && estado === 'golpe') pintarFicha();
+    pintarAros();
+    marco.barra(estado === 'corre' ? 1 - (g.llega || g.t) / LIMITE : null);
+    marco.guiar(estado === 'lista' ? guia() : null, !tiro);
+  }
 
-    columna.classList.toggle('mandos', estado !== 'golpe');
-    columna.classList.toggle('ensena', tiro === 0 && estado === 'lista');
-    poner(verAgua.valor, `${coma(g.agua * 100, 0)} %`);
-    poner(verTiempo.valor, `${coma(g.llega || g.t, 1)} s`);
-    poner(ayuda, 'Arrastra: el orinal va detrás del dedo');
-    if (estado === 'golpe') { premio.style.left = '50%'; premio.style.top = `${h * 0.5}px`; }
+  /** La mano sale del orinal y sigue el primer trecho del sendero. */
+  function guia(): Guia {
+    const de = eje[0]!, a = eje[Math.min(eje.length - 1, 32)]!;
+    return { de: [X(de.x), Y(de.y)], a: [X(a.x), Y(a.y)], frase: 'Llévalo hasta la losa' };
   }
 
   const mide = new ResizeObserver(medir);
@@ -375,7 +331,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     raiz.remove();
   }
 
-  tablero.rotular(0, 0);
+  marco.rotular(0, 0);
   medir();
   mide.observe(caja);
   cargar();
