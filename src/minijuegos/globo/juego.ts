@@ -19,7 +19,7 @@ export const globoJuego: Minijuego = {
   frase: 'Cinco aros y a la paca.',
   instrucciones: [
     'Mantén el dedo para flotar y arrastra hacia donde quieras ir.',
-    'Pasa por los aros y pósalo en la paca.',
+    'Pasa por los aros y suéltalo sobre la paca.',
     'Una de prueba y tres buenas. Vale la mejor.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,
