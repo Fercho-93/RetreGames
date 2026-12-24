@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  FRASES_QUE_CUENTAN, FRECUENCIAS, NOTAS_POR_FRASE, PULSO, PUNTOS_MAXIMOS, PUNTOS_POR_NOTA, REBOTE, RITMOS, anotar, compasDe, crearPrograma, desliz, laminaDe, puntuar, repasar, type Frase, type Jugada,
+  FRASES_QUE_CUENTAN, FRECUENCIAS, NOTAS_POR_FRASE, PULSO, PUNTOS_MAXIMOS, PUNTOS_POR_NOTA, REBOTE, RITMOS, anotar, compasDe, crearPrograma, laminaDe, puntuar, repasar, type Frase, type Jugada,
 } from '../src/minijuegos/xilofono/reglas.ts';
 
 const PROGRAMAS = Array.from({ length: 400 }, (_, s) => crearPrograma(s)), FRASES = PROGRAMAS.flat();
@@ -107,12 +107,6 @@ test('tocarlas todas iguales no es llevar el compás', () => {
   for (const f of RITMADAS) if (new Set(f.figuras.slice(0, -1)).size > 1) assert.ok(compasDe(f, f.figuras.slice(0, -1).map(() => 400)) < 0.8, `${f.figuras}`);
   assert.equal(compasDe(RITMADAS[0]!, [300]), 0);
   assert.ok(Number.isFinite(compasDe(RITMADAS[0]!, [0, 0])));
-});
-
-test('dice qué nota corregir y si le falta o le sobra', () => {
-  const f = RITMADAS.at(-1)!, bien = f.figuras.slice(0, -1).map(x => x * 400), con = (i: number, k: number) => desliz(f, bien.map((ms, j) => j === i ? ms * k : ms));
-  assert.deepEqual(con(5, 0.6), { sitio: 5, corta: true });
-  assert.deepEqual(con(3, 1.5), { sitio: 3, corta: false });
 });
 
 test('una jugada trucada no pasa de los límites', () => {

@@ -3,9 +3,7 @@ import { crearAzar } from '../../nucleo/azar.ts';
 // Reglas puras: qué frases tocan y cuánto vale lo tocado. Cada frase es nueva y tiene una nota más que la anterior: solo se toca la que
 // acaba de sonar. Cada nota recordada vale veinte puntos y llevar el compás, hasta dos más por nota: en una frase, recordar una más siempre gana al compás.
 
-/** Las ocho láminas, de grave a aguda. */
-export const NOTAS = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'Do'];
-/** De Do5 a Do6, en hercios y afinación temperada: lo que mejor se oye en el altavoz de un móvil. */
+/** Las ocho láminas, de grave a aguda: de Do5 a Do6, en hercios y afinación temperada: lo que mejor se oye en el altavoz de un móvil. */
 export const FRECUENCIAS = [0, 2, 4, 5, 7, 9, 11, 12].map(semitono => 440 * 2 ** ((3 + semitono) / 12));
 /** Las notas de cada frase: la de prueba y las que cuentan, que se suman. */
 export const NOTAS_POR_FRASE = [3, 3, 4, 5, 6, 7, 8, 9, 10], FRASES_QUE_CUENTAN = NOTAS_POR_FRASE.length - 1;
@@ -97,12 +95,6 @@ export function compasDe(f: Frase, ratos: number[]): number {
   const figuras = f.figuras.slice(0, ratos.length), pesos = figuras.map(a => figuras.filter(b => b === a).length ** -0.5);
   return desvios(f, ratos).reduce((s, d, i) => s + pesos[i]! / (1 + (d / 3) ** 2), 0) / pesos.reduce((a, b) => a + b);
 }
-/** La nota que más se ha ido del compás y hacia dónde: lo que hay que corregir. */
-export function desliz(f: Frase, ratos: number[]): { sitio: number; corta: boolean } {
-  const ds = desvios(f, ratos), sitio = ds.reduce((peor, d, i) => Math.abs(d) > Math.abs(ds[peor]!) ? i : peor, 0);
-  return { sitio, corta: ds[sitio]! < 0 };
-}
-
 export interface Repaso {
   /** Notas seguidas bien tocadas, los ratos entre ellas, compás de 0 a 1 y puntos. */
   notas: number; ratos: number[]; compas: number; puntos: number;

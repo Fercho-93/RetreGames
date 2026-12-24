@@ -1,13 +1,2 @@
 /* Lo común a todas las partidas está en nucleo/escena.css. */
 .xilofono canvas { cursor: pointer; }
-/* Aquí no hay números que mirar mientras se toca: ese papel solo marca hasta dónde baja el xilófono. */
-.xilofono .punteria { visibility: hidden; }
-.xilofono .pista, .xilofono .ensena .dedo { display: none; }
-.xilofono .premio { left: 50%; }
-/* Son nueve: más estrechas, para que quepan en un móvil pequeño. */
-.xilofono .cuenta { gap: 3px; }
-.xilofono .casilla { width: 27px; font-size: 12px; }
-.xilofono .globo { left: 50%; max-width: none; white-space: nowrap; transform: translate(-50%, -100%) scale(0); transform-origin: 50% 100%; }
-.xilofono .globo.ver { transform: translate(-50%, -100%); }
-/* Con el móvil tumbado no hay sitio para la ficha y lo de arriba. */
-.xilofono.justo :is(.datos, .premio) { visibility: hidden; }
