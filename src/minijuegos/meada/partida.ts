@@ -1,21 +1,21 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
-import {
-  CORAL, TINTA, animar, arrastrar, calma, coma, crear, laminas, limitar, mezclar, montarEscena, montarTablero, papel, poner,
-} from '../../nucleo/escena.ts';
+import { CORAL, animar, arrastrar, calma, laminas, limitar, mezclar, montarMarco, type Guia } from '../../nucleo/escena.ts';
 import { crearAzar } from '../../nucleo/azar.ts';
 import urlPaisaje from './arte/paisaje.webp';
 import './estilo.css';
 import {
-  ALTURA, APURO, GIRO, HONDO, MARCO, NIEVE, PASO, PERDONA, TIRADAS, VEJIGA,
+  ALTURA, GIRO, HONDO, MARCO, NIEVE, PASO, TIRADAS, TRAZO, VEJIGA,
   acabada, caeria, crearCondiciones, distancias, fundir, mear, valorar, vientoEn,
   type Dibujo, type Gota, type Jugada,
 } from './reglas.ts';
 import { crearChorro, sonar } from './sonidos.ts';
 
-// Un pulgar gira el chorro y el otro aprieta: apretar lo abre y soltarlo lo corta. El chorro que se ve son las mismas gotas que funden y que cuentan.
+// Un dedo sobre la nieve: tocar abre el chorro, arrastrar lo lleva y soltar lo corta. El chorro que se ve son las mismas gotas que funden y que cuentan.
 
-/** Grados y parte del recorrido por punto de dedo. */
-const GRADOS = 0.27, APRIETE = 1 / 150;
+/** En puntos: hasta dónde un toque coge el aro tal como está, y lo que queda por encima del dedo si se toca más lejos. */
+const CERCA = 90, ENCIMA = 70;
+/** Segundos sin dedo para darla por acabada; con la vejiga casi sin tocar, lo que se aguante. */
+const DEJA = 2, APENAS = 0.85;
 /** La nieve se mira desde muy arriba, a 75 grados: lo que encoge lo que se aleja y lo que sube lo que está en alto. */
 const LEJOS = 0.966, ALTO = 0.259;
 /** El surco que se ve, más fino que el que cuenta: centímetros que abarca y casillas por centímetro. */
@@ -26,25 +26,20 @@ const GRANO = (() => {
   for (const paso of [1, NX, 1, NX]) suave(paso);
   return n.map(v => limitar(0.5 + (v - 0.5) * 3));
 })();
-const FRASES: [number, string][] = [[90, 'Para enmarcar'], [75, 'Digno de museo'], [55, 'Se reconoce y todo'], [35, 'Arte abstracto'], [15, 'Con mucha imaginación'], [0, 'Pobre nieve']];
-
-const EXPO: [number, string][] = [[240, 'Esto va al Prado'], [160, 'Tríptico sobre nieve'], [80, 'Obra de juventud'], [0, 'Expresionismo abstracto']];
-
-type Estado = 'lista' | 'echa' | 'golpe' | 'cambia' | 'muestra';
+type Estado = 'lista' | 'echa' | 'golpe' | 'cambia';
 type XY = readonly [number, number];
 interface Mota { x: number; y: number; vx: number; vy: number; t: number; dura: number; r: number }
-interface Obra { d: Dibujo; hondo: Float32Array; lamina: HTMLCanvasElement; c: CanvasRenderingContext2D; falta: XY[][]; gana: number }
+interface Obra { d: Dibujo; hondo: Float32Array; lamina: HTMLCanvasElement; c: CanvasRenderingContext2D; falta: XY[][] }
 
 let campo: HTMLImageElement;
 export async function montar(): Promise<void> {
-  await montarEscena();
   campo = (await laminas(urlPaisaje))[0]!;
 }
 
 function empezarObra(d: Dibujo): Obra {
   const lamina = document.createElement('canvas');
   lamina.width = NX; lamina.height = NY;
-  return { d, hondo: new Float32Array(NX * NY), lamina, c: lamina.getContext('2d')!, falta: [], gana: 0 };
+  return { d, hondo: new Float32Array(NX * NY), lamina, c: lamina.getContext('2d')!, falta: [] };
 }
 /** Pinta un trozo del surco: amarillo según lo hondo, con la luz del amanecer, que entra de lado, y el labio en sombra. */
 function sombrear({ hondo, c }: Obra, i0: number, j0: number, i1: number, j1: number): void {
@@ -70,15 +65,10 @@ function sombrear({ hondo, c }: Obra, i0: number, j0: number, i1: number, j1: nu
 
 export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   const condiciones = crearCondiciones(op.semilla), jugadas: Jugada[] = [], chorro = crearChorro();
-  const tablero = montarTablero(caja, 'meada', urlPaisaje, op, TIRADAS, ['', ''], true);
-  const { raiz, columna, datos, premio, ayuda, letra } = tablero, lienzo = document.createElement('canvas');
+  const marco = montarMarco(caja, 'meada', urlPaisaje, op, TIRADAS, { suma: true });
+  const { raiz, columna } = marco, lienzo = document.createElement('canvas');
   columna.prepend(lienzo);
   const c = lienzo.getContext('2d', { alpha: false })!;
-  crear('', datos, 'span').textContent = 'Viento';
-  const veleta = crear('veleta', datos, 'span'), soplo = crear('soplo', datos, 'span'), vejiga = crear('vejiga', datos, 'span'), lleno = crear('', vejiga, 'i'), mililitros = crear('', vejiga, 'b');
-  const mandoGira = tablero.mando('dirige', 'Dirige'), mandoAprieta = tablero.mando('aprieta', 'Aprieta');
-  const ya = crear('ya retal', columna, 'button'), aguante = crear('', ya, 'small');
-  ya.prepend('¡Ya está!');
   const aura = document.createElement('canvas'), brocha = aura.getContext('2d')!, difumina = brocha.createRadialGradient(32, 32, 0, 32, 32, 32);
   aura.width = aura.height = 64;
   for (const [en, a] of [[0, 0.5], [0.5, 0.22], [1, 0]] as const) difumina.addColorStop(en, `rgb(255 253 250 / ${a})`);
@@ -88,108 +78,81 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   let w = 1, h = 1, ppp = 1, S = 1, medio = 0;
   function medir(): void {
-    const mide = tablero.medir();
+    const mide = marco.medir();
     if (!mide) return;
     ({ w, h } = mide);
     ppp = Math.min(3, devicePixelRatio || 1);
     lienzo.width = Math.round(w * ppp);
     lienzo.height = Math.round(h * ppp);
-    // El chorro entra justo por el borde de abajo, y el dibujo cabe entero bajo el marcador.
-    S = Math.min(w / 1.02, (h - (op.marca ? 186 : 160)) / 1.65);
-    medio = h + 6 - S * (MARCO.y * LEJOS - ALTURA * ALTO);
+    // El dibujo, donde llega el pulgar, y el chorro entrando siempre por el borde de abajo.
+    S = Math.min(w / 1.02, (mide.pie - mide.techo - 75) / 1.15);
+    medio = Math.max(h + 6 - S * (MARCO.y * LEJOS - ALTURA * ALTO), mezclar(mide.techo, mide.pie, 0.52));
   }
-  const X = (x: number) => w / 2 + x * S, Y = (y: number, z = 0) => medio - ((y - MARCO.y) * LEJOS + z * ALTO) * S;
+  const X = (x: number) => w / 2 + x * S, Y = (y: number, z = 0) => medio - ((y - MARCO.y) * LEJOS + z * ALTO) * S, lejosDe = (py: number) => MARCO.y + (medio - py) / S / LEJOS;
 
   // ---- Estado de la partida ----
 
   let estado: Estado = 'lista', t = 0, reloj = 0, tiro = 0, puntos = 0, resto = 0;
   let mano = mear(condiciones, 0), obra = empezarObra(condiciones.dibujos[0]!);
-  const obras: Obra[] = [];
-  /** Lo que piden los dedos, y el giro ya suavizado. */
+  let vieja: Obra | null = null;
+  /** Lo que pide el dedo, y el giro ya suavizado. `cerrado`: segundos que lleva cortado. */
   let giro = 0, mira = 0, aprieta = 0.5, abre = false, cerrado = 0;
-  let ficha = 0, avisos: string[] = [], motas: Mota[] = [], vahos: Mota[] = [], caidas: { x: number; y: number; queda: number }[] = [], cuantas = 0;
+  let motas: Mota[] = [], vahos: Mota[] = [], cuantas = 0;
   /** Lo que ha cambiado del surco y falta por pintar. */
   let sucio = [1e9, 1e9, -1, -1];
-  const polvo = Array.from({ length: calma ? 6 : 22 }, () => ({ x: Math.random(), y: 0.22 + Math.random() * 0.78, lejos: 0.5 + Math.random(), fase: Math.random() * 7 }));
+  const polvo = Array.from({ length: calma ? 8 : 20 }, () => ({ x: Math.random(), y: 0.24 + Math.random() * 0.76, lejos: 0.5 + Math.random(), fase: Math.random() * 7 }));
 
   const aire = () => vientoEn(condiciones, obra.d, mano.m.suelta ? mano.m.i * PASO : reloj);
   function pasar(a: Estado): void { estado = a; t = 0; }
-  /** Pone los mandos para que caiga ahí, sin viento. */
-  function apuntarA(x: number, y: number): void {
+  /** Pone el chorro para que caiga ahí, sin viento y con eso en la vejiga. */
+  function apuntarA(x: number, y: number, queda = VEJIGA): void {
     giro = limitar(Math.atan2(x, y) * 180 / Math.PI, -GIRO, GIRO);
     const r = Math.hypot(x, y);
     let a = 0, b = 1;
-    for (let i = 0; i < 12; i++) { const k = (a + b) / 2; if (caeria(0, k, mano.m.queda).y < r) a = k; else b = k; }
+    for (let i = 0; i < 12; i++) { const k = (a + b) / 2; if (caeria(0, k, queda).y < r) a = k; else b = k; }
     aprieta = (a + b) / 2;
   }
+  /** De entrada mira a lo más cercano del dibujo. */
+  const primero = () => obra.d.trazo.reduce((m, [, y], i, l) => y < l[m]![1] ? i : m, 0);
 
   function cargar(): void {
     mano = mear(condiciones, tiro);
     obra = empezarObra(condiciones.dibujos[tiro]!);
-    caidas = [];
     abre = false;
-    // De entrada mira a lo más cercano del dibujo.
-    const [x, y] = obra.d.trazo.reduce((a, b) => b[1] < a[1] ? b : a);
+    cerrado = 0;
+    const [x, y] = obra.d.trazo[primero()]!;
     apuntarA(x, y);
     mira = giro;
-    premio.classList.remove('ver');
-    tablero.rotular(tiro, puntos);
+    marco.premiar('');
+    marco.rotular(tiro, puntos);
   }
 
   function siguiente(): void {
-    if (estado === 'muestra') {
+    if (tiro === TIRADAS) {
       cerrar();
       op.alTerminar({ puntos, jugadas });
-    } else if (tiro === TIRADAS) {
-      pasar('muestra');
-      ficha = 0;
-      avisos = [EXPO.find(([n]) => puntos >= n)![1], 'Se expone hasta que apriete el sol'];
-      premio.classList.remove('ver');
-      sonar.muestra(puntos);
-    } else {
-      obras.push(obra);
-      tiro++;
-      cargar();
-      pasar('cambia');
-      sonar.cambia();
+      return;
     }
+    vieja = obra;
+    tiro++;
+    cargar();
+    pasar('cambia');
+    sonar.cambia();
   }
 
-  /** Qué se ha hecho, y lo que más ha costado con el número que hay que corregir. Marca lo que ha quedado sin pintar. */
-  function explicar(): string[] {
-    const { m } = mano, { trazo } = obra.d, { cubre, fuera, puntos: gana } = valorar(m.nieve, distancias(obra.d));
-    const falta: { x: number; y: number }[] = [];
+  /** Lo que ha quedado sin pintar, por tramos. */
+  function faltas(): XY[][] {
+    const { nieve } = mano.m, { trazo } = obra.d, falta: XY[][] = [];
     let tramo: XY[] = [];
     for (let i = 1; i < trazo.length; i++) {
       const [ax, ay] = trazo[i - 1]!, [bx, by] = trazo[i]!, n = Math.ceil(Math.hypot(bx - ax, by - ay) * 100);
       for (let k = 0; k < n; k++) {
         const x = mezclar(ax, bx, k / n), y = mezclar(ay, by, k / n);
-        if (m.nieve[Math.floor(y * 100 - NIEVE.y) * NIEVE.ancho + Math.floor(x * 100 - NIEVE.x)]! < HONDO / 2) { falta.push({ x, y }); tramo.push([x, y]); }
-        else if (tramo.length) { obra.falta.push(tramo); tramo = []; }
+        if (nieve[Math.floor(y * 100 - NIEVE.y) * NIEVE.ancho + Math.floor(x * 100 - NIEVE.x)]! < HONDO / 2) tramo.push([x, y]);
+        else if (tramo.length) { falta.push(tramo); tramo = []; }
       }
     }
-    if (tramo.length) obra.falta.push(tramo);
-    // Hacia dónde se iba lo que ha caído fuera, y cuánto fue de las últimas gotas.
-    let dx = 0, dy = 0, idas = 0, gotas = 0;
-    for (const g of caidas) {
-      let cerca = 1e9, ex = 0, ey = 0;
-      for (const [x, y] of trazo) { const d = Math.hypot(g.x - x, g.y - y); if (d < cerca) { cerca = d; ex = g.x - x; ey = g.y - y; } }
-      if (cerca < PERDONA / 100 + 0.01) continue;
-      idas++; dx += ex; dy += ey;
-      if (g.queda < APURO) gotas++;
-    }
-    const pc = (n: number) => `${Math.round(100 * n)} %`, sin = 1 - cubre, media = (k: 'x' | 'y') => falta.reduce((s, p) => s + p[k], 0) / (falta.length || 1);
-    const donde = Math.abs(media('x') - MARCO.x) > Math.abs(media('y') - MARCO.y) ? media('x') < MARCO.x ? 'por la izda.' : 'por la dcha.' : media('y') < MARCO.y ? 'por abajo' : 'por arriba';
-    const frase = FRASES.find(([n]) => gana >= n)![1], dicho = `Pintado ${pc(cubre)} · fuera ${pc(fuera)}`;
-    if (gana >= 90) return [frase, dicho, 'Ni con pincel'];
-    if (fuera > sin) {
-      dx *= 100 / (idas || 1); dy *= 100 / (idas || 1);
-      if (gotas > idas * 0.45) return [frase, dicho, 'Corta antes de que se acorte el chorro'];
-      if (Math.hypot(dx, dy) < 2) return [frase, dicho, 'Se te fue a los dos lados: mira dónde cae'];
-      return [frase, dicho, Math.abs(dx) > Math.abs(dy) ? `Se iba ${Math.round(Math.abs(dx))} cm a la ${dx > 0 ? 'dcha.: gira antes' : 'izda.: gira antes'}` : `Se iba ${Math.round(Math.abs(dy))} cm ${dy > 0 ? 'largo: aprieta menos' : 'corto: aprieta más'}`];
-    }
-    if (m.queda < 8) return [frase, dicho, `Te quedaste seco: faltó ${donde}. Más ligero`];
-    return [frase, dicho, `Faltó ${donde} y te sobraban ${Math.round(m.queda)} ml`];
+    return tramo.length ? [...falta, tramo] : falta;
   }
 
   function parar(): void {
@@ -200,47 +163,36 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
       op.alAvanzar({ puntos, jugadas: [...jugadas] });
     }
     abre = false;
-    avisos = explicar();
-    obra.gana = gana;
-    tablero.apuntar(tiro, gana);
-    tablero.rotular(tiro, puntos);
-    premio.textContent = `+${gana}`;
-    premio.classList.toggle('oro', gana >= 75);
-    if (gana) premio.classList.add('ver');
+    obra.falta = faltas();
+    marco.apuntar(tiro, gana);
+    marco.rotular(tiro, puntos);
+    if (gana) marco.premiar(`+${gana}`, w / 2, Math.min(Y(0.98), h - 96), gana >= 75);
     sonar.resultado(gana);
     pasar('golpe');
   }
 
-  // ---- Dedos ----
+  // ---- Dedo ----
 
   const escuchar = new AbortController(), { signal } = escuchar;
   const seMueve = () => estado === 'lista' || estado === 'echa';
-  const gira = (grados: number) => { giro = limitar(giro + grados, -GIRO, GIRO); };
-  /** Un toque tras la obra pasa ya a la siguiente. */
-  const puede = (alTocar: boolean) => {
-    if (alTocar && t > 0.6 && (estado === 'golpe' || estado === 'muestra')) { siguiente(); return false; }
-    return true;
-  };
-  let ax = 0, ay = 0;
-  // Por la nieve: con el chorro abierto solo gira, como el mando; cerrado, lleva el aro.
-  arrastrar(lienzo, signal, puede, {
-    empezar: () => { ax = ay = 0; },
-    llevar: (dx, dy) => {
-      if (seMueve()) {
-        if (mano.m.cortada) { const g = caeria(giro, aprieta, mano.m.queda); apuntarA(g.x + (dx - ax) / S, Math.max(0.5, g.y - (dy - ay) / S / LEJOS)); }
-        else gira((dx - ax) * GRADOS);
-      }
-      ax = dx; ay = dy;
+  let base: XY = [0, 0], gastado = false;
+  // La última se salta con el clic, ya sin dedo: si no, ese clic caería en los botones del resultado.
+  lienzo.addEventListener('click', () => { if (gastado && estado === 'golpe' && t > 0.35 && tiro === TIRADAS) siguiente(); }, { signal });
+  arrastrar(lienzo, signal, alTocar => {
+    // El toque que pasa la obra no abre además el chorro de la siguiente.
+    if (alTocar) { gastado = estado === 'golpe'; if (gastado && t > 0.35 && tiro < TIRADAS) siguiente(); }
+    return !signal.aborted && !gastado && seMueve();
+  }, {
+    empezar: (x, y) => {
+      const { queda } = mano.m, g = caeria(giro, aprieta, queda);
+      if (Math.hypot(x - X(g.x), y - Y(g.y)) > CERCA) { apuntarA((x - w / 2) / S, lejosDe(y - ENCIMA), queda); mira = giro; }
+      const p = caeria(giro, aprieta, VEJIGA);
+      base = [p.x, p.y];
+      abre = true;
     },
-  });
-  let bx = 0, by = 0;
-  arrastrar(mandoGira.zona, signal, puede, { empezar: () => { bx = 0; }, llevar: dx => { if (seMueve()) gira((dx - bx) * GRADOS); bx = dx; } });
-  arrastrar(mandoAprieta.zona, signal, puede, {
-    empezar: () => { by = 0; abre = seMueve(); },
-    llevar: (_, dy) => { if (abre) aprieta = limitar(aprieta - (dy - by) * APRIETE); by = dy; },
+    llevar: (dx, dy) => { if (abre) apuntarA(base[0] + dx / S, Math.max(0.5, base[1] - dy / S / LEJOS)); },
     acabar: () => { abre = false; },
   });
-  ya.addEventListener('click', () => mano.dejar(), { signal });
 
   // ---- Avance ----
 
@@ -250,7 +202,6 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     fundir(obra.hondo, x, y, g.ml, s, 1 / FINO, CAMPO);
     sucio = [Math.min(sucio[0]!, i - r), Math.min(sucio[1]!, j - r), Math.max(sucio[2]!, i + r), Math.max(sucio[3]!, j + r)];
     cuantas++;
-    if (cuantas % 4 === 0) caidas.push({ x: g.x, y: g.y, queda: mano.m.queda });
     if (cuantas % (calma ? 12 : 4) === 0) {
       const a = Math.random() * 6.3, v = 18 + 34 * Math.random();
       motas.push({ x: X(g.x), y: Y(g.y), vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - 48, t: 0, dura: 0.2 + Math.random() * 0.12, r: 0.8 + Math.random() * 1.1 });
@@ -262,6 +213,8 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     mira += (giro - mira) * (1 - Math.exp(-PASO / 0.025));
     const { m } = mano;
     mano.andar(mira, aprieta, abre && !m.vacia, alCaer);
+    cerrado = m.suelta && !abre && !m.vacia ? cerrado + PASO : 0;
+    if (cerrado > DEJA && m.queda < VEJIGA * APENAS) mano.dejar();
     if (estado === 'lista' && m.suelta) pasar('echa');
     if (acabada(m)) parar();
   }
@@ -269,26 +222,24 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   function mover(dt: number): void {
     t += dt; reloj += dt; resto += dt;
     while (resto >= PASO) { resto -= PASO; if (seMueve()) andar(); }
-    if (estado === 'golpe' && t > 3.6 || estado === 'muestra' && t > 4.5) siguiente();
+    if (estado === 'golpe' && t > 1.7) siguiente();
     if (signal.aborted) return;
-    if (estado === 'cambia' && t > 0.55) pasar('lista');
+    if (estado === 'cambia' && t > 0.4) pasar('lista');
     if (sucio[2]! > 0) {
       const [i0, j0, i1, j1] = sucio.map(Math.round) as [number, number, number, number];
       sombrear(obra, i0, j0, i1 + 1, j1 + 1);
       sucio = [1e9, 1e9, -1, -1];
     }
     const { m } = mano, va = aire();
-    cerrado = estado === 'echa' && !abre && !m.vacia ? cerrado + dt : 0;
     for (const o of motas) { o.t += dt; o.vy += 420 * dt; o.x += o.vx * dt; o.y += o.vy * dt; }
     for (const o of vahos) { o.t += dt; o.x += (o.vx + va * 30) * dt; o.y += o.vy * dt; o.r += 9 * dt; }
     motas = motas.filter(o => o.t < o.dura);
     vahos = vahos.filter(o => o.t < o.dura);
-    ficha = estado === 'golpe' || estado === 'muestra' && t > 0.9 ? Math.min(1, ficha + dt * 5) : Math.max(0, ficha - dt * 6);
     for (const p of polvo) {
       p.fase += dt * 2;
-      p.x = (p.x + va * p.lejos * 0.22 * dt + 1.1) % 1.2 - 0.1;
-      p.y += (0.012 + 0.015 * Math.sin(p.fase)) * p.lejos * dt;
-      if (p.y > 1.02) p.y = 0.2;
+      p.x = (p.x + va * p.lejos * (calma ? 0.2 : 0.55) * dt + 1.3) % 1.2 - 0.1;
+      p.y += (0.03 + 0.02 * Math.sin(p.fase)) * p.lejos * dt;
+      if (p.y > 1.02) p.y = 0.24;
     }
     const cae = seMueve() ? m.cae : null;
     chorro.poner(cae ? cae.ml / PASO / 18 : 0, cae ? obra.hondo[Math.floor((cae.y * 100 - CAMPO.y) * FINO) * NX + Math.floor((cae.x * 100 - CAMPO.x) * FINO)] ?? 0 : 0, m.grifo);
@@ -296,18 +247,15 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   // ---- Dibujo ----
 
-  /** Una obra con el centro del marco en `cx`, `cy` y a esa talla. */
-  function pintarObra(o: Obra, cx: number, cy: number, talla: number, falta: number): void {
-    const s = S * talla, px = (x: number) => cx + (x - MARCO.x) * s, py = (y: number) => cy - (y - MARCO.y) * LEJOS * s;
-    c.drawImage(o.lamina, px(CAMPO.x / 100), py((CAMPO.y + CAMPO.alto) / 100), CAMPO.ancho / 100 * s, CAMPO.alto / 100 * s * LEJOS);
-    const linea = (l: readonly XY[]) => { c.beginPath(); for (const [x, y] of l) c.lineTo(px(x), py(y)); c.stroke(); };
-    const g = Math.max(1.6, 4 * talla);
+  /** Una obra con el centro del marco en `cx`. El dibujo es una huella azulada: lo ya regado la tapa, y lo que falta sigue viéndose. */
+  function pintarObra(o: Obra, cx: number, falta = 0): void {
+    const px = (x: number) => cx + (x - MARCO.x) * S, linea = (l: readonly XY[]) => { c.beginPath(); for (const [x, y] of l) c.lineTo(px(x), Y(y)); c.stroke(); };
+    const g = Math.max(8, 2.2 * TRAZO / 100 * S);
     c.lineCap = c.lineJoin = 'round';
-    c.setLineDash([0.1, g * 2.1]);
-    c.lineWidth = g; c.strokeStyle = 'rgb(255 255 255 / .9)'; c.translate(0.8, 1.2); linea(o.d.trazo); c.translate(-0.8, -1.2);
-    c.strokeStyle = '#5a68b4'; linea(o.d.trazo);
-    c.setLineDash([]);
-    if (falta > 0) { c.globalAlpha = falta; c.strokeStyle = CORAL; c.lineWidth = g * 1.1; for (const l of o.falta) linea(l); c.globalAlpha = 1; }
+    for (const [ancho, tinte] of [[g + 5, 'rgb(255 255 255 / .8)'], [g, '#a3acdf']] as const) { c.lineWidth = ancho; c.strokeStyle = tinte; linea(o.d.trazo); }
+    c.setLineDash([0.1, g]); c.lineWidth = g * 0.42; c.strokeStyle = '#4c59a8'; linea(o.d.trazo); c.setLineDash([]);
+    c.drawImage(o.lamina, px(CAMPO.x / 100), Y((CAMPO.y + CAMPO.alto) / 100), CAMPO.ancho / 100 * S, CAMPO.alto / 100 * S * LEJOS);
+    if (falta > 0) { c.globalAlpha = falta; c.strokeStyle = CORAL; c.lineWidth = g * 0.7; for (const l of o.falta) linea(l); c.globalAlpha = 1; }
   }
 
   /** El chorro, gota a gota: seguido al salir y roto en gotas al final. Debajo, su sombra en la nieve. */
@@ -334,64 +282,39 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     pasada('#fff4bd', g => gordo(g) * 0.34, g => x(g) - gordo(g) * 0.16, y);
   }
 
-  /** Cerrado, dónde caería sin viento. */
+  /** Dónde caería sin viento: con el chorro abierto, fino y al instante. Sin dedo, el de fuera se cierra: al llegar, se acabó. */
   function pintarAro(): void {
-    const g = caeria(giro, aprieta, mano.m.queda), x = X(g.x), y = Y(g.y), r = S * 0.032 + (calma ? 0 : 1.5 * Math.sin(reloj * 5));
-    for (const [ancho, color] of [[6, 'rgb(255 255 255 / .95)'], [2.6, CORAL]] as const) {
+    const { m } = mano, g = caeria(giro, aprieta, m.queda), x = X(g.x), y = Y(g.y), r = S * 0.034 + (calma ? 0 : 1.5 * Math.sin(reloj * 5));
+    const k = cerrado / Math.min(cerrado + m.aguanta, m.queda < VEJIGA * APENAS ? DEJA : 99);
+    for (const [ancho, color] of abre ? [[5, 'rgb(255 255 255 / .7)'], [2, CORAL]] as const : [[7, 'rgb(255 255 255 / .95)'], [3.2, CORAL]] as const) {
       c.strokeStyle = color; c.lineWidth = ancho;
-      c.beginPath(); c.ellipse(x, y, r, r * LEJOS, 0, 0, 7); c.stroke();
+      c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
       c.beginPath(); c.arc(x, y, 0.6, 0, 7); c.stroke();
+      if (cerrado > 0.15) { c.beginPath(); c.arc(x, y, mezclar(S * 0.15, r, k), 0, 7); c.stroke(); }
     }
   }
 
-  function pintarFicha(): void {
-    const ancho = 300, [frase, dicho, pega] = avisos as [string, string, string?], alto = pega ? 92 : 70;
-    c.save();
-    c.translate((w - ancho) / 2, (pega ? Y(MARCO.y - MARCO.alto / 2) + 26 : h - 104) + (1 - ficha) * 14);
-    c.globalAlpha = ficha * 0.97;
-    papel(c, ancho, alto);
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = TINTA; c.font = letra.replace('700 13px', '800 19px'); c.fillText(frase, ancho / 2, 25);
-    c.font = letra; c.fillText(dicho, ancho / 2, 48);
-    if (pega) { c.fillStyle = '#a8412c'; c.fillText(pega, ancho / 2, 68, ancho - 28); }
-    c.restore();
-  }
-
-  /** Las tres obras juntas, cada una con su nombre. */
-  function pintarMuestra(): void {
-    const arriba = Y(MARCO.y + MARCO.alto / 2) - 8, entera = MARCO.alto * LEJOS * S, k = Math.min(0.6, (h - 186 - arriba) / 2 / entera), alto = entera * k, y0 = arriba + alto / 2;
-    [...obras.slice(1), obra].forEach((o, i) => {
-      const x = w * [0.26, 0.74, 0.5][i]!, y = y0 + (i === 2 ? alto + 46 : 0), a = limitar((t - i * 0.22) * 4);
-      if (!a) return;
-      c.save();
-      c.globalAlpha = a;
-      c.beginPath(); c.rect(x - w * 0.25, y - alto * 0.6, w * 0.5, alto * 1.18); c.clip();
-      pintarObra(o, x, y, k, 0);
-      c.restore();
-      c.globalAlpha = a; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-      c.font = letra.replace('700 13px', '800 15px'); c.strokeStyle = 'rgb(255 255 255 / .9)'; c.lineWidth = 5; c.fillStyle = TINTA;
-      const rotulo = `${o.d.nombre}: ${o.gana}`, yr = y + alto / 2 + 20;
-      c.strokeText(rotulo, x, yr); c.fillText(rotulo, x, yr);
-      c.globalAlpha = 1;
-    });
-    pintarFicha();
+  /** La mano, por debajo del aro, que no lo tape, y siguiendo el primer trecho. */
+  function guia(): Guia {
+    const l = obra.d.trazo, i = primero(), g = caeria(giro, aprieta, mano.m.queda), a = l[(i + Math.round(l.length / 7)) % l.length]!, de: [number, number] = [X(g.x), Y(g.y) + 46];
+    return { de, a: mano.m.suelta ? undefined : [X(a[0]), Y(a[1]) + 46], manten: mano.m.suelta, frase: 'Mantén y repasa el dibujo' };
   }
 
   function pintar(): void {
     const e = Math.max(w / 1080, h / 1920);
     c.setTransform(ppp, 0, 0, ppp, 0, 0);
     c.drawImage(campo, (w - 1080 * e) / 2, 0, 1080 * e, 1920 * e);
-    if (estado === 'muestra') pintarMuestra();
-    else {
-      // Al cambiar, un paso al lado, a nieve sin estrenar.
-      const k = estado === 'cambia' ? 1 - (1 - limitar(t / 0.5)) ** 3 : 1, vieja = obras.at(-1);
-      if (k < 1 && vieja) pintarObra(vieja, X(0) - k * w * 1.1, medio, 1, 0);
-      pintarObra(obra, X(0) + (1 - k) * w * 1.1, medio, 1, estado === 'golpe' ? limitar(t * 3 - 0.6) * 0.9 : 0);
-    }
+    // Al cambiar, un paso al lado, a nieve sin estrenar.
+    const k = estado === 'cambia' ? 1 - (1 - limitar(t / 0.4)) ** 3 : 1;
+    if (k < 1 && vieja) pintarObra(vieja, X(0) - k * w * 1.1);
+    pintarObra(obra, X(0) + (1 - k) * w * 1.1, estado === 'golpe' ? limitar(t * 4 - 0.4) : 0);
+    // El viento son los copos: adónde van y a qué prisa.
+    const va = aire();
+    c.lineCap = 'round';
     for (const p of polvo) {
-      const x = p.x * w, y = p.y * h, cola = aire() * p.lejos * 9;
-      c.strokeStyle = `rgb(255 255 255 / ${0.35 + 0.35 * Math.sin(p.fase) ** 2})`; c.lineWidth = 1.5 * p.lejos + 0.6; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(x, y); c.lineTo(x - cola, y - 1.5); c.stroke();
+      const x = p.x * w, y = p.y * h, r = 1.5 * p.lejos + 1.1;
+      c.strokeStyle = 'rgb(112 122 200 / .3)'; c.lineWidth = r; c.beginPath(); c.moveTo(x, y); c.lineTo(x - va * p.lejos * 34, y - 2); c.stroke();
+      for (const [mas, tinte] of [[1, 'rgb(112 122 200 / .55)'], [0, '#fff']] as const) { c.fillStyle = tinte; c.beginPath(); c.arc(x, y, r + mas, 0, 7); c.fill(); }
     }
     if (mano.m.gotas.length) pintarChorro();
     c.fillStyle = '#f7cd45';
@@ -399,27 +322,9 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     for (const v of vahos) { const k = v.t / v.dura; c.globalAlpha = Math.min(1, k * 6) * (1 - k) * 0.8; c.drawImage(aura, v.x - v.r, v.y - v.r, v.r * 2, v.r * 2); }
     c.globalAlpha = 1;
     const { m } = mano;
-    if (seMueve() && !abre && !m.vacia) pintarAro();
-    if (ficha > 0 && estado !== 'muestra') pintarFicha();
-
-    const va = aire();
-    columna.classList.toggle('mandos', seMueve() || estado === 'cambia');
-    columna.classList.toggle('expuesta', estado === 'muestra');
-    columna.classList.toggle('ensena', !tiro && seMueve());
-    columna.classList.toggle('echando', abre);
-    columna.classList.toggle('para', cerrado > 0.12);
-    veleta.classList.toggle('izda', va < 0);
-    veleta.style.opacity = String(limitar(Math.abs(va) * 2, 0.15));
-    poner(soplo, `${coma(Math.abs(va), 1)} m/s`);
-    poner(mililitros, `${Math.ceil(m.queda)} ml`);
-    lleno.style.width = `${m.queda / VEJIGA * 100}%`;
-    vejiga.classList.toggle('apuro', m.queda < APURO);
-    mandoGira.pomo.style.left = `${(giro + GIRO) / GIRO * 50}%`;
-    mandoAprieta.pomo.style.top = `${(1 - aprieta) * 100}%`;
-    mandoAprieta.relleno.style.height = `${aprieta * 100}%`;
-    poner(aguante, `Aguantas ${Math.ceil(m.aguanta)} s`);
-    poner(ayuda, !m.suelta ? 'Mantén «Aprieta» y sale' : !abre ? 'Aprieta otra vez para seguir' : m.queda < APURO ? 'Se acorta: suelta para cortar' : m.queda > 235 ? 'Sube y llega más lejos' : 'Adelántate: tarda en caer');
-    if (estado === 'golpe') { premio.style.left = '50%'; premio.style.top = `${Y(MARCO.y)}px`; }
+    if (seMueve() && !m.vacia) pintarAro();
+    marco.barra(m.suelta && seMueve() ? m.queda / VEJIGA : null);
+    marco.guiar(seMueve() && !m.vacia ? guia() : null, !tiro);
   }
 
   const mide = new ResizeObserver(medir);
@@ -430,6 +335,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     raiz.remove();
   }
 
+  marco.rotular(0, 0);
   medir();
   mide.observe(caja);
   cargar();

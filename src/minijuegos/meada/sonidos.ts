@@ -6,7 +6,6 @@ export const sonar = {
   /** Una racha que se lleva la obra y deja la nieve lisa. */
   cambia: () => ruido('bandpass', 700, 1500, 0.55, 0.12, 0, 0.8, 0.3),
   resultado: (gana: number) => { if (gana >= 75) sonidos.fanfarria(); else if (gana < 20) sonidos.fallo(); },
-  muestra: (puntos: number) => { if (puntos >= 180) sonidos.fanfarria(); },
 };
 
 /** El chorro: siseo en la nieve virgen, y más sordo según ahonda el surco. */

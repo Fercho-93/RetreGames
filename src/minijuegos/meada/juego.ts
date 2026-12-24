@@ -18,8 +18,8 @@ export const meadaJuego: Minijuego = {
   categoria: 'Pulso',
   frase: 'Repasa el dibujo.',
   instrucciones: [
-    'Repasa el dibujo con el dedo. Al soltar, se corta.',
-    'El chorro tarda en caer y la vejiga se acaba.',
+    'Mantén el dedo y repasa el dibujo. Soltar corta.',
+    'El chorro tarda en caer: adelántate.',
     'Uno de prueba y tres que se suman.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,
