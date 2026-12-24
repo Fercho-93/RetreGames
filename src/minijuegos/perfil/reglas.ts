@@ -135,8 +135,6 @@ export interface Fallo {
   aguja: number;
   /** Metros de más (o a la derecha) o de menos (o a la izquierda). */
   metros: number;
-  /** Lo que mide la tuya respecto a la buena. */
-  veces: number;
   /** Dónde está en la buena y dónde en la tuya. */
   era: Punto; es: Punto;
 }
@@ -149,20 +147,20 @@ export function peor({ linea, collados, ...sierra }: Sierra, dibujo: number[]): 
   const suya: number[] = Array(n).fill(-1), fallos: Fallo[] = [], en = (l: number[], x: number) => ({ x, y: l[Math.round(x / PASO)]! });
   for (let i = n, j = m; i || j;) {
     if (i && j && cuesta[i]![j] === cuesta[i - 1]![j - 1]! + par(i - 1, j - 1)) { suya[--i] = --j; continue; }
-    if (i && cuesta[i]![j] === cuesta[i - 1]![j]! + NO) { const a = agujas[--i]!, es = en(dibujo, a.x); fallos.push({ tipo: 'falta', aguja: i + 1, metros: es.y - a.y, veces: 0, era: a, es }); } else {
+    if (i && cuesta[i]![j] === cuesta[i - 1]![j]! + NO) { const a = agujas[--i]!, es = en(dibujo, a.x); fallos.push({ tipo: 'falta', aguja: i + 1, metros: es.y - a.y, era: a, es }); } else {
       const es = mias[--j]!, era = en(linea, es.x);
-      fallos.push({ tipo: 'sobra', aguja: i, metros: es.y - era.y, veces: 0, era, es });
+      fallos.push({ tipo: 'sobra', aguja: i, metros: es.y - era.y, era, es });
     }
   }
   agujas.forEach((era, i) => {
     if (suya[i]! < 0) return;
     const es = mias[suya[i]!]!;
-    fallos.push({ tipo: 'alta', aguja: i + 1, metros: es.y - era.y, veces: es.y / era.y, era, es }, { tipo: 'lado', aguja: i + 1, metros: es.x - era.x, veces: 1, era, es });
+    fallos.push({ tipo: 'alta', aguja: i + 1, metros: es.y - era.y, era, es }, { tipo: 'lado', aguja: i + 1, metros: es.x - era.x, era, es });
     const sigue = suya[i + 1], c = collados[i];
     if (!c || sigue === undefined || sigue < 0) return;
     let k = es.x / PASO;
     for (let q = k; q <= mias[sigue]!.x / PASO; q++) if (dibujo[q]! < dibujo[k]!) k = q;
-    fallos.push({ tipo: 'collado', aguja: i + 1, metros: dibujo[k]! - c.y, veces: dibujo[k]! / c.y, era: c, es: { x: k * PASO, y: dibujo[k]! } });
+    fallos.push({ tipo: 'collado', aguja: i + 1, metros: dibujo[k]! - c.y, era: c, es: { x: k * PASO, y: dibujo[k]! } });
   });
   // Equivocarse en cuántas hay es lo más gordo, salvo que la de más o de menos sea poca cosa.
   const pesa = (f: Fallo) => Math.abs(f.metros) * (f.tipo === 'falta' || f.tipo === 'sobra' ? 1.6 : f.tipo === 'collado' ? 0.8 : 1);
