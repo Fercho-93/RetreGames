@@ -4,8 +4,12 @@ export interface Minijuego {
   /** Sube cuando cambia algo que altera los puntos: los retos abiertos no mezclan versiones. */
   version: number;
   nombre: string;
+  /** Para la portada: cabe debajo de su dibujo. */
+  corto: string;
   categoria: 'Puntería' | 'Pulso' | 'Velocidad' | 'Memoria' | 'Oído' | 'Cálculo' | 'Lógica';
-  resumen: string;
+  /** Lo único que se lee antes de jugar: ocho palabras como mucho. */
+  frase: string;
+  /** Para quien pulsa la «?»: tres líneas cortas. */
   instrucciones: string[];
   puntosMaximos: number;
   /** Carga lo que pese. Hay que esperarla antes de `jugar`; se puede llamar varias veces. */

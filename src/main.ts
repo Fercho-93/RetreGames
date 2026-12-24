@@ -1,4 +1,6 @@
 import './estilos.css';
+import urlCompartir from './arte/compartir.svg';
+import urlSalir from './arte/salir.svg';
 import urlSilencio from './arte/silencio.svg';
 import urlSonido from './arte/sonido.svg';
 import urlTitulo from './arte/titulo.webp';
@@ -10,12 +12,13 @@ import { idNuevo, semillaDe, semillaNueva } from './nucleo/azar.ts';
 import type { Marca, Minijuego } from './nucleo/contrato.ts';
 import { apuntarIntento, intentoHecho } from './nucleo/intentos.ts';
 import {
-  HORAS_DE_RETO, MAX_PERSONAS, aEnlace, clasificar, desdeEnlace, diaDeHoy, epoca, juntarMarcas, limpiarNombre,
+  MAX_PERSONAS, aEnlace, clasificar, desdeEnlace, diaDeHoy, epoca, juntarMarcas, limpiarNombre,
   puestoDe, vencido, venceEn, type Reto,
 } from './nucleo/retos.ts';
 import { alternarSonido, despertarSonido, sonidoActivo } from './nucleo/sonido.ts';
 
-type Modo = { tipo: 'practica' } | { tipo: 'dia'; dia: string } | { tipo: 'nuevo' } | { tipo: 'reto'; reto: Reto };
+/** Libre: sin límite, y lo que salga se puede convertir en reto. El del día y los que te mandan, un solo intento. */
+type Modo = { tipo: 'libre' } | { tipo: 'dia'; dia: string } | { tipo: 'reto'; reto: Reto };
 
 const MINIS = import.meta.glob<string>('./minijuegos/*/arte/mini.webp', { eager: true, import: 'default' });
 
@@ -55,7 +58,15 @@ function mascota(parte: number): HTMLElement {
   return h('div', { className: 'mascota' }, h('img', { src: urlBarrigon, alt: '', width: 369, height: 569 }), gesto);
 }
 
-const volver = () => h('button', { type: 'button', className: 'volver', onclick: inicio }, '‹ Inicio');
+/** Un botón redondo con dibujo: `rotulo` es para quien no lo ve. */
+function redondo(dibujo: string, rotulo: string, onclick: () => void): HTMLButtonElement {
+  const b = h('button', { type: 'button', className: 'redondo', onclick }, h('img', { src: dibujo, alt: '', width: 24, height: 24 }));
+  b.setAttribute('aria-label', rotulo);
+  return b;
+}
+
+const volver = () => h('div', { className: 'volver' }, redondo(urlSalir, 'Volver al inicio', inicio));
+const dibujoDe = (j: Minijuego, lado: number) => h('img', { className: 'dibujo', src: MINIS[`./minijuegos/${j.id}/arte/mini.webp`]!, alt: '', width: lado, height: lado });
 
 function avisar(texto: string): void {
   document.querySelector('.aviso')?.remove();
@@ -68,13 +79,14 @@ function campoNombre(alCambiar?: () => void): HTMLElement {
   const campo = h('input', {
     type: 'text', value: yo.nombre, maxLength: 16, placeholder: 'Tu nombre', autocomplete: 'off', enterKeyHint: 'done',
   });
+  campo.setAttribute('aria-label', 'Tu nombre');
   campo.oninput = () => {
     yo.nombre = limpiarNombre(campo.value);
     guardar('jugador', yo);
     alCambiar?.();
   };
   campo.onkeydown = e => { if (e.key === 'Enter') campo.blur(); };
-  return h('label', { className: 'campo' }, h('span', {}, 'Tu nombre'), campo);
+  return campo;
 }
 
 // ---------- Retos guardados en este móvil ----------
@@ -83,10 +95,11 @@ function misRetos(): Reto[] {
   return leer<Reto[]>('retos', []).map(ponerMiMarca);
 }
 
-/** Añade mi marca si ya jugué, también cuando la app se cerró antes de acabar. */
+/** Añade mi marca si ya jugué, también cuando la app se cerró antes de acabar, y con el nombre que tenga ahora. */
 function ponerMiMarca(r: Reto): Reto {
-  const puntos = intentoHecho(`reto:${r.id}`);
-  return puntos === null ? r : { ...r, marcas: juntarMarcas(r.marcas, [{ id: yo.id, nombre: yo.nombre || 'Anónimo', puntos }]) };
+  const puntos = intentoHecho(`reto:${r.id}`), nombre = yo.nombre || 'Anónimo';
+  const marcas = puntos === null ? r.marcas : juntarMarcas(r.marcas, [{ id: yo.id, nombre, puntos }]);
+  return { ...r, marcas: marcas.map(m => m.id === yo.id ? { ...m, nombre } : m) };
 }
 
 function guardarReto(r: Reto): Reto {
@@ -100,6 +113,7 @@ function guardarReto(r: Reto): Reto {
 const juegoDe = (id: string) => MINIJUEGOS.find(j => j.id === id);
 const heJugado = (r: Reto) => r.marcas.some(m => m.id === yo.id);
 const mejorDe = (marcas: Marca[]): Marca | undefined => clasificar(marcas.filter(m => m.id !== yo.id))[0];
+const meToca = (r: Reto) => !vencido(r) && !heJugado(r) && r.marcas.length < MAX_PERSONAS && epoca(r, MINIJUEGOS) === 'vale';
 
 function plazo(r: Reto): string {
   const falta = venceEn(r) - Date.now();
@@ -109,14 +123,14 @@ function plazo(r: Reto): string {
 }
 
 const DE_OTRA = {
-  antiguo: 'Este reto es de una versión anterior y ya no se puede jugar. Pide que te manden uno nuevo.',
-  futuro: 'Este reto es de una versión más nueva. Cierra la app, vuelve a abrirla y prueba otra vez.',
+  antiguo: 'El juego ha cambiado y este reto ya no vale. Pide otro.',
+  futuro: 'Este reto es de una versión más nueva. Cierra la app y vuelve a abrirla.',
 };
 
 /** Abre el reto de un enlace. Si no se puede, devuelve por qué. */
 function abrirEnlace(texto: string): string {
   const reto = desdeEnlace(texto, MINIJUEGOS);
-  if (!reto) return 'Ese enlace no vale o está incompleto. Cópialo entero o pide que te lo manden otra vez.';
+  if (!reto) return 'Ese enlace no vale. Cópialo entero.';
   if (typeof reto === 'string') return DE_OTRA[reto];
   verReto(guardarReto(reto));
   return '';
@@ -128,63 +142,51 @@ function inicio(): void {
   const dia = diaDeHoy();
   const delDia = MINIJUEGOS[semillaDe(dia) % MINIJUEGOS.length]!;
   const hecho = intentoHecho(`dia:${dia}:${delDia.id}:${delDia.version}`);
-  const retos = misRetos();
-  const sonido = h('button', { type: 'button', className: 'redondo', onclick: () => { alternarSonido(); inicio(); } },
-    h('img', { src: sonidoActivo() ? urlSonido : urlSilencio, alt: '', width: 26, height: 26 }));
-  sonido.setAttribute('aria-label', sonidoActivo() ? 'Quitar el sonido' : 'Poner el sonido');
-
-  const enlace = h('input', { type: 'text', placeholder: 'Pega el enlace', autocomplete: 'off' });
-  enlace.setAttribute('aria-label', 'Enlace de un reto');
-
+  const pendientes = misRetos().filter(meToca), primero = pendientes[0];
+  const retos = h('button', { type: 'button', className: 'misretos', onclick: verRetos }, 'Tus retos', pendientes.length > 0 && h('b', {}, String(pendientes.length)));
   pantalla(
-    h('header', { className: 'cabecera' }, h('h1', {}, h('img', { src: urlTitulo, alt: 'Retre Games', width: 1001, height: 515 })), sonido),
-    h('section', { className: 'tarjeta dia' },
-      h('h2', {}, 'Reto del día'),
-      h('p', {}, `${delDia.nombre}. ${hecho === null ? 'El mismo para todos y un solo intento.' : `Hoy has hecho ${hecho} puntos. Mañana, otro.`}`),
-      hecho === null && boton('Jugar el reto del día', 'principal', () => previa(delDia, { tipo: 'dia', dia }))),
-    avisoInstalar(),
-    h('section', { className: 'tarjeta' },
-      h('h2', {}, 'Reta a tu gente'),
-      h('p', {}, `Juegas tú primero, mandas el enlace y tienen ${HORAS_DE_RETO} horas para superarte.`),
-      h('div', { className: 'juegos' }, ...MINIJUEGOS.map(filaJuego))),
-    h('section', { className: 'tarjeta' },
-      h('h2', {}, 'Tus retos'),
-      retos.length
-        ? h('ul', { className: 'lista' }, ...retos.map(filaReto))
-        : h('p', {}, 'Todavía no hay ninguno. Alguien tendrá que empezar.'),
-      h('form', {
-        className: 'pegar',
-        onsubmit: e => {
-          e.preventDefault();
-          const pega = abrirEnlace(enlace.value);
-          if (pega) avisar(pega);
-        },
-      }, enlace, h('button', { className: 'boton suave' }, 'Abrir'))),
-    h('section', { className: 'tarjeta' }, campoNombre()),
-    h('footer', {}, `Versión de pruebas ${__VERSION__}`),
+    h('header', { className: 'cabecera' }, h('h1', {}, h('img', { src: urlTitulo, alt: 'Retre Games', width: 1002, height: 515 })), retos),
+    primero && h('button', { type: 'button', className: 'espera', onclick: () => verReto(primero) },
+      h('strong', {}, `${mejorDe(primero.marcas)?.nombre ?? 'Alguien'} te espera`), h('span', {}, `${juegoDe(primero.juego)!.corto} ›`)),
+    h('div', { className: 'panel' },
+      h('button', {
+        type: 'button', className: 'casilla dia', onclick: () => hecho === null ? previa(delDia, { tipo: 'dia', dia }) : resultado(delDia, { tipo: 'dia', dia }, hecho, null),
+      }, dibujoDe(delDia, 240), h('span', { className: 'cinta' }, 'Reto del día'), h('strong', {}, hecho === null ? delDia.corto : `Hoy: ${hecho}`)),
+      ...MINIJUEGOS.map(j => h('button', { type: 'button', className: 'casilla', onclick: () => previa(j, { tipo: 'libre' }) }, dibujoDe(j, 112), h('strong', {}, j.corto))),
+      h('button', { type: 'button', className: 'casilla azar', onclick: () => previa(MINIJUEGOS[Math.floor(Math.random() * MINIJUEGOS.length)]!, { tipo: 'libre' }) }, h('i', {}, '?'), h('strong', {}, 'Al azar'))),
   );
 }
 
-/** Se abre al tocarla, y se cierra la que hubiera abierta. */
-function filaJuego(j: Minijuego): HTMLElement {
-  return h('details', { className: 'juego', name: 'juego' },
-    h('summary', {},
-      h('img', { src: MINIS[`./minijuegos/${j.id}/arte/mini.webp`]!, alt: '', width: 52, height: 52 }),
-      h('span', {}, h('strong', {}, j.nombre), h('span', {}, j.categoria))),
-    h('p', {}, j.resumen),
-    h('div', { className: 'fila' },
-      boton('Retar', 'amarillo', () => previa(j, { tipo: 'nuevo' })),
-      boton('Practicar', 'suave', () => previa(j, { tipo: 'practica' }))));
+/** Los retos, y lo que no es jugar: tu nombre, el sonido y la instalación. */
+function verRetos(): void {
+  const retos = misRetos().sort((a, b) => Number(meToca(b)) - Number(meToca(a)));
+  const enlace = h('input', { type: 'text', placeholder: 'Pega aquí un enlace', autocomplete: 'off' });
+  enlace.setAttribute('aria-label', 'Enlace de un reto');
+  // Al pegarlo entero se abre solo.
+  enlace.oninput = () => {
+    if (!enlace.value.includes('#reto=')) return;
+    const pega = abrirEnlace(enlace.value);
+    if (pega) { avisar(pega); enlace.value = ''; }
+  };
+  const activo = sonidoActivo();
+  hoja(volver(),
+    h('h1', { className: 'titulo' }, 'Tus retos'),
+    retos.length ? h('ul', { className: 'lista' }, ...retos.map(filaReto)) : h('p', { className: 'centro' }, 'Nadie te ha retado. Todavía.'),
+    enlace,
+    h('div', { className: 'ajustes' }, campoNombre(),
+      redondo(activo ? urlSonido : urlSilencio, activo ? 'Quitar el sonido' : 'Poner el sonido', () => { alternarSonido(); verRetos(); })),
+    avisoInstalar(),
+    h('p', { className: 'nota centro' }, `Versión ${__VERSION__}`));
 }
 
 function filaReto(r: Reto): HTMLElement {
-  const lider = clasificar(r.marcas)[0];
-  const estado = vencido(r) ? plazo(r) : epoca(r, MINIJUEGOS) !== 'vale' ? 'Otra versión' : heJugado(r) ? plazo(r) : 'Te toca';
+  const lider = clasificar(r.marcas)[0], toca = meToca(r);
+  const estado = toca ? 'Te toca' : epoca(r, MINIJUEGOS) !== 'vale' && !vencido(r) ? 'Otra versión' : plazo(r);
   return h('li', {}, h('button', { type: 'button', onclick: () => verReto(r) },
     h('span', {},
       h('strong', {}, juegoDe(r.juego)?.nombre ?? 'Reto'),
-      h('span', {}, lider ? `Va ganando ${lider.id === yo.id ? 'tu marca' : lider.nombre} con ${lider.puntos}` : 'Sin jugar')),
-    h('em', { className: estado === 'Te toca' ? 'toca' : '' }, estado)));
+      h('span', {}, lider ? `${lider.id === yo.id ? 'Ganas tú' : lider.nombre}: ${lider.puntos}` : 'Sin jugar')),
+    h('em', { className: toca ? 'toca' : '' }, estado)));
 }
 
 function tabla(r: Reto): HTMLElement {
@@ -196,73 +198,87 @@ function tabla(r: Reto): HTMLElement {
 }
 
 function verReto(r: Reto): void {
-  const cuando = epoca(r, MINIJUEGOS), juego = juegoDe(r.juego);
-  const vivo = juego && cuando === 'vale' && !vencido(r);
-  const mejor = mejorDe(r.marcas);
-  const jugado = heJugado(r);
-  const puedo = vivo && !jugado && r.marcas.length < MAX_PERSONAS;
+  const juego = juegoDe(r.juego), cuando = epoca(r, MINIJUEGOS), otros = r.marcas.filter(m => m.id !== yo.id);
+  if (juego && meToca(r) && otros.length) return previa(juego, { tipo: 'reto', reto: r });
+  const lider = clasificar(r.marcas)[0], jugado = heJugado(r), fin = vencido(r);
   let titulo = juego?.nombre ?? 'Reto', texto = plazo(r);
-  if (puedo && mejor) {
-    titulo = `${mejor.nombre} te reta`;
-    texto = `Ha hecho ${mejor.puntos} puntos en ${juego.nombre}. ${plazo(r)} y tienes un solo intento.`;
-  } else if (vencido(r)) {
-    const lider = clasificar(r.marcas)[0];
+  if (fin) {
     titulo = lider?.id === yo.id ? '¡Has ganado!' : `Gana ${lider?.nombre ?? 'nadie'}`;
-    texto = jugado ? 'Reto terminado.' : 'Se acabó el plazo. Constas como no presentado.';
+    texto = jugado ? `Terminado. ${juego?.nombre ?? ''}` : 'Llegas tarde: se acabó el plazo.';
   } else if (cuando !== 'vale') texto = DE_OTRA[cuando];
-  else if (!jugado && r.marcas.length >= MAX_PERSONAS) texto = `Este reto ya está completo: caben ${MAX_PERSONAS} personas.`;
-
+  else if (!jugado) texto = `Está completo: caben ${MAX_PERSONAS}.`;
   hoja(volver(),
     h('h1', { className: 'titulo' }, titulo),
-    h('p', {}, texto),
+    h('p', { className: 'centro' }, texto),
     tabla(r),
-    puedo && boton('Aceptar el reto', 'principal', () => previa(juego, { tipo: 'reto', reto: r })),
-    vivo && jugado && compartir(r, juego),
+    juego && cuando === 'vale' && !fin && jugado && compartir(juego, r),
+    juego && (fin || cuando === 'antiguo') && botonJugar('Revancha', juego, { tipo: 'libre' }),
   );
 }
 
-function compartir(r: Reto, juego: Minijuego): HTMLElement {
-  const mia = r.marcas.find(m => m.id === yo.id)!;
-  const enlace = aEnlace(r, location.origin + location.pathname);
-  const texto = r.marcas.length > 1
-    ? `Voy ${puestoDe(r.marcas, mia.puntos)}.º con ${mia.puntos} puntos en ${juego.nombre}. Así está el reto: ${enlace}`
-    : `He hecho ${mia.puntos} puntos en ${juego.nombre}. A que no me superas: ${enlace}`;
+const miMarca = (r: Reto) => r.marcas.find(m => m.id === yo.id)!;
+
+/** El mensaje, con el enlace solo en la última línea. */
+function mensaje(juego: Minijuego, r: Reto): string {
+  const { puntos } = miMarca(r), rival = mejorDe(r.marcas), hago = `${puntos} en ${juego.nombre}.`;
+  const pulla = !rival ? 'A ver si tú atinas.\nUn intento y 48 horas:'
+    : puntos > rival.puntos ? `${rival.nombre}, siéntate.` : puntos === rival.puntos ? `Empate, ${rival.nombre}.` : `${rival.nombre} manda con ${rival.puntos}. De momento.`;
+  return `${hago} ${pulla}\n${aEnlace(r, location.origin + location.pathname)}`;
+}
+
+/** Mandar un reto. `nuevo`: es una partida libre, y solo se guarda como reto si de verdad se manda. */
+function compartir(juego: Minijuego, reto: Reto, nuevo = false): HTMLElement {
+  const texto = () => mensaje(juego, ponerMiMarca(reto)), rival = mejorDe(reto.marcas);
+  return enviar(texto, rival ? `Mandárselo a ${rival.nombre}` : 'Retar por WhatsApp', true, () => {
+    if (nuevo) { apuntarIntento(`reto:${reto.id}`, miMarca(reto).puntos); nuevo = false; }
+    guardarReto(reto);
+  });
+}
+
+/** WhatsApp y el botón de compartir del móvil. Si hace falta el nombre y no está, se pide aquí. */
+function enviar(texto: () => string, rotulo: string, conNombre: boolean, alMandar = () => {}): HTMLElement {
+  const falta = conNombre && !yo.nombre, campo = falta && campoNombre(() => { whatsapp.href = destino(); });
+  const destino = () => `https://wa.me/?text=${encodeURIComponent(texto())}`;
+  /** Sin nombre no se manda: se va al campo. */
+  const listo = () => {
+    if (campo && !yo.nombre) { campo.focus(); return false; }
+    alMandar();
+    return true;
+  };
+  const whatsapp = h('a', { className: 'boton whatsapp', href: destino(), target: '_blank', rel: 'noopener', onclick: e => { if (!listo()) e.preventDefault(); } }, rotulo);
   const otro = async () => {
+    if (!listo()) return;
     try {
-      if (navigator.share) await navigator.share({ text: texto });
+      if (navigator.share) await navigator.share({ text: texto() });
       else {
-        await navigator.clipboard.writeText(texto);
+        await navigator.clipboard.writeText(texto());
         avisar('Enlace copiado.');
       }
     } catch (e) {
       if ((e as Error).name !== 'AbortError') avisar('No se ha podido compartir. Prueba con WhatsApp.');
     }
   };
-  return h('div', { className: 'acciones' },
-    h('a', { className: 'boton whatsapp', href: `https://wa.me/?text=${encodeURIComponent(texto)}`, target: '_blank', rel: 'noopener' },
-      r.marcas.length > 1 ? 'Enviar cómo va por WhatsApp' : 'Retar por WhatsApp'),
-    boton('Compartir de otra forma', 'suave', () => void otro()),
-    h('p', { className: 'nota' }, 'De momento cada resultado viaja en su enlace: quien juegue tiene que devolvértelo para que lo veas aquí.'));
+  return h('div', { className: 'acciones' }, campo, h('div', { className: 'mandar' }, whatsapp, redondo(urlCompartir, 'Compartir de otra forma', () => void otro())));
 }
 
+/** Lo único que hay entre la portada y el juego: el dibujo, una frase y «Jugar». Con un reto, quién lo manda y su marca. */
 function previa(juego: Minijuego, modo: Modo): void {
-  const conNombre = modo.tipo === 'nuevo' || modo.tipo === 'reto';
-  const marca = modo.tipo === 'reto' ? mejorDe(modo.reto.marcas) : undefined;
-  const pedirNombre = conNombre && !yo.nombre;
+  const reto = modo.tipo === 'reto' ? modo.reto : null, rival = reto && mejorDe(reto.marcas), mas = reto ? reto.marcas.length - 1 : 0;
   const mudo = juego.categoria === 'Oído' && !sonidoActivo();
-  const empezar = botonJugar(mudo ? 'Poner el sonido y empezar' : 'Empezar', juego, modo);
-  empezar.disabled = pedirNombre;
-  // Se adelanta la carga mientras se leen las instrucciones. Si falla, se reintenta al empezar.
+  // Se adelanta la carga mientras se mira. Si falla, se reintenta al empezar.
   juego.preparar?.().catch(() => {});
+  const reglas = h('dialog', { className: 'pregunta', autofocus: true, tabIndex: -1 },
+    h('h2', {}, juego.nombre), h('ul', { className: 'reglas' }, ...juego.instrucciones.map(t => h('li', {}, t))), boton('Vale', 'suave', () => reglas.close()));
+  const ayuda = h('button', { type: 'button', className: 'redondo', onclick: () => reglas.showModal() }, '?');
+  ayuda.setAttribute('aria-label', 'Cómo se juega');
   hoja(volver(),
-    h('h1', { className: 'titulo' }, juego.nombre),
-    marca && h('p', { className: 'marca' }, `A batir: ${marca.puntos} de ${marca.nombre}`),
-    h('ul', { className: 'instrucciones' }, ...juego.instrucciones.map(t => h('li', {}, t))),
-    h('p', {}, modo.tipo === 'practica' ? 'Es práctica: no cuenta para nada y puedes repetir.' : 'Un solo intento. Si sales a mitad, cuenta lo que lleves.'),
-    mudo && h('p', {}, 'Tienes el sonido quitado y este juego va de oído: al empezar se pone.'),
-    pedirNombre && campoNombre(() => { empezar.disabled = !yo.nombre; }),
-    empezar,
-  );
+    h('h1', { className: 'titulo' }, rival ? `${rival.nombre}${mas > 0 ? ` y ${mas} más te retan` : ' te reta'}` : juego.nombre),
+    h('div', { className: 'lamina' }, dibujoDe(juego, 300), ayuda),
+    rival && h('p', { className: 'batir' }, h('strong', {}, String(rival.puntos)), ` en ${juego.nombre}`),
+    h('p', { className: 'lema' }, juego.frase),
+    botonJugar(mudo ? 'Jugar con sonido' : 'Jugar', juego, modo),
+    modo.tipo !== 'libre' && h('p', { className: 'nota centro' }, `Un solo intento.${reto ? ` ${plazo(reto)}.` : ''}`),
+    reglas);
 }
 
 function botonJugar(texto: string, juego: Minijuego, modo: Modo): HTMLButtonElement {
@@ -290,31 +306,25 @@ function botonJugar(texto: string, juego: Minijuego, modo: Modo): HTMLButtonElem
 
 function jugar(juego: Minijuego, modo: Modo): void {
   let clave: string | null = null;
-  let reto: Reto | null = null;
-  let semilla = semillaNueva();
+  const reto = modo.tipo === 'reto' ? modo.reto : null;
+  let semilla = reto?.semilla ?? semillaNueva();
   if (modo.tipo === 'dia') {
     clave = `dia:${modo.dia}:${juego.id}:${juego.version}`;
     semilla = semillaDe(`${modo.dia}:${juego.id}:${juego.version}`);
-  } else if (modo.tipo === 'nuevo') {
-    reto = { id: idNuevo(), juego: juego.id, version: juego.version, semilla, creado: Date.now(), marcas: [] };
-  } else if (modo.tipo === 'reto') {
-    reto = modo.reto;
-    semilla = reto.semilla;
-  }
-  if (reto) clave = `reto:${reto.id}`;
+  } else if (reto) clave = `reto:${reto.id}`;
   if (clave) {
     if (intentoHecho(clave) !== null) return inicio();
     apuntarIntento(clave, 0);
   }
-  if (reto) guardar('retos', [reto, ...misRetos().filter(x => x.id !== reto.id)].slice(0, 40));
 
   let llevo = 0;
   const acabar = (puntos: number) => {
     if (clave) apuntarIntento(clave, puntos);
-    resultado(juego, modo, puntos, reto && guardarReto(reto));
+    const nuevo = (): Reto => ({ id: idNuevo(), juego: juego.id, version: juego.version, semilla, creado: Date.now(), marcas: [{ id: yo.id, nombre: yo.nombre || 'Anónimo', puntos }] });
+    resultado(juego, modo, puntos, reto ? guardarReto(reto) : modo.tipo === 'libre' ? nuevo() : null);
   };
   const caja = h('div', { className: 'caja' });
-  const salir = () => {
+  const dejar = () => {
     partida.cerrar();
     if (clave) acabar(llevo);
     else inicio();
@@ -324,14 +334,18 @@ function jugar(juego: Minijuego, modo: Modo): void {
   const pregunta = h('dialog', { className: 'pregunta', autofocus: true, tabIndex: -1 },
     h('h2', {}, '¿Lo dejas?'), pierdes,
     boton('Seguir jugando', 'principal', () => pregunta.close()),
-    boton('Salir del reto', 'suave', salir));
-  const contar = () => { pierdes.textContent = `Si sales ahora, tu resultado se queda en ${llevo} ${llevo === 1 ? 'punto' : 'puntos'}.`; };
+    boton('Salir', 'suave', dejar));
+  const contar = () => { pierdes.textContent = `Solo hay un intento: te quedas con ${llevo}.`; };
   contar();
-  app.replaceChildren(h('div', { className: 'partida' },
-    h('div', { className: 'salir' }, h('button', {
-      type: 'button', className: 'volver', onclick: () => { if (clave) pregunta.showModal(); else salir(); },
-    }, 'Salir')),
-    caja, pregunta));
+  const salir = redondo(urlSalir, 'Salir', () => { if (clave) pregunta.showModal(); else dejar(); });
+  salir.classList.add('salir');
+  const marco = h('div', { className: 'partida' }, salir, caja, pregunta);
+  // Safari vuelve a la página anterior al arrastrar desde el borde: aquí es parte del juego.
+  marco.addEventListener('touchstart', e => {
+    const x = e.touches[0]?.clientX ?? 0;
+    if ((x < 24 || x > innerWidth - 24) && !(e.target as Element).closest('button')) e.preventDefault();
+  }, { passive: false });
+  app.replaceChildren(marco);
   const partida = juego.jugar(caja, {
     semilla,
     marca: reto ? mejorDe(reto.marcas) : undefined,
@@ -352,24 +366,21 @@ function comentario(parte: number): string {
 }
 
 function resultado(juego: Minijuego, modo: Modo, puntos: number, reto: Reto | null): void {
-  const claveMejor = `mejor:${juego.id}:${juego.version}`;
-  const mejor = Math.max(puntos, leer(claveMejor, 0));
-  guardar(claveMejor, mejor);
-  const rival = modo.tipo === 'reto' ? mejorDe(modo.reto.marcas) : undefined;
-  let titulo = juego.nombre;
-  if (rival) titulo = puntos > rival.puntos ? `¡Superas a ${rival.nombre}!` : puntos === rival.puntos ? 'Empate' : `${rival.nombre} sigue por delante`;
-  const parte = puntos / juego.puntosMaximos;
-  hoja(juego.id === 'barrigon' && mascota(parte),
+  const claveMejor = `mejor:${juego.id}:${juego.version}`, antes = leer(claveMejor, 0);
+  guardar(claveMejor, Math.max(puntos, antes));
+  const rival = modo.tipo === 'reto' ? mejorDe(modo.reto.marcas) : undefined, parte = puntos / juego.puntosMaximos;
+  const titulo = !rival ? juego.nombre : puntos > rival.puntos ? `¡Le ganas a ${rival.nombre}!` : puntos === rival.puntos ? 'Empate' : `${rival.nombre} manda`;
+  const delDia = () => `Hoy he hecho ${puntos} en ${juego.nombre}. ¿Y tú?\n${location.origin + location.pathname}`;
+  hoja(juego.id === 'barrigon' ? mascota(parte) : volver(),
     h('h1', { className: 'titulo' }, titulo),
-    h('p', { className: 'puntos' }, String(puntos), h('small', {}, puntos === 1 ? 'punto' : 'puntos')),
-    h('p', {}, comentario(parte)),
-    modo.tipo === 'dia' && h('p', { className: 'nota' }, 'El ranking general llegará cuando conectemos el servidor. Tu resultado de hoy queda guardado en este móvil.'),
-    modo.tipo === 'practica' && h('p', {}, `Tu mejor marca: ${mejor}`),
+    h('p', { className: 'puntos' }, String(puntos)),
+    h('p', { className: 'centro' }, comentario(parte)),
+    modo.tipo === 'libre' && antes > 0 && h('p', { className: 'nota centro' }, puntos > antes ? '¡Tu mejor marca!' : `Tu mejor marca: ${antes}`),
+    modo.tipo === 'dia' && h('p', { className: 'nota centro' }, 'Mañana, otro.'),
     reto && reto.marcas.length > 1 && tabla(reto),
-    reto && !vencido(reto) && compartir(reto, juego),
-    modo.tipo === 'practica' && botonJugar('Otra vez', juego, modo),
-    modo.tipo !== 'nuevo' && modo.tipo !== 'reto' && boton('Retar a alguien', 'amarillo', () => previa(juego, { tipo: 'nuevo' })),
-    boton('Volver al inicio', 'suave', inicio),
+    modo.tipo === 'dia' ? enviar(delDia, 'Picar a alguien', false) : reto && !vencido(reto) && compartir(juego, reto, modo.tipo === 'libre'),
+    modo.tipo !== 'dia' && botonJugar(modo.tipo === 'libre' ? 'Otra vez' : 'Revancha', juego, { tipo: 'libre' }),
+    juego.id === 'barrigon' && boton('Inicio', 'suave', inicio),
   );
 }
 
@@ -377,20 +388,17 @@ function resultado(juego: Minijuego, modo: Modo, puntos: number, reto: Reto | nu
 
 function avisoInstalar(): HTMLElement | null {
   const instalada = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone;
-  if (instalada || !/iPhone|iPad/.test(navigator.userAgent) || leer('sin-aviso-instalar', false)) return null;
-  const caja = h('section', { className: 'instalar' },
-    h('p', {}, 'Para tenerlo como una app: en Safari, pulsa Compartir y después «Añadir a pantalla de inicio».'),
-    boton('Entendido', 'suave', () => { guardar('sin-aviso-instalar', true); caja.remove(); }));
-  return caja;
+  if (instalada || !/iPhone|iPad/.test(navigator.userAgent)) return null;
+  return h('p', { className: 'nota centro' }, 'Para tenerlo como app: Compartir y «Añadir a pantalla de inicio».');
 }
 
-/** En la portada, sin nada a medio escribir, se actualiza sola: una vez por versión, por si la página aún llega vieja. En lo demás sale un botón. */
+/** En la portada se actualiza sola: una vez por versión, por si la página aún llega vieja. En lo demás sale un botón. */
 async function buscarVersion(): Promise<void> {
   if (!import.meta.env.PROD) return;
   try {
     const { version } = await (await fetch('./version.json', { cache: 'no-store' })).json() as { version: string };
     if (version === __VERSION__) return;
-    if (document.querySelector('.cabecera') && !document.querySelector('input:focus, .pegar input:not(:placeholder-shown)') && leer('recargada', '') !== version) {
+    if (document.querySelector('.cabecera') && leer('recargada', '') !== version) {
       guardar('recargada', version);
       location.reload();
     } else if (!document.querySelector('.actualizar')) document.body.append(h('button', { type: 'button', className: 'actualizar', onclick: () => location.reload() }, 'Hay una versión nueva. Actualizar'));

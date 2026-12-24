@@ -247,7 +247,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
 
   let recorrido = 1, huella: { t: number; n: number }[] = [];
   arrastrar(fuerza.zona, signal, () => tala() && !(vuela && !vuela.dado), {
-    empezar: y => {
+    empezar: (_, y) => {
       recorrido = limitar(raiz.getBoundingClientRect().bottom - 24 - y, 70, fuerza.carril.clientHeight);
       quiere.fuerza = 0;
       huella = [];

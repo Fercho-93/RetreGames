@@ -94,24 +94,135 @@ export function montarTablero(caja: HTMLElement, clase: string, paisaje: string,
   };
 }
 
-interface Arrastre { empezar(y: number): void; llevar(dx: number, dy: number): void; acabar?(suelta: boolean): void }
+/** Una mano que enseña el gesto: arrastra de `de` a `a`, o toca en `de`, o deja el dedo puesto. En puntos de la columna. */
+export interface Guia { de: [number, number]; a?: [number, number]; manten?: boolean; frase?: string }
 
-/** Cada mando sigue a su propio dedo: se puede apuntar con una mano mientras la otra tira. `puede` se mira al tocar y al mover. */
-export function arrastrar(zona: HTMLElement, signal: AbortSignal, puede: (alTocar: boolean) => boolean, { empezar, llevar, acabar }: Arrastre): void {
-  let id: number | null = null, x = 0, y = 0;
-  const cortar = () => { if (id !== null) { id = null; acabar?.(false); } };
-  zona.addEventListener('pointerdown', ev => {
-    // El primer dedo de la pantalla: si aquí constaba otro, se fue sin que el móvil avisara.
-    if (ev.isPrimary) cortar();
-    if (id !== null || !puede(true)) return;
+/**
+ * Lo que se ve en una partida además del juego: los puntos, un puntito por tirada, la marca del rival y una barra que se vacía.
+ * `suma`: las tiradas se suman. Si no, vale la mejor. `ultima`: lo que pone en el último puntito, como «×2».
+ */
+export function montarMarco(caja: HTMLElement, clase: string, paisaje: string, { marca }: OpcionesPartida, tiradas: number, { suma = false, ultima = '' } = {}) {
+  const raiz = crear(`escena marco ${clase}`, caja), columna = crear('columna', raiz);
+  raiz.style.setProperty('--paisaje', `url(${paisaje})`);
+  const arriba = crear('arriba', columna), cifra = crear('cifra', arriba), fila = crear('puntitos', arriba), vaso = crear('barra', arriba), nivel = crear('', vaso), frase = crear('frase', columna, 'p');
+  const puntitos = Array.from({ length: 1 + tiradas }, () => crear('', fila, 'i')), ganas: number[] = [];
+  puntitos.at(-1)!.textContent = ultima;
+  const rival = marca ? crear('rival', columna) : null;
+  if (rival) { crear('', rival, 'span').textContent = marca!.nombre; crear('', rival, 'b').textContent = String(marca!.puntos); }
+  const premio = crear('premio', columna), estela = crear('estela', columna), mano = crear('mano', columna), pie = crear('pie', columna);
+
+  // Desde cuándo no hay un dedo puesto: la mano se va al tocar y vuelve si nadie se decide.
+  let tocando = false, desde = 0, visto = false;
+  const suelta = (ev: PointerEvent) => { if (ev.isPrimary) { tocando = false; desde = performance.now(); } };
+  columna.addEventListener('pointerdown', ev => { if (ev.isPrimary) tocando = true; });
+  for (const tipo of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) columna.addEventListener(tipo, suelta);
+
+  return {
+    raiz, columna,
+    letra: `700 13px ${getComputedStyle(columna).fontFamily}`,
+    /** En pantallas anchas la partida va en una columna, como un móvil. Entre `techo` y `pie` no hay nada encima del juego, salvo la frase de la prueba. */
+    medir(): { w: number; h: number; techo: number; pie: number } | null {
+      const h = caja.clientHeight, w = Math.min(caja.clientWidth, Math.round(h * 0.6));
+      if (!w) return null;
+      columna.style.width = `${w}px`;
+      raiz.classList.toggle('ancha', w < caja.clientWidth);
+      return { w, h, techo: arriba.offsetTop + arriba.offsetHeight, pie: pie.offsetTop };
+    },
+    rotular(tiro: number, puntos: number): void {
+      cifra.textContent = tiro ? String(puntos) : 'Prueba';
+      cifra.classList.toggle('prueba', !tiro);
+      puntitos.forEach((n, i) => {
+        n.classList.toggle('ahora', i === tiro);
+        n.classList.toggle('mejor', !suma && i > 0 && puntos > 0 && ganas[i] === puntos);
+      });
+      rival?.classList.toggle('superado', tiro > 0 && puntos > marca!.puntos);
+    },
+    apuntar(tiro: number, gana: number): void {
+      ganas[tiro] = gana;
+      puntitos[tiro]!.classList.add(gana ? 'dio' : 'nada');
+    },
+    /** De 1 a 0, el tiempo o lo que se gaste. Con null no hay barra. */
+    barra(parte: number | null): void {
+      vaso.classList.toggle('ver', parte !== null);
+      if (parte === null) return;
+      nivel.style.transform = `scaleX(${limitar(parte).toFixed(3)})`;
+      vaso.classList.toggle('poco', parte < 0.25);
+    },
+    /** En cada fotograma: qué gesto toca ahora, o null si no toca ninguno. En la prueba sale enseguida; en las demás, si no se toca en 4 s. */
+    guiar(guia: Guia | null, prueba: boolean): void {
+      const ahora = performance.now();
+      if (!guia) desde = ahora;
+      const ver = !!guia && !tocando && ahora - desde > (!prueba ? 4000 : visto ? 1500 : 400);
+      if (ver) visto = true;
+      const dice = !!guia?.frase && (prueba || ver);
+      if (dice) poner(frase, guia!.frase!);
+      frase.classList.toggle('ver', dice);
+      estela.classList.toggle('ver', ver && !!guia!.a);
+      if (!ver) { mano.style.opacity = '0'; return; }
+      const { de, a = de, manten } = guia!, dura = manten ? 2.4 : guia!.a ? 2 : 1.3, k = calma ? 0.3 : (ahora - desde) / 1000 % dura / dura;
+      const va = calma ? 0 : limitar((k - 0.25) / 0.45), e = va * va * (3 - 2 * va);
+      mano.style.opacity = String(calma ? 1 : limitar(Math.min(k / 0.12, (1 - k) / 0.14)));
+      mano.style.transform = `translate(${mezclar(de[0], a[0], e)}px, ${mezclar(de[1], a[1], e)}px)`;
+      mano.classList.toggle('pulsa', k > 0.18 && k < (manten ? 0.85 : guia!.a ? 0.78 : 0.5));
+      if (guia!.a) {
+        estela.style.width = `${Math.hypot(a[0] - de[0], a[1] - de[1])}px`;
+        estela.style.transform = `translate(${de[0]}px, ${de[1]}px) rotate(${Math.atan2(a[1] - de[1], a[0] - de[0])}rad)`;
+      }
+    },
+    /** Lo ganado, saltando donde ha pasado. Sin texto, se quita. */
+    premiar(texto: string, x = 0, y = 0, oro = false): void {
+      premio.classList.remove('ver');
+      if (!texto) return;
+      premio.textContent = texto;
+      premio.classList.toggle('oro', oro);
+      const medio = premio.offsetWidth / 2 + 8;
+      premio.style.left = `${limitar(x, medio, Math.max(medio, columna.clientWidth - medio))}px`;
+      premio.style.top = `${limitar(y, arriba.offsetTop + arriba.offsetHeight + 50, columna.clientHeight - 60)}px`;
+      premio.classList.add('ver');
+    },
+  };
+}
+
+interface Arrastre {
+  /** Dónde se ha puesto el dedo, dentro de la zona. */
+  empezar(x: number, y: number): void;
+  /** Lo que se ha movido desde ahí, y dónde está. */
+  llevar(dx: number, dy: number, x: number, y: number): void;
+  acabar?(suelta: boolean): void;
+  /** Para lo que se hace con el dedo puesto: uno que ya estaba en la pantalla no vale, hay que volver a tocar. */
+  deNuevas?: boolean;
+}
+
+/**
+ * Cada zona sigue a un dedo. `puede` se mira al tocar y al mover.
+ * El que se puso cuando aún no se podía empieza en cuanto se puede y se mueve: no se pierde el gesto.
+ */
+export function arrastrar(zona: HTMLElement, signal: AbortSignal, puede: (alTocar: boolean) => boolean, { empezar, llevar, acabar, deNuevas }: Arrastre): void {
+  let id: number | null = null, espera: number | null = null, x = 0, y = 0;
+  const cortar = () => { espera = null; if (id !== null) { id = null; acabar?.(false); } };
+  const coger = (ev: PointerEvent) => {
     try { zona.setPointerCapture(ev.pointerId); } catch { return; /* ya se ha levantado */ }
     id = ev.pointerId;
     x = ev.clientX;
     y = ev.clientY;
-    empezar(y);
+    const r = zona.getBoundingClientRect();
+    empezar(x - r.left, y - r.top);
+  };
+  zona.addEventListener('pointerdown', ev => {
+    // El primer dedo de la pantalla: si aquí constaba otro, se fue sin que el móvil avisara.
+    if (ev.isPrimary) cortar();
+    if (id !== null) return;
+    if (puede(true)) coger(ev);
+    else if (!deNuevas) espera = ev.pointerId;
   }, { signal });
-  zona.addEventListener('pointermove', ev => { if (id === ev.pointerId && puede(false)) llevar(ev.clientX - x, ev.clientY - y); }, { signal });
+  zona.addEventListener('pointermove', ev => {
+    if (espera === ev.pointerId && id === null && puede(false)) { espera = null; coger(ev); }
+    if (id !== ev.pointerId || !puede(false)) return;
+    const r = zona.getBoundingClientRect();
+    llevar(ev.clientX - x, ev.clientY - y, ev.clientX - r.left, ev.clientY - r.top);
+  }, { signal });
   const fin = (ev: PointerEvent) => {
+    if (espera === ev.pointerId) espera = null;
     if (id !== ev.pointerId) return;
     id = null;
     acabar?.(ev.type === 'pointerup');

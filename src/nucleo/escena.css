@@ -82,3 +82,43 @@
 @media (orientation: landscape) and (max-height: 480px) {
   .escena:has(.mando)::after { content: "Pon el móvil de pie para jugar"; position: absolute; inset: 0; display: grid; place-content: center; background: rgb(38 46 28 / .82); color: var(--crema); font-size: 22px; font-weight: 800; }
 }
+
+/* ---- Marco: los puntos, los puntitos y una barra. Nada más encima del juego. ---- */
+.marco :is(.rival, .frase, .mano, .estela, .pie) { position: absolute; pointer-events: none; }
+.marco .arriba { top: calc(env(safe-area-inset-top) + 10px); gap: 7px; }
+.marco .cifra { font-size: 46px; font-weight: 800; line-height: 1; color: var(--crema); -webkit-text-stroke: 6px var(--tinta); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
+.marco .cifra.prueba { font-size: 28px; line-height: 46px; }
+.marco .puntitos { display: flex; align-items: center; gap: 7px; height: 14px; }
+.marco .puntitos i { width: 11px; height: 11px; border: 2px solid var(--tinta); border-radius: 50%; background: rgb(255 246 224 / .45); font: 800 10px/1 var(--letra); color: var(--tinta); transition: background .2s, transform .2s; }
+.marco .puntitos i:not(:empty) { width: auto; height: 16px; padding: 1px 5px; border-radius: 9px; }
+.marco .puntitos i:first-child { margin-right: 8px; border-style: dotted; }
+.marco .puntitos .ahora { background: var(--crema); transform: scale(1.35); }
+.marco .puntitos .dio { background: var(--crema); }
+.marco .puntitos .nada { background: var(--tinta); color: var(--crema); }
+.marco .puntitos .mejor { background: var(--dorado); }
+.marco .barra { width: 120px; height: 9px; padding: 2px; border-radius: 9px; background: var(--tinta); opacity: 0; transition: opacity .25s; }
+.marco .barra.ver { opacity: 1; }
+.marco .barra div { height: 100%; border-radius: 5px; background: var(--crema); transform-origin: 0 50%; transition: background .3s; }
+.marco .barra.poco div { background: #ff8a6b; }
+.marco .rival { top: calc(env(safe-area-inset-top) + 12px); right: 12px; max-width: 30%; display: grid; justify-items: end; color: var(--crema); font-size: 14px; font-weight: 700; line-height: 1.15; -webkit-text-stroke: 4px var(--tinta); paint-order: stroke fill; }
+.marco .rival span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.marco .rival b { font-size: 21px; font-variant-numeric: tabular-nums; }
+.marco .rival.superado b { text-decoration: line-through 3px var(--coral); opacity: .75; }
+.marco .frase { top: calc(env(safe-area-inset-top) + 106px); left: 12px; right: 12px; text-align: center; color: var(--crema); font-size: 22px; font-weight: 800; line-height: 1.2; -webkit-text-stroke: 5px var(--tinta); paint-order: stroke fill; opacity: 0; transition: opacity .25s; }
+.marco .frase.ver { opacity: 1; }
+.marco .pie { bottom: env(safe-area-inset-bottom); height: 0; }
+/* La yema cae justo en el punto que se señala. */
+.marco .mano { left: -20px; top: -5px; width: 48px; height: 60px; opacity: 0; will-change: transform; }
+.marco .mano::before { content: ""; position: absolute; left: 0; top: -15px; width: 40px; height: 40px; border: 4px solid var(--crema); border-radius: 50%; box-shadow: 0 0 0 2px var(--tinta), inset 0 0 0 2px var(--tinta); opacity: 0; transform: scale(.4); transition: transform .3s, opacity .2s; }
+.marco .mano.pulsa::before { opacity: .9; transform: none; }
+.marco .mano::after { content: ""; position: absolute; inset: 0; background: url(../arte/mano.svg) center / contain no-repeat; transform-origin: 40% 90%; transition: transform .15s; }
+.marco .mano.pulsa::after { transform: scale(.93) rotate(-4deg); }
+.marco .estela { left: 0; top: -2px; height: 4px; transform-origin: 0 50%; background: repeating-linear-gradient(90deg, var(--crema) 0 7px, transparent 7px 15px); opacity: 0; transition: opacity .3s; }
+.marco .estela.ver { opacity: .7; }
+.marco .premio { -webkit-text-stroke-color: var(--tinta); white-space: nowrap; z-index: 1; }
+
+@media (max-width: 360px) { .marco .cifra { font-size: 40px; line-height: 46px; } .marco .frase { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .marco :is(.mano, .mano::before, .mano::after) { transition: none; } }
+@media (orientation: landscape) and (max-height: 480px) {
+  .marco::after { content: "Pon el móvil de pie para jugar"; position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; background: rgb(38 46 28 / .82); color: var(--crema); font-size: 22px; font-weight: 800; }
+}

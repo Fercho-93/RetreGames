@@ -230,7 +230,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
     acabar: () => { if (seMueve()) { asentar('giro', 0.15); asentar('alza', 0.15); } },
   });
   arrastrar(mandoFuerza.zona, signal, puede, {
-    empezar: y => {
+    empezar: (_, y) => {
       // Si empieza muy abajo queda poco sitio: el mismo tirón en menos recorrido.
       recorrido = limitar(raiz.getBoundingClientRect().bottom - 24 - y, 70, mandoFuerza.carril.clientHeight);
       quiere.fuerza = aguante = 0;

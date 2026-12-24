@@ -1,4 +1,4 @@
-/* Cuento pintado: tinta marrón sobre papel y tablas de madera, y el paisaje del juego detrás. */
+/* Cuento pintado: tinta marrón sobre papel, y el paisaje detrás. Poco texto y botones grandes. */
 @font-face { font-family: "Playpen Sans"; src: url(./arte/letra/playpen.woff2) format("woff2"); font-weight: 500 800; font-display: swap; }
 
 :root {
@@ -40,10 +40,10 @@ button { cursor: pointer; touch-action: manipulation; }
 /* ---- Láminas pintadas ----
    Cada una se corta en nueve trozos: las esquinas no se deforman y el centro se estira. Están al doble de tamaño y traen
    su sombra, que es lo que sobresale de la caja. Los minijuegos usan las mismas con estas clases. */
-.tarjeta, .hoja, .instalar, .pregunta { border: 0 solid transparent; border-image: url(./arte/papel.webp) 40 40 56 fill / 20px 20px 28px / 2.5px 4px 9px 3.5px; }
-.retal, .volver, footer { border: 0 solid transparent; border-image: url(./arte/retal.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
-.etiqueta, .marca, .tabla .yo, .lista .toca, .actualizar { border: 0 solid transparent; border-image: url(./arte/etiqueta.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
-.lista button, .tabla, .juego { border: 0 solid transparent; border-image: url(./arte/tira.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
+.panel, .hoja, .pregunta { border: 0 solid transparent; border-image: url(./arte/papel.webp) 40 40 56 fill / 20px 20px 28px / 2.5px 4px 9px 3.5px; }
+.retal, .misretos { border: 0 solid transparent; border-image: url(./arte/retal.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
+.etiqueta, .espera, .tabla .yo, .lista .toca, .actualizar { border: 0 solid transparent; border-image: url(./arte/etiqueta.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
+.lista button, .tabla { border: 0 solid transparent; border-image: url(./arte/tira.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
 input[type=text] { border: 0 solid transparent; border-image: url(./arte/hueco.webp) 26 28 40 fill / 13px 14px 20px / 2.5px 4px 9px 3.5px; }
 /* Los tablones van enteros, sin cortar: al girarlos se verían las juntas. Los clavos, aparte, para que sigan redondos. */
 :is(h2, .titulo, .aviso)::before { content: ""; position: absolute; inset: -2px -2.5px -6px; z-index: -1; background: url(./arte/clavo.webp) 8px calc(50% - 2px) / 12px no-repeat, url(./arte/clavo.webp) calc(100% - 8px) calc(50% - 2px) / 12px no-repeat, url(./arte/rotulo.webp) 0 0 / 100% 100%; }
@@ -62,24 +62,52 @@ input[type=text] { border: 0 solid transparent; border-image: url(./arte/hueco.w
   gap: 36px;
 }
 
-.tarjeta, .hoja, .instalar, .pregunta { display: grid; gap: 14px; padding: 0 18px 20px; }
+.hoja, .pregunta { display: grid; gap: 14px; padding: 0 18px 20px; }
 .hoja { padding: 0 20px 24px; gap: 16px; }
 .volver + .hoja { margin-top: 6px; }
-/* El resultado no lleva «Inicio» encima: se baja para que quepa el rótulo. */
+/* Para que quepa el rótulo cuando no hay nada encima. */
 .hoja:first-child { margin-top: 26px; }
-.hoja:first-child > p { text-align: center; }
 
-/* Los encabezados son tablones clavados en el borde del papel, cada uno con su inclinación. */
+/* Los encabezados son tablones clavados en el borde del papel. */
 h2, .titulo { position: relative; justify-self: start; max-width: 100%; margin: -17px 0 0 -6px; padding: 6px 26px 7px; color: var(--crema); font-size: 21px; line-height: 1.2; transform: rotate(-1.4deg); }
-.tarjeta:nth-of-type(even) h2 { transform: rotate(1.1deg); }
 .titulo { justify-self: center; margin: -24px 0 2px; padding: 9px 28px 11px; font-size: clamp(21px, 6.6vw, 26px); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 
-/* La portada es el paisaje con el título en el cielo. */
-.cabecera { position: relative; height: clamp(214px, 45dvh, 440px); }
+/* ---- Portada: el paisaje con el título, y los juegos en dibujos. ---- */
+.cabecera { display: flex; justify-content: space-between; align-items: flex-start; }
+.cabecera + * { margin-top: -14px; }
 .cabecera h1 { line-height: 0; }
-.cabecera h1 img { width: min(290px, 74vw); height: auto; margin: 6px 0 0 -4px; }
-.redondo { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 50px; height: 50px; padding: 0 0 2px; border: 0; background: url(./arte/rodaja.webp) center / 100% no-repeat; }
+.cabecera h1 img { width: min(190px, 50vw); height: auto; }
+.misretos { min-height: 46px; margin-top: 6px; padding: 0 16px; background: none; font-weight: 800; }
+.misretos b { display: inline-block; min-width: 24px; margin-left: 8px; padding: 1px 6px 2px; border-radius: 12px; background: var(--coral); color: var(--crema); font-size: 15px; line-height: 21px; }
+.espera { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 8px 18px; background: none; text-align: left; }
+.espera strong { overflow-wrap: anywhere; }
+.espera span { flex: none; font-weight: 700; }
+.espera + .panel { margin-top: -20px; }
+.panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; padding: 14px 12px 18px; }
+.casilla { min-width: 0; padding: 0; border: 0; background: none; display: grid; gap: 4px; justify-items: center; align-content: start; }
+.casilla:active { transform: scale(.97); }
+.casilla strong { font-size: 15px; line-height: 1.2; }
+.dibujo, .azar i { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 2.5px solid var(--tinta); border-radius: 16px 14px 17px 13px; }
+.azar i { display: grid; place-items: center; background: var(--dorado); font: 800 52px/1 var(--letra); }
+.dia { position: relative; grid-area: span 2 / span 2; }
+.dia .dibujo { border-radius: 22px 19px 23px 18px; height: 100%; }
+.dia { grid-template-rows: 1fr auto; }
+.dia strong { font-size: 18px; }
+.cinta { position: absolute; left: 10px; top: 10px; padding: 4px 12px 5px; border-radius: 12px 10px 13px 9px; background: var(--teja); color: var(--crema); font-size: 15px; font-weight: 800; line-height: 1.2; }
+
+.volver { display: flex; }
+.redondo { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; padding: 0 0 2px; border: 0; background: url(./arte/rodaja.webp) center / 100% no-repeat; font-size: 24px; font-weight: 800; }
 .redondo:active { transform: scale(.95); }
+
+/* ---- Previa ---- */
+.lamina { position: relative; justify-self: center; width: min(100%, 300px, 38dvh); }
+.lamina .dibujo { border-radius: 26px 22px 27px 21px; }
+.lamina .redondo { position: absolute; right: -14px; bottom: -14px; }
+.lema { text-align: center; font-size: 22px; font-weight: 800; line-height: 1.25; text-wrap: balance; }
+.batir { text-align: center; font-size: 18px; font-weight: 700; line-height: 1.1; }
+.batir strong { font-size: 52px; color: var(--teja); }
+.centro { text-align: center; text-wrap: balance; }
+.reglas { display: grid; gap: 10px; font-size: 17px; }
 
 .mascota { position: relative; flex: none; align-self: center; width: 200px; margin-bottom: -170px; }
 .mascota img { display: block; width: 100%; height: auto; }
@@ -87,7 +115,6 @@ h2, .titulo { position: relative; justify-self: start; max-width: 100%; margin: 
 .mascota .dolor { background-position: 66.67% 0; }
 .mascota .risa { background-position: 100% 0; }
 .mascota + .hoja { position: relative; }
-.mascota + .hoja > p { text-align: center; }
 
 .boton {
   display: block;
@@ -104,20 +131,6 @@ h2, .titulo { position: relative; justify-self: start; max-width: 100%; margin: 
 .boton:disabled { opacity: .5; }
 .principal { color: var(--crema); font-size: 18px; }
 .whatsapp { color: #1c3a14; }
-.volver { align-self: flex-start; min-height: 44px; padding: 0 18px 0 14px; background: none; font-weight: 800; }
-
-.juegos { display: grid; gap: 10px; }
-.juego summary { display: flex; align-items: center; gap: 12px; padding: 7px 16px 7px 8px; list-style: none; cursor: pointer; touch-action: manipulation; }
-.juego summary::-webkit-details-marker { display: none; }
-.juego summary::after { content: "›"; margin-left: auto; font-weight: 800; font-size: 24px; line-height: 1; transition: transform .2s; }
-.juego[open] summary::after { transform: rotate(90deg); }
-.juego img { flex: none; border: 2px solid var(--tinta); border-radius: 12px 10px 13px 9px; }
-.juego strong, .juego span { display: block; }
-.juego strong { font-size: 18px; line-height: 1.2; }
-.juego > p { padding: 2px 14px 10px; }
-.juego > .fila { padding: 0 12px 14px; }
-.fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-
 .lista { display: grid; gap: 10px; }
 .lista button {
   width: 100%;
@@ -133,27 +146,16 @@ h2, .titulo { position: relative; justify-self: start; max-width: 100%; margin: 
 .lista em { flex: none; font-style: normal; font-weight: 800; font-size: 14px; }
 .lista .toca { padding: 4px 12px; }
 
-.pegar { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
-.pegar .boton { width: auto; }
+.ajustes, .mandar { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
 input[type=text] { width: 100%; min-width: 0; min-height: 52px; padding: 0 16px; border-radius: 10px; background: none; }
 input::placeholder { color: #7d6a59; opacity: 1; }
-.campo { display: grid; gap: 8px; font-weight: 800; }
-.campo input { font-weight: 500; }
-.tarjeta > .campo { padding-top: 16px; }
-
 .tabla li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; padding: 10px 16px; }
 .tabla span { overflow-wrap: anywhere; }
 .tabla strong { font-size: 20px; }
 
-.instrucciones { display: grid; gap: 10px; padding-left: 20px; list-style: disc; font-size: 17px; }
-.instrucciones ::marker { color: var(--coral); }
-.marca { justify-self: center; padding: 6px 18px; font-weight: 800; text-align: center; overflow-wrap: anywhere; }
-.puntos { font-weight: 800; font-size: 88px; line-height: 1; color: var(--teja); }
-.puntos small { font-size: 22px; margin-left: 10px; color: var(--tinta); }
+.puntos { font-weight: 800; font-size: 96px; line-height: 1; color: var(--teja); text-align: center; }
 .acciones { display: grid; gap: 12px; }
-.nota, footer { font-size: 14px; }
-footer { align-self: center; padding: 5px 18px; }
-.instalar { padding-top: 18px; }
+.nota { font-size: 14px; }
 
 /* La partida ocupa la pantalla entera y cada minijuego trae su estilo. */
 .partida {
@@ -166,8 +168,7 @@ footer { align-self: center; padding: 5px 18px; }
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.salir { position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 14px); left: 12px; }
-.salir .volver { padding: 0 18px; }
+.salir { position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 10px); left: 10px; width: 46px; height: 46px; }
 .caja { position: absolute; inset: 0; overflow: hidden; }
 
 .pregunta { width: min(340px, 100% - 40px); margin: auto; background: none; color: inherit; overflow: visible; }
@@ -191,4 +192,4 @@ footer { align-self: center; padding: 5px 18px; }
 }
 .actualizar { background: none; color: var(--tinta); }
 
-@media (prefers-reduced-motion: reduce) { .pregunta[open] { animation: none; } .juego summary::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pregunta[open] { animation: none; } }

@@ -155,7 +155,7 @@ export function jugar(caja: HTMLElement, op: OpcionesPartida): Partida {
   });
   let fino = GRADOS;
   arrastrar(mandoBotella.zona, signal, puede, {
-    empezar: y => {
+    empezar: (_, y) => {
       // Si empieza muy abajo queda poco sitio: lo mismo en menos recorrido.
       fino = GRADOS * 170 / limitar(raiz.getBoundingClientRect().bottom - 20 - y, 90, 170);
       agarrada = seMueve();
