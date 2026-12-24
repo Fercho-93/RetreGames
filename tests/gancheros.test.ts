@@ -13,8 +13,8 @@ const quieto = (): Bajada => ({ ...soltar(), x: 0, y: 5, vy: 0, giro: 0 });
 const segundos = (rio: Rio, b: Bajada, s: number, punta = 0, cola = 0, dt = PASO) => { for (let i = 0; i < Math.round(s / dt); i++) andar(rio, b, punta, cola, dt); return b; };
 const cerca = (a: number, b: number, e: number, que = '') => assert.ok(Math.abs(a - b) <= e, `${que} ${a} frente a ${b}`);
 
-/** Quien sabe jugar: mira a dónde va a llegar cada extremo y lo corrige. `usa`: qué ganchos toca. */
-function pilotar(rio: Rio, usa: 'los dos' | 'punta' | 'cola' | 'juntos' = 'los dos', ansia = 4): number[] {
+/** Quien sabe jugar: mira a dónde va a llegar cada extremo y lo corrige. `usa`: qué ganchos toca; con 'uno', el que más falta hace, y tarda en cambiar. */
+function pilotar(rio: Rio, usa: 'uno' | 'punta' | 'cola' | 'juntos' = 'uno', ansia = 4): number[] {
   const nudos = [{ x: cauce(-2), y: -2, m: 0 }, ...rio.pasos.map(p => ({ x: p.x, y: p.y, m: p.tx / p.ty })), { x: cauce(22), y: 22, m: 0 }];
   const camino = (y: number) => {
     let i = 0;
@@ -23,13 +23,21 @@ function pilotar(rio: Rio, usa: 'los dos' | 'punta' | 'cola' | 'juntos' = 'los d
     return (2 * t ** 3 - 3 * t * t + 1) * a.x + (t ** 3 - 2 * t * t + t) * h * a.m + (3 * t * t - 2 * t ** 3) * z.x + (t ** 3 - t * t) * h * z.m;
   };
   const b = soltar(), jugada: number[] = [], L = TRONCO.largo / 2;
+  let cual = 0, libre = 0;
   while (!b.fin) {
     let [p, q] = [L, -L].map(l => {
       const e = enTronco(b, l), vx = b.vx + b.w * l * Math.cos(b.giro), vy = b.vy - b.w * l * Math.sin(b.giro);
-      return Math.max(-1, Math.min(1, ansia * (camino(e.y + vy * 0.45) - e.x - vx * 0.45)));
+      return ansia * (camino(e.y + vy * 0.45) - e.x - vx * 0.45);
     }) as [number, number];
     if (usa === 'punta') q = 0; else if (usa === 'cola') p = 0; else if (usa === 'juntos') p = q = (p + q) / 2;
-    p = Math.round(p * 100); q = Math.round(q * 100);
+    else {
+      // Levantar el dedo y ponerlo en el otro cuesta dos décimas, y no se hace a cada momento.
+      const pide = [p, q].map(Math.abs);
+      if (b.t > libre + 0.6 && pide[1 - cual]! > pide[cual]! * 1.35 + 0.15) { cual = 1 - cual; libre = b.t + 0.2; }
+      if (cual || b.t < libre) p = 0;
+      if (!cual || b.t < libre) q = 0;
+    }
+    [p, q] = [p, q].map(n => Math.round(Math.max(-1, Math.min(1, n)) * 100)) as [number, number];
     jugada.push(p, q);
     empujar(rio, b, p, q);
   }
@@ -131,18 +139,18 @@ test('centrado vale todo, rozando la piedra nada, y sin saltos', () => {
   for (let e = 0; e < 1.3; e += 0.01) { assert.equal(en(e), en(-e)); assert.ok(en(e) >= en(e + 0.01) && en(e) - en(e + 0.01) < 1.1); }
 });
 
-test('quien sabe llega casi al máximo en cualquier río, y sin tocar nada no se saca nada', () => {
+test('con un gancho cada vez se llega casi al máximo en cualquier río, y sin tocar nada no se saca nada', () => {
   for (const s of SEMILLAS) {
     const p = puntuar(s, [pilotar(crearRio(s))]);
-    assert.ok(p >= 250 && p <= PUNTOS_MAXIMOS, `semilla ${s}: ${p}`);
+    assert.ok(p >= 230 && p <= PUNTOS_MAXIMOS, `semilla ${s}: ${p}`);
     assert.ok(puntuar(s, [[0, 0]]) < 25);
   }
 });
 
-test('hacen falta los dos ganchos, y cada uno lo suyo', () => {
+test('hay que cambiar de extremo: con uno solo, o los dos a la vez, no se llega', () => {
   const saca = (usa: Parameters<typeof pilotar>[1]) => media(SEMILLAS.map(s => puntuar(s, [pilotar(crearRio(s), usa)])));
-  const dos = saca('los dos'), lista = (['juntos', 'punta', 'cola'] as const).map(saca);
-  assert.ok(lista.every(n => n < dos / 2), `${dos} ${lista}`);
+  const uno = saca('uno'), lista = (['juntos', 'punta', 'cola'] as const).map(saca);
+  assert.ok(lista.every(n => n < uno / 2), `${uno} ${lista}`);
 });
 
 test('ningún empujón fijo sirve', () => {

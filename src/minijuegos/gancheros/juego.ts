@@ -12,14 +12,14 @@ async function cargar(): Promise<void> {
 
 export const gancherosJuego: Minijuego = {
   id: 'gancheros',
-  version: 1,
+  version: 2,
   nombre: 'Gancheros',
   corto: 'Gancheros',
   categoria: 'Pulso',
   frase: 'Baja el tronco sin chocar.',
   instrucciones: [
-    'Agarra la punta o la cola y empuja de lado.',
-    'Fíjate bien en el río: luego entra la niebla.',
+    'Engancha un extremo y tira de lado.',
+    'Mira bien las piedras: luego entra la niebla.',
     'Una de prueba y tres buenas. Vale la mejor.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,

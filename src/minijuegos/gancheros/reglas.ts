@@ -30,8 +30,8 @@ const MASA_LADO = 2 * MASA, MASA_LARGO = 1.05 * MASA, INERCIA = MASA_LADO * TRON
 export const DE_LADO = 0.5 * 1000 * 1.1 * TRONCO.hondo, A_LO_LARGO = 0.5 * 1000 * 0.9 * 0.1;
 /** Lo que se revuelve el agua, en m/s: hace que hasta una deriva pequeña encuentre freno. */
 const REVUELTO = 0.3;
-/** Lo que empuja un gancho a tope, y a qué distancia del centro. */
-export const EMPUJE = 380, AGARRE = 1.5;
+/** Lo que empuja un gancho a tope, y a qué distancia del centro: a un metro mueve su extremo y el otro apenas se va. Se juega con uno cada vez. */
+export const EMPUJE = 500, AGARRE = 1;
 const REBOTE = 0.2, ROCE = 0.15;
 
 /** Del centro de un paso a la piedra. Atravesado no se cabe. */
@@ -51,7 +51,7 @@ export const mitad = (y: number) => 5.1 + 0.35 * Math.cos((y - 3) * 0.47);
 const D = 0.01, cuesta = (f: (y: number) => number, y: number) => (f(y + D) - f(y - D)) / (2 * D);
 
 /** Metros cuadrados por segundo que bajan, y cómo se reparten de orilla a orilla: más deprisa por el centro. */
-export const CAUDAL = 11;
+export const CAUDAL = 8.5;
 const corre = (u: number) => (u - 0.2 * u ** 3 - 0.4 / 9 * u ** 9) / 1.5111;
 
 const NUDO = 0.2, X0 = -7, Y0 = -5, COLS = 71, FILAS = 151;
