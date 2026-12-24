@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   ALZA_MAXIMA, BOLA, BOLICHE, GIRO_MAXIMO, GRAVEDAD, MANO, PASO, PISTA, PUNTOS_MAXIMOS, SUELOS, TIRADAS,
-  aconsejar, anotar, crearCondiciones, desvio, hueco, lanzar, pulso, puntosDe, puntuar, simular, velocidadDe, type Condiciones, type Jugada, type Suelo,
+  anotar, crearCondiciones, desvio, hueco, lanzar, pulso, puntosDe, puntuar, simular, velocidadDe, type Condiciones, type Jugada, type Suelo,
 } from '../src/minijuegos/petanca/reglas.ts';
 
 const LLANO: Condiciones = { boliche: { x: 0, z: 8 }, suelo: 'gravilla', caida: 0, piedras: [] };
@@ -169,26 +169,6 @@ test('el desvío dice cuánto se pasa y hacia qué lado', () => {
   const [giro, alza, fuerza] = arrimar(LLANO), a = (dg: number, df: number) => desvio(simular(LLANO, [giro + dg * 100, alza, fuerza + df * 1000, 0, 500]), LLANO);
   assert.ok(a(0, 0.05).largo > 0.3 && a(0, -0.05).largo < -0.3);
   assert.ok(a(3, 0).lado > 0.3 && a(-3, 0).lado < -0.3);
-});
-
-test('quien obedece al papel se arrima, también si estorba una piedra', () => {
-  for (const suelo of TODOS) for (const [giro, alza, v] of [[4, 12, 4.4], [-3, 40, 6.5], [2, 60, 6.6], [14, 45, 11]] as const) {
-    const t = { ...LLANO, suelo, caida: 1.5 }, j = anotar(giro, alza, con(v), 0, 0.9), otra = aconsejar(t, j)!, luego = simular(t, otra).distancia;
-    assert.ok(luego < Math.min(simular(t, j).distancia, 0.2) && otra[1] === j[1], `${suelo} ${alza} ${luego}`);
-    // Lo que se lee son medios puntos.
-    for (const i of [0, 2] as const) assert.ok(otra[i] === j[i] || otra[i] % (i ? 5 : 50) === 0, JSON.stringify(otra));
-    assert.ok((aconsejar(t, otra) ?? otra).every((n, i) => Math.abs(n - otra[i]!) <= (i === 1 ? 0 : 50)));
-  }
-  let tropiezan = 0, salvadas = 0;
-  for (let semilla = 0; semilla < 60; semilla++) {
-    const t = crearCondiciones(semilla), rasa = arrimar(t, 15), v = simular(t, rasa);
-    if (!v.sucesos.some(s => s.tipo === 'piedra') || v.distancia < 0.3) continue;
-    tropiezan++;
-    const otra = aconsejar(t, rasa);
-    if (otra && simular(t, otra).distancia < 0.3) salvadas++;
-  }
-  assert.ok(tropiezan >= 5 && salvadas >= tropiezan * 0.75, `${salvadas} de ${tropiezan}`);
-  assert.equal(aconsejar(LLANO, arrimar(LLANO)), null);
 });
 
 test('las piedras que se ven estorban a ras de suelo y se salvan por alto', () => {

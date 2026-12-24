@@ -18,7 +18,7 @@ export const petancaJuego: Minijuego = {
   categoria: 'Puntería',
   frase: 'Arrímala al boliche.',
   instrucciones: [
-    'Apunta con el dedo. Tira de la bola hacia ti y suelta.',
+    'Arrastra para apuntar. Tira de la bola y suelta.',
     'En la arena se clava; en la tierra corre.',
     'Una de prueba y tres buenas. Vale la mejor.',
   ],

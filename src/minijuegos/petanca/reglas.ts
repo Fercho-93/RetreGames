@@ -227,31 +227,6 @@ export function desvio({ camino }: Vuelo, { boliche }: Condiciones): { largo: nu
   return { largo: p.x * ux + p.z * uz - lejos, lado: p.x * uz - p.z * ux };
 }
 
-/**
- * La tirada que la arrimaría, al medio punto: lleva cerca, y los últimos centímetros los pone la mano. Lo que ya está casi bien no lo toca.
- * Si estorba una piedra, prueba a pasarla más alta. Nada, si no gana al menos un centímetro.
- */
-export function aconsejar(t: Condiciones, jugada: Jugada): Jugada | null {
-  const [giro, alza, fuerza, retroceso, aguante] = jugada, libre = { ...t, piedras: [], boliche: { x: t.boliche.x, z: -9 } }, p = pulso(aguante / 1000, fuerza / 1000);
-  const junto = 2 * Math.sqrt(BOLA * BOLICHE), cerca = (n: number, era: number, medio: number) => Math.abs(n - era) < medio / 2 ? era : Math.round(n / medio) * medio;
-  const ahora = simular(t, jugada);
-  let mejor: Jugada | null = null, deja = (ahora.fuera ? Infinity : ahora.distancia) - 0.01;
-  for (const sube of [0, 1500, 3000, 4500]) {
-    const alta = sube ? Math.min(ALZA_MAXIMA * 100, Math.round((alza + sube) / 500) * 500) : alza;
-    let g = giro / 100, f = 0;
-    const mira = () => desvio(lanzar(g + p.giro, alta / 100 + p.alza, f, retroceso / 100, libre), t);
-    for (let vez = 0; vez < 2; vez++) {
-      let a = 0, b = 1;
-      for (let i = 0; i < 11; i++) { f = (a + b) / 2; if (mira().largo > -junto) b = f; else a = f; }
-      g -= mira().lado / t.boliche.z / RAD;
-    }
-    const otra = anotar(cerca(g * 100, giro, 50) / 100, alta / 100, cerca(f * 1000, fuerza, 5) / 1000, retroceso / 100, aguante / 1000), v = simular(t, otra);
-    if (!v.fuera && v.distancia < deja) { mejor = otra; deja = v.distancia; }
-    if (deja < 0.3) break;
-  }
-  return mejor;
-}
-
 /** Vale la mejor tirada. */
 export function puntuar(semilla: number, jugadas: readonly (readonly number[])[]): number {
   const condiciones = crearCondiciones(semilla);
