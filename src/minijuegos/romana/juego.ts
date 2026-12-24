@@ -12,14 +12,14 @@ async function cargar(): Promise<void> {
 
 export const romanaJuego: Minijuego = {
   id: 'romana',
-  version: 1,
+  version: 2,
   nombre: 'La Romana',
   corto: 'Romana',
   categoria: 'Cálculo',
   frase: 'Equilibra el peso.',
   instrucciones: [
     'Pesa por lejos: 4 kilos a 3 palmos son 2 a 6.',
-    'Mueve la pesa y toca el pasador rojo.',
+    'Mueve el pilón y toca el pasador rojo.',
     'Una de prueba y ocho que se suman.',
   ],
   puntosMaximos: PUNTOS_MAXIMOS,

@@ -13,8 +13,6 @@ export const PRONTO = 4;
 export const CLAVADA = 100, RAPIDEZ = 25, PUNTOS_MAXIMOS = PESADAS_QUE_CUENTAN * (CLAVADA + RAPIDEZ);
 /** A esta distancia ya no se gana nada; por rapidez, solo a menos de `CASI`. */
 export const LEJOS = 3, CASI = 0.25;
-/** El brazo tiene una muesca cada medio palmo: el pilón cae en ella si pasa así de cerca. */
-export const MUESCA = 0.12;
 
 /** `lugar`: palmos desde el cuchillo; negativos en el brazo corto, el de la cabeza. */
 export interface Cesta { kilos: number; lugar: number }
@@ -57,11 +55,8 @@ export function crearPrograma(semilla: number): Pesada[] {
 }
 const limitar = (n: number) => Math.max(SALIDA, Math.min(PUNTA, n));
 
-/** Dónde se queda el pilón: en la muesca si la tiene al lado y, si no, en el centésimo de palmo que toque. */
-export function encajar(lugar: number): number {
-  const muesca = Math.round(limitar(lugar) * 2) / 2;
-  return Math.abs(lugar - muesca) < MUESCA ? muesca : Math.round(limitar(lugar) * 100) / 100;
-}
+/** El brazo tiene una muesca cada medio palmo: el pilón siempre cae en la más cercana. */
+export const encajar = (lugar: number): number => Math.round(limitar(lugar) * 2) / 2;
 
 // ---- La física ----
 
@@ -99,7 +94,7 @@ export function reposo(p: Pesada, lugar: number): number {
 
 // ---- Los puntos ----
 
-/** El sitio del pilón en centésimas de palmo y los milisegundos que se tardó en soltar. */
+/** El sitio del pilón, en centésimas de palmo y siempre en una muesca, y los milisegundos que se tardó en soltar. */
 export type Jugada = [lugar: number, ms: number];
 
 /** A medio palmo, 61; a uno, 33; a dos, 5. La rapidez se paga entera si se clava y se apaga a un cuarto de palmo. */
@@ -111,7 +106,7 @@ export function puntosDe(error: number, ms: number): number {
 const entre = (n: unknown, a: number, b: number) => Number.isInteger(n) && (n as number) >= a && (n as number) <= b;
 /** Lo que vale una jugada. Una imposible no vale nada. */
 export const valorar = (p: Pesada, [lugar, ms]: number[]): number =>
-  entre(lugar, SALIDA * 100, PUNTA * 100) && entre(ms, 0, TIEMPO * 1000) ? puntosDe(lugar! / 100 - p.solucion, ms!) : 0;
+  entre(lugar, SALIDA * 100, PUNTA * 100) && !(lugar! % 50) && entre(ms, 0, TIEMPO * 1000) ? puntosDe(lugar! / 100 - p.solucion, ms!) : 0;
 
 /** Puntos de la partida: la suma de las ocho. La de prueba no viene en `jugadas`. */
 export const puntuar = (semilla: number, jugadas: number[][]): number =>

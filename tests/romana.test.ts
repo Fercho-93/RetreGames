@@ -24,7 +24,7 @@ test('la misma semilla da las mismas pesadas: enteras, dentro del brazo y con so
 test('ni mirando solo los pesos, ni solo las distancias, ni poniéndolo siempre en el mismo sitio', () => {
   const N = 200, media = (elige: (p: Pesada) => number) => {
     let suma = 0;
-    for (let s = 0; s < N; s++) suma += puntuar(s, crearPrograma(s).slice(1).map(p => [Math.round(Math.max(SALIDA, Math.min(PUNTA, elige(p))) * 100), 5000]));
+    for (let s = 0; s < N; s++) suma += puntuar(s, crearPrograma(s).slice(1).map(p => [encajar(elige(p)) * 100, 5000]));
     return suma / N;
   };
   assert.ok(media(p => -p.cestas.reduce((s, c) => s + c.kilos * Math.sign(c.lugar), 0) * 4 / p.pilon) < 80);
@@ -52,8 +52,8 @@ test('cuanto más cerca, más puntos, e igual por fuera que por dentro', () => {
   assert.equal(puntosDe(CASI, 0), puntosDe(CASI, TIEMPO * 1000));
 });
 
-test('el pilón cae en la muesca si pasa cerca y, si no, se queda donde lo dejan', () => {
-  assert.deepEqual([4.4, 4.5, 4.61, 4.75, 4.63].map(encajar), [4.5, 4.5, 4.5, 4.75, 4.63]);
+test('el pilón cae siempre en la muesca más cercana, sin salirse del brazo', () => {
+  assert.deepEqual([4.4, 4.5, 4.7, 4.75, 4.8].map(encajar), [4.5, 4.5, 4.5, 5, 5]);
   assert.deepEqual([-9, 99].map(encajar), [SALIDA, PUNTA]);
 });
 
@@ -63,7 +63,7 @@ test('con cualquier semilla se llega al máximo y una jugada trucada no cuela', 
     assert.equal(puntuar(s, bien), PUNTOS_MAXIMOS);
     assert.equal(puntuar(s, [...bien, ...bien]), PUNTOS_MAXIMOS);
     const a = p[0]!.solucion * 100;
-    for (const mala of [[], [a], [a, NaN], [NaN, 0], [a, -1], [a, TIEMPO * 1000 + 1], [a + 0.5, 0], [Infinity, 0], [-a, 0]]) assert.equal(puntuar(s, [mala]), 0);
+    for (const mala of [[], [a], [a, NaN], [NaN, 0], [a, -1], [a, TIEMPO * 1000 + 1], [a + 0.5, 0], [a + 10, 0], [Infinity, 0], [-a, 0]]) assert.equal(puntuar(s, [mala]), 0);
     assert.equal(puntuar(s, []), 0);
   }
 });
