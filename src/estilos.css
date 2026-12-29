@@ -39,10 +39,10 @@ button { cursor: pointer; touch-action: manipulation; }
 
 /* ---- Láminas pintadas ----
    Cada una se corta en nueve trozos: las esquinas no se deforman y el centro se estira. Están al doble de tamaño y traen
-   su sombra, que es lo que sobresale de la caja. Los minijuegos usan las mismas con estas clases. */
+   su sombra, que es lo que sobresale de la caja. */
 .panel, .hoja, .pregunta { border: 0 solid transparent; border-image: url(./arte/papel.webp) 40 40 56 fill / 20px 20px 28px / 2.5px 4px 9px 3.5px; }
-.retal, .misretos { border: 0 solid transparent; border-image: url(./arte/retal.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
-.etiqueta, .espera, .tabla .yo, .lista .toca, .actualizar { border: 0 solid transparent; border-image: url(./arte/etiqueta.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
+.misretos { border: 0 solid transparent; border-image: url(./arte/retal.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
+.espera, .tabla .yo, .lista .toca, .actualizar { border: 0 solid transparent; border-image: url(./arte/etiqueta.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
 .lista button, .tabla { border: 0 solid transparent; border-image: url(./arte/tira.webp) 30 32 44 fill / 15px 16px 22px / 2.5px 4px 9px 3.5px; }
 input[type=text] { border: 0 solid transparent; border-image: url(./arte/hueco.webp) 26 28 40 fill / 13px 14px 20px / 2.5px 4px 9px 3.5px; }
 /* Los tablones van enteros, sin cortar: al girarlos se verían las juntas. Los clavos, aparte, para que sigan redondos. */

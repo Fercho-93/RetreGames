@@ -2,7 +2,6 @@ import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
 import { CORAL, animar, arrastrar, calma, laminas, limitar, mezclar, montarMarco, type Guia } from '../../nucleo/escena.ts';
 import { crearAzar } from '../../nucleo/azar.ts';
 import urlPaisaje from './arte/paisaje.webp';
-import './estilo.css';
 import {
   ALTURA, GIRO, HONDO, MARCO, NIEVE, PASO, TIRADAS, TRAZO, VEJIGA,
   acabada, caeria, crearCondiciones, distancias, fundir, mear, valorar, vientoEn,

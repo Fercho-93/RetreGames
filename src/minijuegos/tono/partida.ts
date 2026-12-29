@@ -1,5 +1,5 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
-import { CORAL, TINTA, animar, arrastrar, calma, crear, laminas, limitar, mezclar, montarEscena, montarMarco, poner, type Guia } from '../../nucleo/escena.ts';
+import { CORAL, TINTA, animar, arrastrar, calma, crear, laminas, limitar, mezclar, montarMarco, poner, type Guia } from '../../nucleo/escena.ts';
 import { crearCoro, despertarSonido, sonarEnSilencio, sonidoDormido, sonidos } from '../../nucleo/sonido.ts';
 import urlPaisaje from './arte/paisaje.webp';
 import './estilo.css';
@@ -37,7 +37,6 @@ type Estado = 'llega' | 'escucha' | 'afina' | 'golpe';
 
 let arte: HTMLImageElement;
 export async function montar(): Promise<void> {
-  await montarEscena();
   arte = (await laminas(urlPaisaje))[0]!;
 }
 

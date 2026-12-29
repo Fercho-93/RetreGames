@@ -1,5 +1,5 @@
 import type { OpcionesPartida, Partida } from '../../nucleo/contrato.ts';
-import { CORAL, TINTA, animar, arrastrar, calma, crear, laminas, limitar, mezclar, montarEscena, montarMarco, type Guia } from '../../nucleo/escena.ts';
+import { CORAL, TINTA, animar, arrastrar, calma, crear, laminas, limitar, mezclar, montarMarco, type Guia } from '../../nucleo/escena.ts';
 import { despertarSonido, sonidos } from '../../nucleo/sonido.ts';
 import urlEncinas from './arte/encinas.webp';
 import urlFrente from './arte/frente.webp';
@@ -31,7 +31,6 @@ type Estado = 'llega' | 'mira' | 'dibuja' | 'fin';
 
 let fondo: HTMLImageElement, frente: HTMLImageElement, nube: HTMLImageElement;
 export async function montar(): Promise<void> {
-  await montarEscena();
   const [a, b, c, roca, encinas] = await laminas(urlPaisaje, urlFrente, urlNube, urlRoca, urlEncinas) as [HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement, HTMLImageElement];
   fondo = a; frente = b; nube = c;
   cargarRoca(roca, encinas);

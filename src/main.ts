@@ -65,6 +65,13 @@ function redondo(dibujo: string, rotulo: string, onclick: () => void): HTMLButto
   return b;
 }
 
+/** El toque que salta la última tirada acaba en un «click» sobre lo que haya debajo, que ya es el resultado: ese no vale. */
+function sinRebote(): void {
+  const listo = new AbortController(), { signal } = listo;
+  document.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, signal });
+  for (const tipo of ['pointerdown', 'keydown']) document.addEventListener(tipo, () => listo.abort(), { capture: true, signal });
+  setTimeout(() => listo.abort(), 1000);
+}
 const volver = () => h('div', { className: 'volver' }, redondo(urlSalir, 'Volver al inicio', inicio));
 const dibujoDe = (j: Minijuego, lado: number) => h('img', { className: 'dibujo', src: MINIS[`./minijuegos/${j.id}/arte/mini.webp`]!, alt: '', width: lado, height: lado });
 
@@ -354,7 +361,7 @@ function jugar(juego: Minijuego, modo: Modo): void {
       contar();
       if (clave) apuntarIntento(clave, r.puntos);
     },
-    alTerminar: r => acabar(r.puntos),
+    alTerminar: r => { sinRebote(); acabar(r.puntos); },
   });
 }
 

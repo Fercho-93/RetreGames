@@ -112,9 +112,9 @@ export class Pintor {
     if (!gl) throw new Error('Este navegador no tiene WebGL 2');
     this.gl = gl;
     this.preparar();
-    // El iPhone puede vaciar la memoria gráfica si la app pasa un rato en segundo plano.
-    lienzo.addEventListener('webglcontextlost', e => e.preventDefault());
-    lienzo.addEventListener('webglcontextrestored', () => this.preparar());
+    // El iPhone puede vaciar la memoria gráfica si la app pasa un rato en segundo plano: hasta que vuelva, el cuadro quieto.
+    lienzo.addEventListener('webglcontextlost', e => { e.preventDefault(); lienzo.style.visibility = 'hidden'; });
+    lienzo.addEventListener('webglcontextrestored', () => { this.preparar(); lienzo.style.visibility = ''; });
   }
 
   private programa(vertice: string, fragmento: string): Programa {

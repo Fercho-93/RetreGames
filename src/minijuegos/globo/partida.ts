@@ -4,7 +4,6 @@ import { sonidos } from '../../nucleo/sonido.ts';
 import urlPaisaje from './arte/paisaje.webp';
 import urlGlobo from './arte/globo.webp';
 import urlPaca from './arte/paca.webp';
-import './estilo.css';
 import {
   ABRE, GIRO, GRADO, MILI, MUNDO, PACA, PASO, POR_MUESTRA, PUNTOS_MAXIMOS, RADIO_ARO, TIRADAS,
   crearCondiciones, flota, puntosDe, queda, radio, salir, seguir, sopla, type Aro, type Punto, type Vuelo,

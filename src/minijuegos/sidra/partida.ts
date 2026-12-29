@@ -3,7 +3,6 @@ import { animar, arrastrar, calma, laminas, limitar, mezclar, montarMarco, type 
 import urlPaisaje from './arte/paisaje.webp';
 import urlBotella from './arte/botella.webp';
 import urlVaso from './arte/vaso.webp';
-import './estilo.css';
 import {
   ALTURA, BOTELLA, CULIN, CULINES, GUARDIA, HUECO, PASO, RECORRIDO, TIEMPO, VASO,
   acabada, brisaEn, crearCondiciones, echar, grueso, guardia, nivel, radioDe, repartir, valorar,

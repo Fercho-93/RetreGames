@@ -6,7 +6,6 @@ import urlPaisaje from './arte/paisaje.webp';
 import urlCosas from './arte/cosas.webp';
 import urlOrinal from './arte/orinal.webp';
 import urlTierra from './arte/tierra.webp';
-import './estilo.css';
 import {
   BACHE, LIMITE, LOSA, MILI, MUNDO, PASO, POR_MUESTRA, RADIO, REPOSO, SIN_DEDO, TIRADAS,
   crearCondiciones, libreDe, puntosDe, salir, seguir, type Carrera, type Punto,

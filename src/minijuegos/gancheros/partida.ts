@@ -5,7 +5,6 @@ import urlNiebla from './arte/niebla.webp';
 import urlPaisaje from './arte/paisaje.webp';
 import urlPiedras from './arte/piedras.webp';
 import urlTronco from './arte/tronco.webp';
-import './estilo.css';
 import {
   FUERA, NIEBLA, PASO, POR_MUESTRA, TIRADAS, TRONCO,
   cauce, crearRio, empujar, enTronco, mirar, mitad, puntosDe, puntosEn, soltar, vale, type Bajada, type Punto,

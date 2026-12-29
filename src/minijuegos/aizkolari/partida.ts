@@ -6,7 +6,6 @@ import urlHacha from './arte/hacha.webp';
 import urlPaisaje from './arte/paisaje.webp';
 import urlTajo from './arte/tajo.webp';
 import { buscar, type Diana } from './diana.ts';
-import './estilo.css';
 import {
   ANCHO, INCLINADA, TIEMPO, TRONCOS_QUE_CUENTAN, alientoEn, crearPrograma, empezar, empuje, hachazo, pegar, trazar, valorar,
   type Corte, type Faena, type Golpe, type Hachazo, type Punto, type Trazado,

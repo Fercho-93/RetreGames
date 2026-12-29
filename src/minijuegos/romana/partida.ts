@@ -5,7 +5,6 @@ import urlBrazo from './arte/brazo.webp';
 import urlPaisaje from './arte/paisaje.webp';
 import urlPiezas from './arte/piezas.webp';
 import urlTripode from './arte/tripode.webp';
-import './estilo.css';
 import {
   CAIDA, GRAVEDAD, PALMO, PESADAS_QUE_CUENTAN, PUNTA, SALIDA, TIEMPO, balancear, crearPrograma, encajar, valorar, type Balanceo, type Cesta, type Jugada,
 } from './reglas.ts';

@@ -4,7 +4,6 @@ import urlPaisaje from './arte/paisaje.webp';
 import urlRoca from './arte/roca.webp';
 import urlCaño from './arte/cano.webp';
 import urlTeja from './arte/teja.webp';
-import './estilo.css';
 import {
   CORTINA, HUECOS, LABIO, PASO, PERFILES, QUIETO, RONDAS, TEJA, TIEMPO, TOPE, VIDRIOS,
   acabada, avanzar, crearRondas, echar, labioEn, nivel, radio, resonancia, valorar,
