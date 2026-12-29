@@ -35,7 +35,7 @@ El uno contra uno es un duelo de dos personas. No hay dos sistemas.
 | --- | --- | --- |
 | Condiciones | Las mismas para todos (misma semilla) | Si no, gana la suerte |
 | Tiradas | En todos los minijuegos: una de prueba, que no cuenta, y tres de verdad. Vale la mejor. Se suman, en vez de quedarse con la mejor, en el tirachinas (cinco, como pidió el titular), el xilófono, Escanciar, La Romana, El Zahorí, Aizkolari, Meada en la Nieve, El Perfil, A Ojo de Buen Cubero y El Turno del Agua | Se aprende sin castigo y un mal tiro no te hunde |
-| Intentos | Uno por persona, con todas sus tiradas; aparte, modo práctica libre | Repetir hasta clavarlo mata la gracia |
+| Intentos | Uno por persona, con todas sus tiradas. Aparte se juega libre las veces que se quiera, y una partida libre solo se vuelve reto si se manda | Repetir hasta clavarlo mata la gracia |
 | Salirse a mitad | El intento cuenta con lo conseguido hasta ahí | Evita salir para repetir |
 | Marca a batir (el mejor resultado hasta ahora y de quién es) | Visible antes de jugar | Es lo que pica |
 | Plazo | 48 horas; quien no juega queda como «no presentado» | Un grupo no puede esperar siempre a uno |
@@ -64,7 +64,7 @@ valoraciones (22 de diciembre de 2026). Según su ficha y una muestra de sus res
 | Se hacen intentos ilimitados cerrando la app | El intento se abre en el servidor y queda gastado al empezar |
 | Capturas de pantalla para ganar en memoria | Secuencias en movimiento, no una imagen fija |
 | Anuncios largos y de apuestas; intentos extra por ver vídeos | Nunca vender ni regalar intentos |
-| Quieren jugar solos, sin grupo o elegir más juegos | Ranking general, práctica libre y duelos con el juego que elijas |
+| Quieren jugar solos, sin grupo o elegir más juegos | Ranking general, partidas libres y duelos con el juego que elijas |
 | Juegos difíciles para personas daltónicas | Ningún minijuego depende solo del color |
 | Alguien pide ocultar las puntuaciones para no rendirse antes | La marca se ve, por decisión del titular. Se revisa en la prueba con amigos |
 
@@ -108,6 +108,32 @@ Romana y El Zahorí y, el mismo día, los siete que quedaban en reserva. Ya no q
 **Descartados:** papel higiénico (hay muchos); rana, llave, bolos, canicas y chapas (otra vez apuntar y tirar); reacción pura (gana el
 azar); círculo perfecto y cortar por la mitad (muy vistos); color (daltonismo), y equilibrio con el sensor del móvil (injusto entre móviles).
 
+### Fácil de usar y minimalista
+
+Decidido el 29 de diciembre de 2026, por encargo del titular: el juego puede ser complejo, la pantalla no. Se estudiaron playus, Dialed,
+Wordle, WarioWare, Stack, Desert Golfing y Angry Birds, entre otros.
+
+| Triunfa | Fracasa |
+| --- | --- |
+| Entenderlo sin leer: un dibujo y un verbo | Tutoriales antes de jugar y textos largos |
+| Pantalla casi vacía, con un solo número | Mandos que hay que descifrar |
+| Tocar el propio objeto, que es mando e indicador | Interfaz confusa y tirones |
+| Ver el fallo dibujado y repetir enseguida | Esperar entre un intento y otro |
+| De 60 a 90 segundos, el mismo reto para todos | Trampas, sensación de amaño y catálogo parado |
+
+Nuestras reglas tenían 95 palabras de media; las suyas, entre 20 y 30. En las referencias, el 70 % de la pantalla está en calma; en las
+nuestras, el 23 %. De ahí sale la **norma de todos los minijuegos**:
+
+1. **Antes de jugar, una frase** de ocho palabras como mucho, el dibujo y «Jugar». Las reglas, en «?»: tres líneas cortas.
+2. **Durante la partida solo se ve** salir, los puntos con las tiradas en puntitos y, como mucho, una barra que se vacía. Nada de unidades
+   técnicas. Números en la escena solo si son el juego: los pasos del zahorí, los kilos de la romana.
+3. **Se toca el objeto**, sin barras, pomos ni botones aparte. Un solo pulgar y un gesto que salga bien a la primera.
+4. **En la tirada de prueba, una mano enseña el gesto**, con cinco palabras como mucho. Se va al tocar.
+5. **Lo que influye se ve en la escena**: el viento, en los pétalos. **El fallo enseña con el dibujo**: el intento anterior queda marcado en el siguiente.
+6. **Ritmo:** 1,2 segundos tras un acierto y 1,6 tras un fallo, salvo que haya algo que mirar. Todo resultado se salta con un toque.
+7. **El paisaje es marco**, no tablero: detrás de lo que se juega, calma. Excepciones: el barrigón y la petanca.
+8. La física no se simplifica: se quita lo que se lee, no lo que se calcula.
+
 ### Física y dinámica
 
 Es lo más importante de cada minijuego, por decisión del titular: tiene que ser rigurosa y tener en cuenta todo lo que
@@ -115,43 +141,46 @@ influye en la acción real.
 
 - **Se simula, no se finge.** Unidades reales (metros, segundos, kilos), paso de tiempo fijo y fuerzas durante todo el
   movimiento. El dibujo solo enseña lo que calcula la simulación.
-- **Quien juega controla lo que controlaría de verdad** y lo ve medido: fuerza, inclinación, dirección, viento, distancia.
-- **Cada decisión, su propio mando.** Lo que en la realidad se decide por separado no se junta en un gesto, y cada valor se
-  queda puesto hasta que se cambia.
-- **Se puede aprender.** Cada fallo dice cuánto y hacia dónde, y hay ocasión de corregir. Nada de azar oculto.
+- **Quien juega controla lo que controlaría de verdad** y lo ve en el propio objeto: la goma que se estira, la botella que se inclina.
+- **Cada decisión se toma por separado, con el mismo pulgar.** Apuntar y dar fuerza son dos movimientos seguidos, y lo apuntado se queda
+  puesto hasta que se cambia.
+- **Se puede aprender.** Cada fallo deja dibujado cuánto y hacia dónde, y hay ocasión de corregir. Nada de azar oculto.
 - **Cada ventaja tiene su coste.** Por ejemplo, más fuerza da un tiro más tenso, pero tiembla más el brazo.
 - **Los tests comprueban la física:** que coincide con la teoría, que cada factor actúa hacia donde debe y que con
   cualquier semilla se puede llegar a la puntuación máxima o rozarla.
+
+**El gesto de puntería**, igual en el barrigón, la petanca y el tirachinas (`src/nucleo/tiro.ts`): arrastrar por la escena apunta y se queda
+puesto; tirar del objeto hacia abajo da la fuerza y, al soltar, dispara. Volver arriba lo cancela. Un tironcito, un segundo dedo o una
+llamada que entra no disparan. Un aro a rayas marca la fuerza del tiro anterior.
 
 **Tiro al Barrigón (versión 7)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Mandos | Tres, independientes: arrastrar por la escena apunta, la barra izquierda cambia la altura y la derecha tensa. Al soltarla, dispara |
-| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 15 m/s. Va de medio en medio por ciento y vale la que marca el dedo al soltar. Volver arriba la cancela |
+| Mandos | Dos, con el mismo pulgar: arrastrar por la escena apunta y tirar de la ventosa da la fuerza; al soltar, dispara |
+| Fuerza | El arco es un muelle: la velocidad de salida es proporcional a lo que se tensa, hasta 15 m/s |
 | Inclinación y giro | De −3 a 35 grados y hasta 14 a cada lado, de décima en décima |
-| Altura del arco | De 1,3 m, agachado, a 1,9 m, de pie. El tiro sube o baja lo mismo que el arco |
+| Altura del arco | Fija en 1,6 m. Las reglas admiten de 1,3 a 1,9 y se sigue guardando en la jugada |
 | Gravedad | 9,81 m/s² |
 | Aire | Freno proporcional al cuadrado de la velocidad. De lado empuja más, por las plumas |
-| Viento | De lado, durante todo el vuelo. De 1 a 4 m/s. Sopla más arriba que a ras de suelo, y una flecha lenta lo sufre más |
+| Viento | De lado, durante todo el vuelo. De 1 a 4 m/s. Sopla más arriba que a ras de suelo, y una flecha lenta lo sufre más. Se ve en los pétalos y el banderín |
 | Flecha | Las plumas la enderezan como a una veleta: cae con la curva y la punta baja con ella |
 | Distancia | De 7,5 a 12 metros |
-| Pulso | El brazo deriva despacio y tiembla si se aguanta: a tope, desde los dos segundos. Con menos fuerza o agachado, menos |
+| Pulso | El brazo deriva despacio y tiembla si se aguanta: a tope, desde los dos segundos. Con menos fuerza, menos |
 | Diana | El ombligo vale de 100, en el borde, a 150, en el mismo centro; alrededor, de 10 a 99 según lo cerca que quede. Fuera de la diana, cero. Se mide en el punto exacto donde toca la ventosa |
 
 Cada reto sortea una distancia y un viento, iguales para todos y para sus cuatro flechas: la de prueba y las tres que
-cuentan. Con condiciones distintas, la mejor tirada sería casi siempre la más fácil. Tras cada tiro se ve el vuelo de lado y
-cuántos centímetros se ha desviado y hacia dónde, y los mandos guardan la marca del tiro anterior para poder corregir. La
-puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula quien juega.
+cuentan. Con condiciones distintas, la mejor tirada sería casi siempre la más fácil. La ventosa anterior se queda clavada donde dio, para
+corregir. La puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula quien juega.
 
 **Petanca (versión 3)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Mandos | Tres, independientes: arrastrar por la escena apunta, la barra izquierda da retroceso y la derecha, fuerza. Al soltarla, lanza |
-| Fuerza | De 2,5 a 11 m/s. La barra sigue al dedo y, cuando frena, afina a la quinta parte. Volver al principio cancela |
+| Mandos | Dos, con el mismo pulgar: arrastrar por la escena apunta y tirar de la bola da la fuerza; al soltar, lanza |
+| Fuerza | De 2,5 a 11 m/s |
 | Inclinación y giro | De 5 a 75 grados y hasta 14 a cada lado. Rasa rueda mucho; bombeada bota y se para antes |
-| Retroceso | Golpe de muñeca que hace girar la bola al revés y la frena al caer. Donde más sirve es en gravilla |
+| Retroceso | Fijo en cero. Las reglas lo conservan |
 | Bote y rodadura | La bola es hueca, con 6 mm de pared: bota, patina hasta quedarse en el 64 % de su velocidad y rueda hasta pararse |
 | Suelo | En tierra dura corre y vale cualquier tiro; en gravilla conviene saltar las piedras; en arena se clava y va mejor la media altura |
 | Piedras | 18 en gravilla, 6 en arena y ninguna en tierra, clavadas e iguales para todos. Las que se ven son las que estorban: la bola tropieza y se desvía. Se evitan apuntando o bombeando |
@@ -160,17 +189,17 @@ puntería solo enseña el principio del vuelo y sin viento: el resto lo calcula 
 | Pista | 4 × 15 metros, con tablas. Si van bajas la devuelven; si la bola sale, cero |
 | Pulso | Empeora con la fuerza y, desde los tres segundos y medio, con la espera |
 | Puntos | De borde a borde: 100 pegada (2 mm), 89 a 1 cm, 70 a 10 cm, 43 a medio metro y 0 a dos metros |
-| Consejo | Tras cada tiro, menos el último, el papel dice a cuánto quedó, por qué y qué números poner, al medio punto. Cuenta con el pulso y las piedras |
 
 Bola de 75 mm y 700 g, boliche de 30 mm y 12 g, dentro de las medidas oficiales. Todo a tamaño real; solo el boliche, de lejos, no
 baja de lo que se distingue. No hay medidas publicadas de cuánto bota o rueda una bola en cada suelo: esos valores están ajustados
-a lo que cuentan los manuales, no medidos. Un toque mientras rueda acelera lo que queda.
+a lo que cuentan los manuales, no medidos. La bola anterior queda en gris donde paró. Un toque mientras rueda
+acelera lo que queda.
 
 **Tirachinas (versión 3)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Mandos | Dos: arrastrar por la escena apunta y la barra tensa la goma. Al soltarla, dispara |
+| Mandos | Dos, con el mismo pulgar: arrastrar por la escena apunta y tirar de la badana estira la goma; al soltar, dispara |
 | Fuerza | La goma es un muelle: 24 N con 30 cm de estirón, y devuelve el 75 %. La velocidad va con lo que se estira, hasta 27 m/s |
 | Inclinación y giro | De −8 a 32 grados y hasta 16 a cada lado, de décima en décima |
 | China | De barro, 16 mm y 4,5 g. Gravedad, freno del aire según la velocidad y viento de lado de 1 a 4 m/s, que sopla más cuanto más alto |
@@ -182,8 +211,8 @@ a lo que cuentan los manuales, no medidos. Un toque mientras rueda acelera lo qu
 | Turnos | Cinco y se suman. Lo reventado no vuelve y la última vale el doble. Máximo, 350 |
 
 El reloj de los globos es el mismo con el que se calcula el tiro, y el instante de cada disparo va en la jugada: se puede repetir la
-partida exacta. Si fallas, la ficha dice a qué globo se refiere y cuánto mover cada mando para dar donde ese globo está de media; en
-la garrucha, cuánto antes o más tarde soltar. Postes y cuerdas están pintados en el fondo: si cambia una distancia, hay que
+partida exacta. El viento se ve en las pajas. Si fallas, queda una marca donde la china pasó más cerca de un globo, dio en la tela o
+cayó. Postes y cuerdas están pintados en el fondo: si cambia una distancia, hay que
 repintarlo. El trigo empieza a 11,2 metros, levanta uno y se queda con la china que entra. Los puntos están ajustados con partidas
 simuladas, no con personas. El roce del viento en las telas y lo que frena cada globo son valores plausibles, no medidos.
 
@@ -195,18 +224,18 @@ simuladas, no con personas. El roce del viento en las telas y lo que frena cada 
 | Melodías | Ocho, de 3, 4, 5, 6, 7, 8, 9 y 10 notas. Cada una es nueva y se toca solo la que acaba de sonar, sin repetir las anteriores |
 | De dónde salen | Se inventan con la semilla: casi todo pasos y terceras, en Do mayor, con compases enteros y acabando en reposo una de cada dos |
 | Toque | Suena y cuenta al caer el dedo. Entre dos láminas vale la buena; un segundo dedo a menos de 60 ms no cuenta |
-| Fallo | Cierra esa melodía, igual que siete segundos sin tocar. Lo acertado se queda, se dice qué nota era y suena la siguiente |
+| Fallo | Cierra esa melodía, igual que siete segundos sin tocar. Lo acertado se queda, se señala la lámina que era y suena la siguiente |
 | Puntos | 20 por nota seguida y hasta 2 más por nota por el compás. Se suman las ocho. Máximo, 1144 |
-| Compás | Cuenta la proporción entre notas, no la velocidad. El error se mide en lo que tiembla una mano normal (15 ms y un 4,5 % de la nota). Las figuras raras pesan más. Un triángulo señala la que más se fue |
+| Compás | Cuenta la proporción entre notas, no la velocidad. El error se mide en lo que tiembla una mano normal (15 ms y un 4,5 % de la nota). Las figuras raras pesan más |
 | Sonido | Un xilófono de verdad, grabado. Repetir una lámina corta su vibración anterior |
 
 Hasta la versión 3 se repetía todo desde el principio, como en el Simon: seis de cada diez toques eran repetición, un desliz pronto
 acababa la canción y, al ser canciones populares, ganaba quien se las supiera. Son cuentas y partidas simuladas, no pruebas con gente.
 
 Antes de las ocho hay una de prueba, de tres notas. En una misma melodía, recordar una nota más siempre vale más que el compás. La
-melodía queda puesta de antemano en el reloj de sonido y el dibujo la sigue, contando con el retardo del altavoz o los cascos. Una
-tira enseña cuántas notas van y cuánto dura cada una, sin decir cuáles. Si sale bien se pasa enseguida a la siguiente; la ficha con
-el pentagrama solo aparece al fallar. Sin sonido se puede jugar mirando dónde da la maza. Si se sale de la app a mitad de una
+melodía queda puesta de antemano en el reloj de sonido y el dibujo la sigue, contando con el retardo del altavoz o los cascos. Unos
+puntos enseñan cuántas notas van, sin decir cuáles. Las láminas están apagadas al escuchar y se encienden cuando toca responder; la
+barra solo sale tras tres segundos sin tocar. Sin sonido se puede jugar mirando dónde da la maza. Si se sale de la app a mitad de una
 melodía, vuelve a sonar; si el sonido sigue dormido, espera a un toque.
 
 **Afinar de Oído (versión 2)**
@@ -214,22 +243,19 @@ melodía, vuelve a sonar; si el sonido sigue dormido, espera a un toque.
 | Factor | Cómo actúa |
 | --- | --- |
 | Nota | Una altura cualquiera entre Mi4 y Mi6, casi nunca una tecla exacta del piano. Dura dos segundos y cada una cae lejos de la anterior |
-| Buscar | Se arrastra por la escena: arriba, más agudo. Cinco centésimas de semitono por punto, vaya como vaya el dedo. Los 4 primeros puntos de cada gesto no mueven el tono, para que tocar para oírse no desafine |
-| Afinar | La rueda de abajo mueve el mismo tono diez veces más fino, sin holgura. Los dos mandos se pueden usar a la vez |
+| Buscar | Se arrastra arriba y abajo: arriba, más agudo. Despacio afina (media centésima de semitono por punto) y deprisa recorre (cinco) |
 | Salida | El tono propio empieza siempre a tres semitonos o más de la nota |
 | Cables | Dibujan la onda del tono propio, más apretada cuanto más aguda. Con la nota solo vibran, siempre igual, sin decir su altura |
 | Voz | Un tono casi puro, el mismo para la nota y para quien juega, sin vaivén ni sala, con volumen compensado |
-| Hercios | Los del tono propio, en grande y en directo. Los de la nota no se ven hasta el final |
+| Al acabar | Se ven los dos cables, el tuyo y el de la nota, y una flecha dice hacia dónde faltaba. Clavada, en dorado |
 | Al soltar | El tono sigue tres segundos |
 | Sonido dormido | Si el iPhone calla la app, el tiempo se para hasta el siguiente toque |
 | Tiempo | 25 segundos, que se paran mientras suena la nota. Al acabarse, vale el tono que haya |
-| Repetir | Una vez por nota, y resta 10 puntos. No se puede con menos de 3 segundos |
+| Repetir | Una vez por nota, tocando la oreja, y resta 10 puntos. No se puede con menos de 3 segundos |
 | Puntos | Según el error: a una décima de semitono, 90; a un cuarto de tono, 59; a un semitono, 32; a un tono, 6. A cuatro semitonos, nada. Hasta 0,05 cuenta como clavada |
 
-La primera nota es de prueba; luego van tres y vale la mejor. Al acabar cada una suenan la nota, la tuya y las dos juntas, y los
-cables las dibujan: si no casan, el último se hincha y se para tantas veces por segundo como hercios se llevan. La ficha dice cuánto
-te has ido y hacia dónde, y se puede comparar otra vez. Es el único que no se puede jugar sin sonido: al empezar se pone, y suena
-aunque el iPhone esté en silencio.
+La primera nota es de prueba; luego van tres y vale la mejor. Al acabar cada una suenan la nota, la tuya y las dos juntas. Es el único que
+no se puede jugar sin sonido: al empezar se pone, y suena aunque el iPhone esté en silencio.
 
 **¡Agua Va! (versión 1)**
 
@@ -245,64 +271,65 @@ aunque el iPhone esté en silencio.
 
 A paso de caracol no se derrama, pero da la mitad; a tirones se llega antes y medio vacío. Una carrera de prueba y tres que cuentan;
 vale la mejor. La jugada es el recorrido del dedo, 60 veces por segundo, y se rehace a 240 pasos por segundo, igual en cualquier
-móvil. Al acabar se marca dónde se ha salido más y se dice qué corregir: «Frenaste en 0,3 s y pedía 0,7». «¡Agua va!» era el grito al
-vaciar el orinal por la ventana. Jugadores simulados: torpe 111, normal 167, fino 241, perfecto 274.
+móvil. Un aro marca dónde se ha salido más, y las manchas quedan tenues en la carrera siguiente. Con tres segundos sin dedo se calcula el
+resto. «¡Agua va!» era el grito al vaciar el orinal por la ventana. Jugadores simulados: torpe 111, normal 167, fino 241, perfecto 274.
 
 **Escanciar (versión 1)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Mandos | Un pulgar inclina la botella y el otro lleva el vaso |
+| Mando | Un dedo: bajarlo inclina la botella, llevarlo de lado mueve el vaso y soltar corta. Los primeros 25 puntos de bajada la dejan a punto de rebosar; luego va fino |
 | Inclinación | Va en décimas de grado desde el punto de rebosar: a 3° salen unos 21 ml por segundo y a 4°, unos 36 |
 | Lo que queda | De 220 a 660 ml. Cambia el ángulo al que empieza a caer; durante el culín hay que inclinar unos 2,3° más |
 | Caudal | Con más, el chorro sale más rápido y cae más lejos. Desde medio cuello tapado hace gluglú |
 | Brisa | Hasta 0,9 m/s, más rachas. Se lleva el chorro, más cuanto más fino |
 | Lo que va por el aire | 0,53 segundos de chorro, de 11 a 21 ml: al soltar se corta, pero eso también cae |
 | Puntos | 60 por la cantidad (100 ml es el pleno, y se pierden 1,2 por cada ml de más o de menos) y 40 por lo que rompe en el borde: entero en los 5 primeros milímetros y nada a partir de 18 |
-| Tiempo | 7 segundos por culín |
+| Tiempo | 7 segundos por culín, que solo corren mientras se echa. Con menos de 12 ml no cuenta como echado |
 
 Botella a 1,4 metros del vaso. Un culín de prueba y seis que se suman; máximo, 600. Las porciones de chorro que se dibujan son las que
 se puntúan; en pantalla la altura va encogida. Los 100 ml, el margen de 50 a 150, el vaso ladeado y romper en el borde salen de las
 [bases del Mundial de 2023](https://www.gourmets.net/descargas/2023/salongourmets/bases/Bases-escanciado_sidra). Allí el vaso no se
-mueve; aquí sí, porque es el segundo mando. Con un solo dedo se puede jugar, con desventaja. Es un juego de destreza: nadie bebe.
-Jugadores simulados: principiante 211, medio 444, bueno 488, experto 522.
+mueve; aquí sí, con el mismo dedo. Una raya marca hasta dónde, y el nivel anterior queda tenue. Es un juego de destreza: nadie bebe.
+Jugadores simulados con el gesto nuevo: torpe 326, normal 420, bueno 431.
 
-**La Romana (versión 1)**
+**La Romana (versión 2)**
 
 | Factor | Cómo actúa |
 | --- | --- |
 | Pesos y palmos | Cada cosa tira kilos × palmos. El pilón equilibra donde se igualan las dos sumas, siempre en medio palmo exacto |
-| Pilón | De 2 a 6 kilos, distinto en cada pesada. Se arrastra desde cualquier sitio; despacio anda a un tercio, y cerca de una muesca cae en ella |
-| Freno | Mando aparte. Se suelta una vez por pesada; a los 18 segundos se suelta solo |
+| Pilón | De 2 a 6 kilos, distinto en cada pesada. Sigue al dedo y encaja en cada medio palmo |
+| Pasador | El rojo, que sujeta el brazo: se toca para soltarlo, una vez por pesada. A los 18 segundos se sale solo |
 | Caída | Péndulo amortiguado, con la inercia de brazo, cestas y pilón, y tope a 14° |
 | Puntos | 100 si se clava, 61 a medio palmo, 33 a uno, 5 a dos y 0 a tres. Hasta 25 más por rapidez, a menos de un cuarto de palmo |
 
 Una pesada de prueba y ocho que se suman, cada vez con más cestas y a los dos lados; máximo, 1000. No salen las que se resuelven mirando
-solo pesos o solo distancias. El ángulo final dice cuánto te has ido; si da fuerte en el tope, vuelcan las cestas. Al acabar se enseña
-la cuenta en una línea. Jugadores simulados: a ojo, de 216 a 458; con la cuenta, de 657 a 870. Dejar el pilón siempre en el 10 da 227.
+solo pesos o solo distancias. El ángulo final dice cuánto te has ido; si da fuerte en el tope, vuelcan las cestas. Al fallar se ve en
+verde dónde iba el pilón y la cuenta en una línea.
 
-**El Zahorí (versión 1)**
+**El Zahorí (versión 2)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Mandos | Tres: arrastrar por el campo lleva la vara, sin taparla con el dedo; «Medir» la clava, y «Cavar», mantenido medio segundo, cava. Soltar antes lo cancela |
+| Mandos | Tocar el campo clava una vara. Arrastrar saca la azada, por encima del dedo para no taparla, y al soltar cava |
 | Campo | 12 × 16 pasos, desde arriba y con la misma escala en todas direcciones. Una cuerda con nudos marca diez pasos |
 | Vara | Al clavarla dice a cuántos pasos está la olla más cercana, con un decimal. La primera viene puesta, igual para todos |
-| Ollas | Dos campos con una olla y tres varas, y dos con dos ollas y cinco varas. Nunca cerca del borde, ni a menos de 4,5 pasos entre sí |
+| Ollas | Dos campos con una olla y tres varas, y dos con dos ollas y cinco varas. Nunca cerca del borde, a menos de 4,5 pasos entre sí ni a menos de 4 de la primera vara |
 | Azada | Una por olla. Cada hoyo se mide con la más cercana de las que quedan |
-| Corros | Los sitios posibles de cada vara. Se ven en el campo de prueba; en los que cuentan, solo al destapar la olla |
+| Corros | Los sitios posibles de cada vara. En el campo de prueba se quedan; en los que cuentan, un círculo crece hasta esa distancia y se borra en un segundo |
 | Tiempo | 15 segundos de gracia por olla y luego un punto menos por segundo, hasta la mitad. Salir de la app no lo para |
-| Puntos | A 0,2 pasos o menos, 100; a medio paso, 85; a uno, 62; a dos, 28; a cuatro, nada. Seis ollas; máximo, 600 |
+| Puntos | Cuanto más cerca, más, hasta 100; a dos pasos, nada. Seis ollas; máximo, 600 |
 
 Con dos varas quedan dos sitios posibles y la tercera decide, si no está en fila. Lo difícil es calcular los pasos a ojo: con los corros
 siempre a la vista, casi todos llegarían a 560. Al fallar sale una bota, una lata o un orinal, y la olla aparece en su sitio. Las varas
-que sobran no dan puntos: ahorran tiempo. Jugadores simulados: al azar 37, novato 284, bueno 429, experto 492, perfecto 560.
+que sobran no dan puntos: ahorran tiempo. Las varas y azadas que quedan se ven
+dibujadas abajo. Jugadores simulados, de mejor a peor: 472, 396 y 279.
 
 **Aizkolari (versión 1)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Mandos | Se arrastra para elegir el sitio, se inclina hasta 60° a cada lado y se tira de la fuerza. Al soltar, hachazo; volver arriba lo cancela |
+| Mando | Un trazo por hachazo: donde se toca es el sitio, hacia donde se tira es la inclinación (hasta 60°) y lo que se arrastra, la fuerza |
 | Hachazo | Hacha de 2,6 kilos y hasta 14 m/s. Lo que entra es la energía entre la resistencia de la madera y el ancho del corte |
 | Veta | Cortar la fibra de través cuesta cinco veces más que a favor. Se tuerce de 4 a 12° según el tronco |
 | Astilla | Un corte solo no saca nada. Salta si el filo llega a 3 cm o menos, por la veta, del hueco o de un corte contrario. La franja amarilla lo enseña |
@@ -312,32 +339,32 @@ que sobran no dan puntos: ahorran tiempo. Jugadores simulados: al azar 37, novat
 | Tronco | De 10 cm el de prueba y de 11, 12 y 12,7 los demás. Con menos de 1 cm se parte solo. 40 segundos por tronco |
 | Puntos | Hasta 100 por tronco, según hachazos y tiempo: un hachazo cuesta como 2,5 segundos. A medias, 20 como mucho |
 
-Uno de prueba y tres que se suman; máximo, 300. Se ve aserrado a lo largo y la muesca es la que se calcula. Al acabar compara con un buen
-jugador: «Tú, 13 hachazos; yo, 11». Pegar de frente o siempre por el mismo lado no parte ninguno. Jugadores simulados: principiante 64,
+Uno de prueba y tres que se suman; máximo, 300. El de prueba acaba a los 8 golpes o a los 40
+segundos. Se ve aserrado a lo largo y la muesca es la que se calcula. Pegar de frente o siempre por el mismo lado no parte ninguno. Jugadores simulados: principiante 64,
 medio 99, bueno 152, experto 200, mano exacta 247.
 
 **El Globo Pedorro (versión 1)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Mandos | Dos, uno por pulgar, en cualquier sitio de su mitad: el izquierdo gira la boquilla hasta 75° y vuelve solo al centro; el derecho la abre hasta 5 mm |
+| Mando | Un dedo: al ponerlo, la boquilla se abre lo justo para flotar; arriba o abajo la abre o la cierra, de lado la inclina hasta 75° y soltar la cierra |
 | Globo | 2,9 g de látex y 11 litros de aire. La presión de la goma casi no cambia y sube justo antes de vaciarse |
-| Chorro | Empuja según la presión y la boca. La raya «flota» marca lo que lo aguanta; flotando, el aire dura 26 segundos |
+| Chorro | Empuja según la presión y la boca. Flotando, el aire dura 26 segundos |
 | Aire de fuera | Frena la bola según su tamaño, y viento de 0,1 a 0,35 m/s, menos cerca del suelo |
 | Peso | Al vaciarse pesa menos y responde más |
 | Aros | Cinco de 40 cm, en cualquier orden y sentido. Por el centro, 100; a 10 cm, 75; en el borde, nada |
 | Paca | Multiplica los aros: hasta la mitad más por caer en el centro y otra mitad por el aire que quede; con el 65 % ya es entera |
 
-Una prueba y tres vuelos; vale el mejor. Máximo, 1000. No choca con la soga: cuenta por dónde pasa su centro. Los pulgares se guardan
+Una prueba y tres vuelos; vale el mejor. Máximo, 1000. No choca con la soga: cuenta por dónde pasa su centro. El mando se guarda
 60 veces por segundo y se recalcula igual en cualquier móvil. Despacio se centra mejor, pero se gasta aire en flotar; deprisa se ahorra
-y cuesta más aterrizar. Al acabar se ve el camino, lo que dio cada aro y el fallo que más ha costado. Jugadores simulados: novato 487,
-regular 660, bueno 860, experto 892.
+y cuesta más aterrizar. El viento se ve en los vilanos, y el camino anterior queda a puntos. Si no despega, no gasta tirada. Jugadores
+simulados, de peor a mejor: 635, 778, 892 y 962.
 
-**Gancheros (versión 1)**
+**Gancheros (versión 2)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Ganchos | Un carril por pulgar: uno empuja de lado la cola y el otro la punta, hasta 380 N. Al mismo lado lo corren; uno contra otro lo giran |
+| Gancho | Un dedo engancha el extremo del tronco que tenga más cerca y tira de lado, hasta 500 N. Hay que ir cambiando de punta a cola |
 | Tronco | Pino de 3,6 metros y 330 kilos. De lado arrastra otro tanto de agua: tarda en arrancar y en parar |
 | Corriente | Más rápida por el centro y en lo estrecho. Rodea las piedras y deja remanso detrás. Cada trozo de tronco nota la suya, y por eso gira |
 | Pasos | Cuatro, con 2,6 metros de hueco: atravesado no cabe |
@@ -346,31 +373,31 @@ regular 660, bueno 860, experto 892.
 | Puntos | 50 por paso a la vista y 100 en la niebla, mitad por la punta y mitad por la cola. Pleno a 5 cm del centro y nada al rozar la piedra |
 
 Antes de soltar se ve el río entero, sin prisa; luego se lleva de memoria. Una bajada de prueba y tres que cuentan; vale la mejor.
-Máximo, 300. Al acabar se abre la niebla y se dibuja por dónde fue cada extremo: «En la niebla, la cola iba 1,1 m a la derecha». Con
-cuatro segundos atascado se acaba. Así bajaban la madera los gancheros hasta mediados del siglo XX. Jugadores simulados: novato 103,
-normal 170, bueno 203, experto 248, perfecto 286.
+Máximo, 300. En la de prueba la niebla deja ver algo; al acabar se abre y se dibuja por dónde fue cada extremo. Atascado, se acaba. Así bajaban la madera los gancheros hasta mediados del siglo XX. Jugadores simulados: novato 114, normal
+177, bueno 225, experto 268. Quien solo usa un extremo ronda los 110.
 
 **Meada en la Nieve (versión 1)**
 
 | Factor | Cómo actúa |
 | --- | --- |
+| Mando | Un dedo: al tocar, abre; al arrastrar, repasa el dibujo; al soltar, corta. Con dos segundos sin dedo se cierra un aro y acaba |
 | Dirección | Gira 26° a cada lado. La gota tarda unos 0,4 segundos: hay que adelantarse |
 | Presión | De 1,9 a 4,1 m/s. Más llega más lejos y gasta más |
 | Vejiga | 300 ml. Por debajo de 45 el chorro se acorta solo |
-| Cortar | Se puede cortar y volver a abrir, con 6 segundos de aguante en total. El aro que enseña dónde caerá solo se ve entonces |
-| Viento | Flojo y a rachas, de lado |
+| Cortar | Se puede cortar y volver a abrir, con 6 segundos de aguante en total |
+| Viento | Flojo y a rachas, de lado. Se ve en los copos |
 | Nieve | Cada mililitro funde 2,9 cm³ de nieve en polvo. El surco cuenta entero desde 3 mm de hondo |
 | Puntos | 100 × lo cubierto ÷ (el dibujo + lo de fuera) |
 
 Un dibujo de puntos, de un trazo, según la semilla. Uno de prueba y tres que se suman; máximo, 300. El mejor ritmo ronda los 15 cm por
-segundo. **Límite que no se toca:** ni cuerpos, ni siluetas, ni sombras; solo el chorro y la nieve. Aun así, puede dar problemas en la
-revisión de Apple. Jugadores simulados: torpe 48, novato 73, medio 116, bueno 175, experto 224, perfecto 263.
+segundo. Lo que faltó por cubrir queda en coral. **Límite que no se toca:** ni cuerpos, ni siluetas, ni sombras; solo el chorro y la nieve. Aun así, puede dar problemas en la
+revisión de Apple. Jugadores simulados, de peor a mejor: 82, 245 y 250.
 
 **El Perfil (versión 1)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Mandos | Un dedo dibuja. La línea sale 46 puntos por encima de la yema, unida por un hilo. Repasar un tramo lo sustituye; «Así era» acaba antes |
+| Mando | Un dedo dibuja. La línea sale 46 puntos por encima de la yema, unida por un hilo. Repasar un tramo lo sustituye. Al levantarlo con la sierra entera, se da por acabada en 1,3 segundos; tocar lo cancela |
 | Sierra | Un kilómetro de ancho y hasta 600 metros de alto, con agujas redondeadas. Cada una, al menos 55 metros más alta o más baja que la de al lado |
 | Mirar | Un claro de 380 metros entre nubes la cruza en 6 segundos. Nunca se ve entera |
 | Dibujar | 18 segundos, en el mismo sitio y a la misma escala; la de prueba, sin prisa. Salir de la app no para el reloj |
@@ -378,29 +405,30 @@ revisión de Apple. Jugadores simulados: torpe 48, novato 73, medio 116, bueno 1
 | Puntos | Clavada, 100; lo mismo que la mejor raya recta, 0 |
 
 Una de prueba, con dos agujas, y cuatro sierras de 3, 4, 5 y 7 que se suman; máximo, 400. El garabato se vuelve montaña de verdad y la
-buena sube detrás, con una flecha en lo que más falla. No salen sierras que se resuelven con un cerro cualquiera. Trampa posible: una
+buena sale a rayas, con una flecha en lo que más falla. No salen sierras que se resuelven con un cerro cualquiera. Trampa posible: una
 captura de pantalla de cada trozo. Jugadores simulados: principiante 63, normal 167, bueno 265, experto 330, calco 379.
 
-**A Ojo de Buen Cubero (versión 1)**
+**A Ojo de Buen Cubero (versión 2)**
 
 | Factor | Cómo actúa |
 | --- | --- |
-| Mando | Un pulgar mete la teja en el caño: cuanto más adentro, más agua. Al soltar se aparta sola |
+| Mando | Mantener el dedo echa agua, cada vez más durante el primer segundo; soltar para. Con 2,5 segundos sin tocar se da por bueno |
 | Vidrios | Ocho formas a la misma escala, con su volumen de verdad. El porrón también se llena por el pico |
 | Cantidad | De 450 a 1500 ml, y siempre cabe un 30 % más |
 | Engaño | Las dos alturas se diferencian al menos un 23 %. Unas veces el tuyo queda más alto y otras más bajo |
-| Caudal | Con la teja llena se tarda de 4,5 a 7,5 segundos. Al retirarla caen aún de 25 a 60 ml |
+| Caudal | A tope se tarda de 4,5 a 7,5 segundos. Al soltar caen aún de 45 a 100 ml |
 | Puntos | 100 hasta el 1 % de error; con el 5 %, 75; con el 10 %, 52; con el 20 %, 25. Lo que rebosa cuenta como echado |
-| Tiempo | 15 segundos desde que la teja toca el agua |
+| Tiempo | 15 segundos desde el primer toque. Echar menos del 4 % no gasta la ronda |
 
 Una ronda de prueba y cinco que se suman; máximo, 500. No se puede quitar agua: conviene quedarse corto y rematar. Al acabar, el modelo se
 vacía en el tuyo. El chorro entra siempre: aquí no hay puntería, que es lo de Escanciar. El sonido sube de tono según el aire que queda en
-el vidrio. Jugadores simulados: novato de 80 a 105, normal de 148 a 168, bueno 270, experto 385, maestro 453. Igualar la altura da 14.
+el vidrio. Jugadores simulados, de peor a mejor: 130, 215, 315, 390 y 445.
 
 **El Turno del Agua (versión 1)**
 
 | Factor | Cómo actúa |
 | --- | --- |
+| Mandos | Las compuertas se tocan: hojas rojas cruzadas, cerrada; verdes apartadas, abierta. La rueda coral suelta el agua |
 | Partidor | Reparte a partes iguales entre sus salidas abiertas. Si no tiene ninguna, se desborda |
 | Unión | Donde se juntan dos acequias, los litros se suman |
 | Bancal | Pide litros exactos. Como mucho uno está en barbecho y pide cero |
@@ -410,11 +438,12 @@ el vidrio. Jugadores simulados: novato de 80 a 105, normal de 148 a 168, bueno 2
 | Tiempo agotado | El agua sale como estén las compuertas. Salir de la app no para el reloj |
 
 Una prueba y tres huertas que se suman, de 6 a 10 compuertas; máximo, 900. Cada una tiene una sola solución y se descarta la que sale en
-menos de tres toques corrigiendo lo que más falla. El ancho y la velocidad del agua van con su caudal, y llega en 2,5 segundos. Solo hay
+menos de tres toques corrigiendo lo que más falla. Tras soltar, cada bancal dice lo que le falta o le sobra; al final se ve cómo era. El ancho y la velocidad del agua van con su caudal, y llega en 2,5 segundos. Solo hay
 63 primeras huertas distintas: se acabarán repitiendo. Jugadores simulados: corregir sin cuentas 83, novato 267, normal 473, bueno 678,
 experto 783.
 
-Los puntos de los once últimos, desde ¡Agua Va!, salen de partidas simuladas, no de pruebas con gente.
+Los puntos de los once últimos, desde ¡Agua Va!, salen de partidas simuladas, no de pruebas con gente. Los gestos nuevos están probados en
+un navegador de tamaño iPhone, no en uno de verdad.
 
 ### Sonido
 
@@ -485,11 +514,12 @@ Elegido por el titular: **cuento pintado**, gouache de tonos cálidos al estilo 
   `src/estilos.css` y los minijuegos usan los mismos.
 - **La interfaz también está pintada.** Papel para lo que se lee, tablones de madera para los encabezados y tablas de
   color para los botones. Son láminas de `src/arte/`, sacadas de la madera y el grano de la misma ilustración, con la
-  sombra ya pintada: nada de rectángulos lisos ni sombras de sistema. Un minijuego nuevo usa las clases `retal` y `etiqueta`.
-- **Las partidas comparten tablero** (`src/nucleo/escena.ts`): marcador, tiradas, barras, lecturas, globo y ayuda.
+  sombra ya pintada: nada de rectángulos lisos ni sombras de sistema.
+- **Las partidas comparten marco** (`src/nucleo/escena.ts`): puntos, tiradas, una barra y la mano que enseña el gesto. No hay más.
 - **En la portada, solo el paisaje y el título.** El barrigón sale en su juego y en el resultado de su partida.
-- **Los juegos salen en una lista plegable**, por categorías y con una miniatura (`arte/mini.webp`, 144 px) recortada de una partida. Se abre
-  uno cada vez. Todo minijuego nuevo la necesita.
+- **Los juegos salen en una rejilla**, a la vista: el reto del día arriba, y cada uno con su miniatura y su nombre corto. La última casilla
+  elige al azar. Todo minijuego nuevo necesita su miniatura (`arte/mini.webp`, 480 px), recortada de una partida.
+- Al compartir el enlace sale `public/compartir.jpg` (1200 × 630), con el título y cuatro miniaturas. No cambia según el reto.
 - Una sola letra, Playpen Sans (licencia libre, en `src/arte/letra/`), también dentro de los juegos.
 - Las preguntas y avisos son de la app, en papel o madera; nunca las ventanas del navegador.
 - El movimiento lo ponen el viento, la flecha y la cuerda; la cámara no corta y el tiempo solo se frena un
