@@ -1,3 +1,0 @@
-/* Lo común a todas las partidas está en nucleo/escena.css. */
-.tirachinas .veleta.izda { rotate: 180deg; }
-.tirachinas .casilla:last-child:not(.dio, .nada) { color: var(--tinta); }

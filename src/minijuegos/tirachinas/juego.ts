@@ -18,7 +18,7 @@ export const tirachinasJuego: Minijuego = {
   categoria: 'Puntería',
   frase: 'Revienta los globos.',
   instrucciones: [
-    'Apunta con el dedo. Tira de la goma y suelta.',
+    'Arrastra para apuntar. Tira de la goma y suelta.',
     'Varios globos de un tiro dan propina.',
     'Una china de prueba y cinco que se suman. La última, doble.',
   ],
